@@ -345,6 +345,34 @@ function openEditUser(user, { tree, users, viewer, onSaved }) {
   });
   scopeFieldsByRole(role, picker);
 
+  // Same rule as creation: leaders are offered per outlet, so a rep cannot be
+  // re-pointed at a leader in another branch by accident.
+  if (!locked) {
+    const fillLeaders = () => {
+      const outletId = picker.outlet.value;
+      const current = leader.value || user.team_leader_id || '';
+      const leaders = users.filter(
+        (u) =>
+          u.role === 'team_leader' &&
+          u.active &&
+          u.id !== user.id &&
+          (!outletId || u.outlet_id === outletId),
+      );
+
+      leader.replaceChildren(
+        h('option', { value: '' }, leaders.length ? '— none —' : 'Choose an outlet first'),
+        ...leaders.map((u) =>
+          h('option', { value: u.id, selected: u.id === current }, u.full_name || u.username),
+        ),
+      );
+      if (leaders.some((u) => u.id === current)) leader.value = current;
+    };
+
+    picker.outlet.addEventListener('change', fillLeaders);
+    picker.region.addEventListener('change', () => window.setTimeout(fillLeaders, 0));
+    fillLeaders();
+  }
+
   // ---- password: an administrator sets it (service role, Edge Function) ----
   const pwStatus = h('div', {});
   const newPassword = h('input', {
@@ -603,12 +631,7 @@ function openCreateUser({ tree, users, viewer, onDone }) {
   );
   const leader = asLeader
     ? h('select', { disabled: true }, h('option', { value: viewer.user_id, selected: true }, `${viewer.full_name} (you)`))
-    : h(
-        'select',
-        {},
-        h('option', { value: '' }, '— none —'),
-        ...users.filter((u) => u.role === 'team_leader' && u.active).map((u) => h('option', { value: u.id }, u.full_name || u.username)),
-      );
+    : h('select', {}, h('option', { value: '' }, '— none —'));
 
   const status = h('div', {});
   const picker = regionOutletPicker(tree, {
@@ -618,6 +641,30 @@ function openCreateUser({ tree, users, viewer, onDone }) {
     disabled: asLeader,
   });
   scopeFieldsByRole(role, picker);
+
+  // Offer only the team leaders of the chosen outlet: picking an outlet first is
+  // the natural order, and it stops a rep being filed under a leader in another
+  // branch.
+  const fillLeaders = () => {
+    if (asLeader) return;
+    const outletId = picker.outlet.value;
+    const current = leader.value;
+    const leaders = users.filter(
+      (u) => u.role === 'team_leader' && u.active && (!outletId || u.outlet_id === outletId),
+    );
+
+    leader.replaceChildren(
+      h('option', { value: '' }, leaders.length ? '— none —' : 'Choose an outlet first'),
+      ...leaders.map((u) => h('option', { value: u.id }, u.full_name || u.username)),
+    );
+
+    // Keep the previous choice when it still belongs to the outlet.
+    if (leaders.some((u) => u.id === current)) leader.value = current;
+  };
+
+  picker.outlet.addEventListener('change', fillLeaders);
+  picker.region.addEventListener('change', () => window.setTimeout(fillLeaders, 0));
+  fillLeaders();
   const submit = h('button', { class: 'btn', type: 'submit' }, asLeader ? 'Create sales rep' : 'Create user');
 
   const modal = mountModal({
