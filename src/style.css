@@ -1152,3 +1152,7 @@ svg.ico > * {
 
   a { color: #000 !important; text-decoration: none !important; }
 }
+/* Day stepper on Scan Records: < date > sets From and To together. */
+.day-step { display: flex; align-items: center; gap: 6px; }
+.day-step input { width: 150px; }
+.day-step .btn { padding-left: 9px; padding-right: 9px; }

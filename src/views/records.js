@@ -52,6 +52,48 @@ export async function renderRecords(root, { profile, go }) {
 
     const fromInput = h('input', { type: 'date', 'aria-label': 'From date', value: today });
     const toInput = h('input', { type: 'date', 'aria-label': 'To date', value: today });
+
+    // Day stepper: one date that sets From and To together, so stepping through
+    // days answers "what came in that day". From/To stay for real ranges.
+    const dayInput = h('input', { type: 'date', 'aria-label': 'Day', value: today });
+
+    const shiftDay = (delta) => {
+      const base = dayInput.value || today;
+      const next = new Date(base + 'T00:00:00');
+      next.setDate(next.getDate() + delta);
+      const iso =
+        next.getFullYear() + '-' +
+        String(next.getMonth() + 1).padStart(2, '0') + '-' +
+        String(next.getDate()).padStart(2, '0');
+      dayInput.value = iso;
+      fromInput.value = iso;
+      toInput.value = iso;
+      onFilter();
+    };
+
+    const dayStepper = h(
+      'div',
+      { class: 'day-step' },
+      h(
+        'button',
+        { class: 'btn secondary sm', type: 'button', 'aria-label': 'Previous day', onclick: () => shiftDay(-1) },
+        '‹',
+      ),
+      dayInput,
+      h(
+        'button',
+        { class: 'btn secondary sm', type: 'button', 'aria-label': 'Next day', onclick: () => shiftDay(1) },
+        '›',
+      ),
+    );
+
+    dayInput.addEventListener('change', () => {
+      if (!dayInput.value) return;
+      fromInput.value = dayInput.value;
+      toInput.value = dayInput.value;
+      onFilter();
+    });
+
     const repSelect = h(
       'select',
       { 'aria-label': 'Sales rep' },
@@ -71,6 +113,7 @@ export async function renderRecords(root, { profile, go }) {
     const resetFilters = () => {
       state.from = state.to = state.rep = state.outlet = '';
       fromInput.value = toInput.value = repSelect.value = outletSelect.value = '';
+      dayInput.value = today;
       term.value = '';
       draw();
     };
@@ -167,7 +210,11 @@ export async function renderRecords(root, { profile, go }) {
     };
 
     term.addEventListener('input', draw);
-    fromInput.addEventListener('change', onFilter);
+    fromInput.addEventListener('change', () => {
+      // Mirror a single-day range onto the stepper; a real range leaves it alone.
+      if (fromInput.value && fromInput.value === toInput.value) dayInput.value = fromInput.value;
+      onFilter();
+    });
     toInput.addEventListener('change', onFilter);
     repSelect.addEventListener('change', onFilter);
     outletSelect.addEventListener('change', onFilter);
@@ -201,6 +248,7 @@ export async function renderRecords(root, { profile, go }) {
               h(
                 'div',
                 { class: 'filters' },
+                h('label', { class: 'filter' }, h('span', {}, 'Day'), dayStepper),
                 h('label', { class: 'filter' }, h('span', {}, 'From'), fromInput),
                 h('label', { class: 'filter' }, h('span', {}, 'To'), toInput),
                 h('label', { class: 'filter' }, h('span', {}, 'Sales rep'), repSelect),
