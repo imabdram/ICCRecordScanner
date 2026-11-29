@@ -113,6 +113,7 @@ export async function renderUsers(root, { profile }) {
                   ),
                 ),
             },
+            { label: 'Phone', value: (u) => (u.phone ? String(u.phone) : h('span', { class: 'cell-sub' }, '—')) },
             { label: 'Role', value: (u) => rolePill(u.role) },
             { label: 'Outlet', value: (u) => outletName(u.outlet_id) },
             { label: 'Team leader', value: (u) => (u.team_leader_id ? userName(u.team_leader_id) : h('span', { class: 'cell-sub' }, '—')) },
