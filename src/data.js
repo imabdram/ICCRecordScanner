@@ -222,13 +222,14 @@ export async function issueStock(toUserId, quantity, reason = null) {
 }
 
 /** Records a delivery and creates one unit per ICCID. Admin only. */
-export async function receiveStock(code, from, to, quantity, note = null) {
+export async function receiveStock(code, from, to, quantity, note = null, kind = 'iccid') {
   const { data, error } = await supabase().rpc('receive_stock', {
     p_code: code,
-    p_iccid_from: from,
-    p_iccid_to: to,
+    p_from: from,
+    p_to: to,
     p_quantity: quantity,
     p_note: note,
+    p_kind: kind,
   });
   if (error) throw new Error(error.message);
   return Number(data ?? 0);

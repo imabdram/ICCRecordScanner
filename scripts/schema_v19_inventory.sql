@@ -37,7 +37,9 @@ end $$;
 
 create table if not exists public.stock_units (
   id               uuid primary key default gen_random_uuid(),
-  iccid            text not null unique,
+  -- A card is identified by its ICCID or by its IMSI; either is enough.
+  iccid            text unique,
+  imsi             text unique,
   batch_id         uuid not null references public.stock_batches(id) on delete restrict,
   status           public.stock_status not null default 'in_stock',
   holder_user_id   uuid references public.users(id) on delete set null,
@@ -46,6 +48,8 @@ create table if not exists public.stock_units (
   scan_id          uuid references public.scans(id) on delete set null,
   updated_at       timestamptz not null default now(),
   -- A registered card must name its registration; an unregistered one must not.
+  constraint stock_needs_identifier
+    check (iccid is not null or imsi is not null),
   constraint stock_registered_needs_scan
     check ((status = 'registered') = (scan_id is not null))
 );
@@ -58,7 +62,8 @@ create index if not exists stock_units_region_idx on public.stock_units (region_
 create table if not exists public.stock_movements (
   id             bigserial primary key,
   unit_id        uuid not null references public.stock_units(id) on delete cascade,
-  iccid          text not null,
+  iccid          text,
+  imsi           text,
   from_status    public.stock_status,
   to_status      public.stock_status not null,
   from_user_id   uuid,
@@ -89,9 +94,9 @@ begin
 
   if tg_op = 'INSERT' then
     insert into public.stock_movements (
-      unit_id, iccid, from_status, to_status, to_user_id, to_outlet_id, actor_id, actor_name, reason
+      unit_id, iccid, imsi, from_status, to_status, to_user_id, to_outlet_id, actor_id, actor_name, reason
     ) values (
-      new.id, new.iccid, null, new.status, new.holder_user_id, new.holder_outlet_id,
+      new.id, new.iccid, new.imsi, null, new.status, new.holder_user_id, new.holder_outlet_id,
       me.id, me.full_name, 'received'
     );
     return new;
@@ -104,10 +109,10 @@ begin
   end if;
 
   insert into public.stock_movements (
-    unit_id, iccid, from_status, to_status, from_user_id, to_user_id,
+    unit_id, iccid, imsi, from_status, to_status, from_user_id, to_user_id,
     from_outlet_id, to_outlet_id, actor_id, actor_name
   ) values (
-    new.id, new.iccid, old.status, new.status, old.holder_user_id, new.holder_user_id,
+    new.id, new.iccid, new.imsi, old.status, new.status, old.holder_user_id, new.holder_user_id,
     old.holder_outlet_id, new.holder_outlet_id, me.id, me.full_name
   );
 
@@ -232,10 +237,11 @@ grant execute on function public.issue_stock(uuid, integer, text) to authenticat
 -- Records a delivery and creates one unit per ICCID in the range. Admin only.
 create or replace function public.receive_stock(
   p_code text,
-  p_iccid_from text,
-  p_iccid_to text,
+  p_from text,
+  p_to text,
   p_quantity integer,
-  p_note text default null
+  p_note text default null,
+  p_kind text default 'iccid'      -- 'iccid' or 'imsi'
 )
 returns integer
 language plpgsql
@@ -243,11 +249,12 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  me      public.users;
-  batch   uuid;
-  prefix  text;
-  start_n bigint;
-  end_n   bigint;
+  me     public.users;
+  batch  uuid;
+  width  integer;
+  start_n numeric;
+  end_n   numeric;
+  span    numeric;
   made    integer;
 begin
   select * into me from public.users where auth_user_id = auth.uid() and active limit 1;
@@ -255,40 +262,50 @@ begin
     raise exception 'Only an administrator can receive stock' using errcode = '42501';
   end if;
 
-  if p_iccid_from !~ '^[0-9]+$' or p_iccid_to !~ '^[0-9]+$' then
-    raise exception 'ICCIDs must be digits' using errcode = '22023';
+  if p_kind not in ('iccid', 'imsi') then
+    raise exception 'Kind must be iccid or imsi' using errcode = '22023';
   end if;
-  if length(p_iccid_from) <> length(p_iccid_to) then
-    raise exception 'The ICCID range must use the same length' using errcode = '22023';
+  if p_from !~ '^[0-9]+$' or p_to !~ '^[0-9]+$' then
+    raise exception 'The range must be digits' using errcode = '22023';
   end if;
-  if p_iccid_to < p_iccid_from then
-    raise exception 'The end ICCID is before the start' using errcode = '22023';
-  end if;
-
-  -- Ranges are expected inside one 10,000-card block: same prefix, last four
-  -- digits differ. That keeps the maths simple and fails loudly otherwise.
-  prefix := left(p_iccid_from, length(p_iccid_from) - 4);
-  if left(p_iccid_to, length(p_iccid_to) - 4) <> prefix then
-    raise exception 'The range must stay within the same 10,000 block (same prefix)' using errcode = '22023';
+  if length(p_from) <> length(p_to) then
+    raise exception 'Start and end must have the same number of digits' using errcode = '22023';
   end if;
 
-  start_n := right(p_iccid_from, 4)::int;
-  end_n   := right(p_iccid_to, 4)::int;
+  width   := length(p_from);
+  start_n := p_from::numeric;
+  end_n   := p_to::numeric;
+  span    := end_n - start_n + 1;
+
+  if span <= 0 then
+    raise exception 'The end value is before the start' using errcode = '22023';
+  end if;
+  -- numeric handles 14-20 digit identifiers, unlike bigint.
+  if span > 100000 then
+    raise exception 'A single delivery cannot exceed 100,000 cards' using errcode = '22023';
+  end if;
 
   insert into public.stock_batches (code, iccid_from, iccid_to, quantity, note, created_by)
-  values (p_code, p_iccid_from, p_iccid_to, p_quantity, p_note, me.id)
+  values (p_code, p_from, p_to, span::int, p_note, me.id)
   returning id into batch;
 
-  insert into public.stock_units (iccid, batch_id, status)
-  select prefix || lpad((start_n + g)::text, 4, '0'), batch, 'in_stock'
-    from generate_series(0, (end_n - start_n)) g
-  on conflict (iccid) do nothing;
+  if p_kind = 'iccid' then
+    insert into public.stock_units (iccid, batch_id, status)
+    select lpad((start_n + g)::text, width, '0'), batch, 'in_stock'
+      from generate_series(0, (span - 1)::int) g
+    on conflict (iccid) do nothing;
+  else
+    insert into public.stock_units (imsi, batch_id, status)
+    select lpad((start_n + g)::text, width, '0'), batch, 'in_stock'
+      from generate_series(0, (span - 1)::int) g
+    on conflict (imsi) do nothing;
+  end if;
+
   select count(*) into made from public.stock_units where batch_id = batch;
   return made;
 end;
 $$;
-
-grant execute on function public.receive_stock(text, text, text, integer, text) to authenticated;
+grant execute on function public.receive_stock(text, text, text, integer, text, text) to authenticated;
 
 -- ------------------------------------------------------------------- RLS ---
 alter table public.stock_batches enable row level security;

@@ -211,6 +211,12 @@ export async function renderInventory(root, { profile }) {
   }
 
   function receiveView() {
+    const kind = h(
+      'select',
+      {},
+      h('option', { value: 'iccid' }, 'ICCID (starts 89…)'),
+      h('option', { value: 'imsi' }, 'IMSI (e.g. 63790001057985)'),
+    );
     const code = h('input', { type: 'text', placeholder: 'AMT-2026-12-001' });
     const from = h('input', { type: 'text', placeholder: '89252637990000001000' });
     const to = h('input', { type: 'text', placeholder: '89252637990000001999' });
@@ -227,7 +233,14 @@ export async function renderInventory(root, { profile }) {
           result.replaceChildren();
           submit.disabled = true;
           try {
-            const made = await receiveStock(code.value.trim(), from.value.trim(), to.value.trim(), Number(qty.value), note.value.trim() || null);
+            const made = await receiveStock(
+              code.value.trim(),
+              from.value.trim(),
+              to.value.trim(),
+              Number(qty.value),
+              note.value.trim() || null,
+              kind.value,
+            );
             result.replaceChildren(banner('ok', `${made} card(s) added to stock.`));
             await load();
             drawCards();
@@ -238,9 +251,10 @@ export async function renderInventory(root, { profile }) {
           }
         },
       },
-      h('label', { class: 'field' }, h('span', {}, 'Batch code'), code),
-      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'ICCID from'), from),
-      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'ICCID to'), to),
+      h('label', { class: 'field' }, h('span', {}, 'Identifier'), kind),
+      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'Batch code'), code),
+      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'From'), from),
+      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'To'), to),
       h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'Quantity'), qty),
       h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'Note (optional)'), note),
       h('div', { style: { marginTop: '16px' } }, submit),
@@ -254,7 +268,7 @@ export async function renderInventory(root, { profile }) {
       h(
         'p',
         { class: 'sub', style: { margin: '0 0 14px' } },
-        'One row is created per ICCID, so every card can be traced.',
+        'One row is created per card, so every card can be traced. A range of 200 numbers is 200 cards.',
       ),
       form,
     );

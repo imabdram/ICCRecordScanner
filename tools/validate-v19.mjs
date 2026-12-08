@@ -148,6 +148,23 @@ const stockRow = (await db.query(
 )).rows[0].n;
 ok('the new cards start as in_stock', stockRow === 5, String(stockRow));
 
+// 8. the real IMSI range: 63790001057985 -> 63790001058184 is 200 cards
+const imsi = await as(admin.authId, async () =>
+  (await db.query(
+    "select public.receive_stock('AMT-IMSI-1', '63790001057985', '63790001058184', 200, 'imsi batch', 'imsi') as n",
+  )).rows[0].n);
+ok('a 200-card IMSI range creates 200 units', Number(imsi) === 200, String(imsi));
+
+const imsiFirst = (await db.query(
+  "select imsi, status from public.stock_units where imsi = '63790001057985'",
+)).rows[0];
+const imsiLast = (await db.query(
+  "select imsi from public.stock_units where imsi = '63790001058184'",
+)).rows[0];
+ok('the first IMSI is stored', imsiFirst?.imsi === '63790001057985', JSON.stringify(imsiFirst));
+ok('the last IMSI is stored', imsiLast?.imsi === '63790001058184', JSON.stringify(imsiLast));
+ok('IMSI cards start in stock', imsiFirst?.status === 'in_stock', JSON.stringify(imsiFirst));
+
 console.log('');
 let pass = 0;
 for (const c of checks) {
