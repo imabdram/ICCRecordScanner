@@ -8,6 +8,7 @@ import { renderRecords } from './views/records.js';
 import { renderUsers } from './views/users.js';
 import { renderAudit } from './views/audit.js';
 import { renderOutlets } from './views/outlets.js';
+import { renderInventory } from './views/inventory.js';
 import { renderSettings } from './views/settings.js';
 
 const root = $('#app');
@@ -34,6 +35,7 @@ const NAV = [
     hidden: true,
   },
 
+  { id: 'inventory', label: 'Inventory', icon: 'records', render: renderInventory },
   { id: 'users', label: 'Users & Team', icon: 'users', render: renderUsers },
   { id: 'settings', label: 'Settings', icon: 'key', render: renderSettings },
 ];

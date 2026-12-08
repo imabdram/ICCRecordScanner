@@ -195,6 +195,25 @@ A supervisor manages a whole **region**, not an outlet.
   by the supervisor for their region
 
 `scripts/schema_v15_region_management.sql` must be applied.
+## Inventory (SIM cards, website only)
+
+One row per ICCID, so a card's location is always knowable.
+
+| Table | Holds |
+| --- | --- |
+| `stock_batches` | one delivery: ICCID range and quantity |
+| `stock_units` | one row per card: holder, status (`in_stock` / `issued` / `registered` / `returned` / `damaged`) |
+| `stock_movements` | append-only log written by a trigger on every change |
+
+**Flow:** admin receives a delivery (`receive_stock`) → issues to a supervisor or
+team leader (`issue_stock`) → they issue to reps → the app registering the card
+flips the unit to `registered` and links the scan.
+
+**Reports:** rep balances (issued / registered / remaining), stock per outlet, and
+a reconciliation list of scans whose card was never issued to that rep.
+
+Issuing is website-only; the app never writes inventory.
+`scripts/schema_v19_inventory.sql` must be applied.
 ## Security model
 
 The publishable key (`sb_publishable_...`) ships inside the APK and the browser

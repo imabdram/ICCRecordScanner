@@ -171,3 +171,65 @@ export async function fetchRepSimReport() {
     ) ?? []
   );
 }
+// ------------------------------------------------------------- inventory ---
+
+/** Per-rep SIM balance: issued, registered, remaining. */
+export async function fetchStockByRep() {
+  return (
+    unwrap(
+      await supabase()
+        .from('v_stock_by_rep')
+        .select('user_id,full_name,username,outlet_name,region_name,issued,registered,remaining')
+        .order('issued', { ascending: false }),
+    ) ?? []
+  );
+}
+
+/** Per-outlet stock position. */
+export async function fetchStockByOutlet() {
+  return (
+    unwrap(
+      await supabase()
+        .from('v_stock_by_outlet')
+        .select('outlet_id,outlet_name,region_name,in_stock,issued,registered,written_off')
+        .order('outlet_name', { ascending: true }),
+    ) ?? []
+  );
+}
+
+/** Scanned cards that were never issued to the scanning rep. */
+export async function fetchStockUnassigned() {
+  return (
+    unwrap(
+      await supabase()
+        .from('v_stock_unassigned')
+        .select('scan_id,iccid,sales_rep_id,sales_rep_name,created_at,unit_status,holder_user_id')
+        .order('created_at', { ascending: false })
+        .limit(500),
+    ) ?? []
+  );
+}
+
+/** Issues cards from the caller's holding to a person. Returns the count issued. */
+export async function issueStock(toUserId, quantity, reason = null) {
+  const { data, error } = await supabase().rpc('issue_stock', {
+    p_to_user: toUserId,
+    p_quantity: quantity,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return Number(data ?? 0);
+}
+
+/** Records a delivery and creates one unit per ICCID. Admin only. */
+export async function receiveStock(code, from, to, quantity, note = null) {
+  const { data, error } = await supabase().rpc('receive_stock', {
+    p_code: code,
+    p_iccid_from: from,
+    p_iccid_to: to,
+    p_quantity: quantity,
+    p_note: note,
+  });
+  if (error) throw new Error(error.message);
+  return Number(data ?? 0);
+}
