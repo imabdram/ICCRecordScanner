@@ -106,35 +106,7 @@ export async function fetchDeletions(limit = 300) {
   );
 }
 
-/**
- * E-voucher totals per rep: today, this month, and when the phone last uploaded.
- *
- * `last_received_at` doubles as a freshness signal: a rep with sales but no
- * recent voucher has a phone that is not syncing, not a rep who stopped selling.
- */
-export async function fetchVoucherTotals() {
-  return (
-    unwrap(
-      await supabase()
-        .from('v_voucher_totals')
-        .select('user_id,full_name,username,role,active,outlet_name,region_name,zone_name,today_amount,today_count,month_amount,month_count,last_received_at')
-        .order('month_amount', { ascending: false }),
-    ) ?? []
-  );
-}
 
-/** Per rep per day, for a chart or a CSV export. */
-export async function fetchVoucherDaily(limit = 1000) {
-  return (
-    unwrap(
-      await supabase()
-        .from('v_voucher_daily')
-        .select('sales_rep_id,sales_rep_name,outlet_name,day,amount,vouchers')
-        .order('day', { ascending: false })
-        .limit(limit),
-    ) ?? []
-  );
-}
 
 /**
  * Deletes a scan.
@@ -170,43 +142,8 @@ export function summarise(rows) {
   return { scansToday: today, scansTotal: total, people: rows.length };
 }
 
-/** Individual voucher rows for one rep on one day (the second drill-down). */
-export async function fetchVoucherEntries(repId, day) {
-  const start = new Date(day);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(end.getDate() + 1);
-
-  return (
-    unwrap(
-      await supabase()
-        .from('vouchers')
-        .select('received_at,amount')
-        .eq('sales_rep_id', repId)
-        .gte('received_at', start.toISOString())
-        .lt('received_at', end.toISOString())
-        .order('received_at', { ascending: false }),
-    ) ?? []
-  );
-}
 /**
- * Per-rep per-day vouchers already bucketed into Africa/Mogadishu days.
- * One row = one rep on one day; the report builder fills the empty days.
- */
-export async function fetchVoucherDailyLocal(from, to, limit = 5000) {
-  let query = supabase()
-    .from('v_voucher_daily_local')
-    .select('sales_rep_id,sales_rep_name,outlet_name,region_name,day,amount,vouchers')
-    .order('day', { ascending: true })
-    .limit(limit);
-
-  if (from) query = query.gte('day', from);
-  if (to) query = query.lte('day', to);
-
-  return unwrap(await query) ?? [];
-}
-/**
- * Every outlet the caller may see, with its people and voucher totals.
+ * Every outlet the caller may see, with its people.
  * RLS on the view's base tables decides the scope: a region supervisor gets
  * every outlet in their region, a team leader only their own.
  */
@@ -215,7 +152,7 @@ export async function fetchOutletOverview() {
     unwrap(
       await supabase()
         .from('v_outlet_overview')
-        .select('outlet_id,outlet_name,region_id,region_name,zone_name,reps,team_leaders,active_users,vouchers_today,vouchers_month')
+        .select('outlet_id,outlet_name,region_id,region_name,zone_name,reps,team_leaders,active_users')
         .order('outlet_name', { ascending: true }),
     ) ?? []
   );

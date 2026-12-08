@@ -12,7 +12,7 @@ const money = (v) =>
   })}`;
 
 /**
- * Regional outlets, SIM cards first, then e-vouchers.
+ * Regional outlets: people and SIM cards per outlet.
  *
  * Two tables rather than one wide one: a supervisor reading SIMs should not have
  * to skip past money columns, and vice versa. RLS decides the list, so this shows
@@ -45,8 +45,6 @@ export async function renderOutlets(root, { profile }) {
 
     const reps = rows.reduce((s, r) => s + Number(r.reps ?? 0), 0);
     const leaders = rows.reduce((s, r) => s + Number(r.team_leaders ?? 0), 0);
-    const today = rows.reduce((s, r) => s + Number(r.vouchers_today ?? 0), 0);
-    const month = rows.reduce((s, r) => s + Number(r.vouchers_month ?? 0), 0);
     // undefined means the view has no SIM columns yet -- keep that distinct from 0.
     const simsToday = repRows.length ? rows.reduce((s, r) => s + simsOf(r.outlet_id).today, 0) : null;
     const simsMonth = repRows.length ? rows.reduce((s, r) => s + simsOf(r.outlet_id).month, 0) : null;
@@ -73,7 +71,6 @@ export async function renderOutlets(root, { profile }) {
           card('Team Leaders', String(leaders)),
           card('Sales Reps', String(reps)),
           card('SIMs Today', simsToday === null ? '—' : String(simsToday), { accent: 'accent-red' }),
-          card('E-Vouchers Today', money(today), { accent: 'accent-green' }),
         ),
         h(
           'div',
@@ -95,28 +92,6 @@ export async function renderOutlets(root, { profile }) {
             ],
             rows,
             'No outlets in your scope. A supervisor needs a region assigned; ask an administrator.',
-          ),
-        ),
-        h(
-          'div',
-          { class: 'panel' },
-          h('h2', { style: { margin: '0 0 4px', fontSize: '16px' } }, 'Outlets · e-vouchers'),
-          h(
-            'p',
-            { class: 'sub', style: { margin: '0 0 12px' } },
-            `Today ${money(today)} · this month ${money(month)} · per outlet`,
-          ),
-          table(
-            [
-              { label: 'Outlet', value: (r) => h('span', { class: 'cell-strong' }, r.outlet_name) },
-              { label: 'Region', value: (r) => r.region_name ?? '—' },
-              { label: 'Sales reps', value: (r) => String(r.reps ?? 0) },
-              { label: 'Active users', value: (r) => String(r.active_users ?? 0) },
-              { label: 'E-vouchers today', value: (r) => money(r.vouchers_today) },
-              { label: 'E-vouchers this month', value: (r) => money(r.vouchers_month) },
-            ],
-            rows,
-            'No outlets in your scope.',
           ),
         ),
       ),
