@@ -41,6 +41,7 @@ export async function renderInventory(root, { profile }) {
 
   const isAdmin = profile.role === 'admin';
   const canIssue = ['admin', 'supervisor', 'team_leader'].includes(profile.role);
+  const canRequest = profile.role === 'team_leader';
 
   let tab = 'balances';
   let reps = [];
@@ -332,14 +333,17 @@ export async function renderInventory(root, { profile }) {
     );
   }
 
-  const entries = [
-    ['balances', 'Rep balances', balancesView],
-    ['outlets', 'By outlet', outletsView],
-    ['unassigned', 'Reconciliation', unassignedView],
-  ];
+  const requestsEntry = ['requests', 'Requests', () => requestsPanel({ profile, onChanged: load })];
+
+  const entries = [];
+  // A team leader's first job is asking for stock, so that tab leads.
+  if (canRequest) entries.push(requestsEntry);
+  entries.push(['balances', 'Rep balances', balancesView]);
+  entries.push(['outlets', 'By outlet', outletsView]);
+  entries.push(['unassigned', 'Reconciliation', unassignedView]);
   if (canIssue) entries.push(['issue', 'Issue cards', issueView]);
   if (isAdmin) entries.push(['receive', 'Receive', receiveView]);
-  if (canIssue) entries.push(['requests', 'Requests', () => requestsPanel({ profile, onChanged: load })]);
+  if (canIssue && !canRequest) entries.push(requestsEntry);
 
   function draw() {
     statusSlot.replaceChildren();
@@ -357,31 +361,26 @@ export async function renderInventory(root, { profile }) {
       h(
         'div',
         { class: 'page-head' },
-        h(
-          'div',
-          {},
-          h('h1', {}, 'Inventory'),
-          h('p', { class: 'sub' }, `SIM cards per rep and outlet · you are ${roleName(profile.role)}`),
-        ),
+        h('div', {}, h('h1', {}, 'Inventory'),           h(
+            'p',
+            { class: 'sub' },
+            canRequest
+              ? 'Request stock, then hand cards to your team.'
+              : 'SIM cards per rep and outlet.',
+          ),),
       ),
-      cardsSlot,
-      h(
-        'div',
-        { class: 'panel' },
-        tabs(entries.map(([k, label]) => [k, label]), tab, (value) => {
-          tab = value;
-          drawCards();
-          draw();
-          const strip = root.querySelector('.segment');
-          if (strip) {
-            for (const button of strip.children) {
-              button.classList.toggle('active', button.textContent === entries.find(([k]) => k === value)?.[1]);
-            }
+      tabs(entries.map(([k, label]) => [k, label]), tab, (value) => {
+        tab = value;
+        draw();
+        const strip = root.querySelector('.segment');
+        if (strip) {
+          for (const button of strip.children) {
+            button.classList.toggle('active', button.textContent === entries.find(([k]) => k === value)?.[1]);
           }
-        }),
-        statusSlot,
-        bodySlot,
-      ),
+        }
+      }),
+      cardsSlot,
+      h('div', { class: 'panel' }, statusSlot, bodySlot),
     ),
   );
 

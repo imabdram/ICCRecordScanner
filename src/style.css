@@ -1196,3 +1196,6 @@ svg.ico > * {
 .req-item { cursor: pointer; }
 .req-item:hover { background: #fafbfc; }
 .req-id { font-variant-numeric: tabular-nums; }
+/* Inventory: the tab strip sits above the stats, so it needs its own spacing. */
+.content .segment + .cards { margin-top: 4px; }
+.cards + .panel { margin-top: 4px; }
