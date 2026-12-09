@@ -211,6 +211,20 @@ export async function renderInventory(root, { profile }) {
     );
   }
 
+  function assignmentsView() {
+    return table(
+      [
+        { label: 'When', value: (r) => new Date(r.created_at).toLocaleString() },
+        { label: 'Team leader', value: (r) => r.team_leader_name ?? '—' },
+        { label: 'Employee', value: (r) => h('span', { class: 'cell-strong' }, r.employee_name ?? '—') },
+        { label: 'ICCID', value: (r) => r.iccid ?? '—' },
+        { label: 'IMSI', value: (r) => r.imsi ?? '—' },
+        { label: 'Qty', value: (r) => String(r.quantity ?? 1) },
+      ],
+      assignments,
+      'No assignments yet. Give cards to a rep from the Rep balances tab.',
+    );
+  }
   function outletsView() {
     return table(
       [
