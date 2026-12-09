@@ -71,6 +71,7 @@ export function identifierPicker({
     class: 'mono-input',
   });
   const results = h('div', { class: 'pick-list' });
+  const pager = h('div', { class: 'pick-pager' });
   const pickHint = h('div', { class: 'hint', style: { marginTop: '8px' } }, 'Type to find a card you hold.');
   const chosen = new Set();
   const pickBox = h(
@@ -148,7 +149,6 @@ export function identifierPicker({
   let total = 0;
   let lastTerm = '';
 
-  const pager = h('div', { class: 'pick-pager' });
 
   const drawPager = () => {
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
