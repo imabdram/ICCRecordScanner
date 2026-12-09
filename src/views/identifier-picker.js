@@ -17,12 +17,18 @@ export function identifierPicker({
   onChange = null,
   search = null,
 } = {}) {
-  // The batch file comes first: that is how deliveries actually arrive.
-  const modes = [
-    ['file', 'Batch file'],
-    ['range', 'From / To'],
-    ...(search ? [['pick', 'Search stock']] : []),
-  ];
+  // Assigning wants a card you already hold, so the stock search leads there;
+  // without a search provider (Load) the batch file leads.
+  const modes = search
+    ? [
+        ['pick', 'Search stock'],
+        ['file', 'Batch file'],
+        ['range', 'From / To'],
+      ]
+    : [
+        ['file', 'Batch file'],
+        ['range', 'From / To'],
+      ];
 
   const chips = h(
     'div',
@@ -68,20 +74,41 @@ export function identifierPicker({
   // ----------------------------------------------------------------- pick --
   const query = h('input', {
     type: 'search',
-    placeholder: 'Type an ICCID or IMSI…',
+    placeholder: 'Search ICCID or IMSI…',
     class: 'mono-input',
+    style: { borderRadius: '10px 0 0 10px' },
   });
-  const results = h('div', { class: 'pick-list' });
+  const searchButton = h(
+    'button',
+    {
+      class: 'pick-search-btn',
+      type: 'button',
+      'aria-label': 'Search',
+      onclick: () => runSearch(),
+    },
+    icon('search', 18, 'ico', true),
+  );
+
+  const results = h('div', { class: 'pick-table' });
   const pager = h('div', { class: 'pick-pager' });
-  const pickHint = h('div', { class: 'hint', style: { marginTop: '8px' } }, 'Type to find a card you hold.');
+  const pickHint = h('div', { class: 'hint' }, 'Showing the cards you hold.');
   const chosen = new Set();
+
   const pickBox = h(
     'div',
     {},
-    h('div', { class: 'search' }, icon('search', 15, 'ico', true), query),
+    h('div', { class: 'pick-searchbar' }, query, searchButton),
     h(
       'div',
-      { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginTop: '8px' } },
+      {
+        style: {
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          margin: '10px 0',
+        },
+      },
       pickHint,
       h(
         'button',
@@ -90,22 +117,19 @@ export function identifierPicker({
           type: 'button',
           onclick: () => {
             chosen.clear();
-            results.querySelectorAll('input[type=checkbox]').forEach((c) => {
-              c.checked = false;
-              c.closest('.pick-row').style.background = '';
-            });
+            runSearch();
             pickHint.textContent = `${total} card(s) · 0 selected`;
             notify();
           },
         },
-        'Clear',
+        'Clear selection',
       ),
     ),
     results,
     pager,
   );
 
-  // ----------------------------------------------------------------- file --
+// ----------------------------------------------------------------- file --
   const file = h('input', { type: 'file', accept: '.csv,.txt,.xlsx' });
   const fileNote = h('div', { class: 'hint', style: { marginTop: '8px' } }, '');
   const fileBox = h('div', {}, file, fileNote);
@@ -165,43 +189,115 @@ export function identifierPicker({
   to.addEventListener('input', notify);
 
   // The list opens with the first page, so nothing has to be typed to start.
-  const PAGE_SIZE = 10;
   let timer = 0;
   let page = 0;
   let total = 0;
+  let pageSize = 10;
   let lastTerm = '';
-
+  let lastRows = [];
 
   const drawPager = () => {
-    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+
+    // A small window of page numbers around the current one.
+    const numbers = [];
+    const from = Math.max(0, Math.min(page - 2, pages - 5));
+    for (let i = from; i < Math.min(pages, from + 5); i += 1) numbers.push(i);
+
+    const go = (target) => {
+      if (target < 0 || target >= pages || target === page) return;
+      page = target;
+      runSearch();
+    };
+
     pager.replaceChildren(
       h(
-        'button',
-        {
-          class: 'btn secondary sm',
-          type: 'button',
-          disabled: page === 0,
-          onclick: () => {
-            page -= 1;
-            runSearch();
-          },
-        },
-        '‹ Prev',
+        'div',
+        { class: 'pager-pages' },
+        h('button', { class: 'page-btn', type: 'button', disabled: page === 0, onclick: () => go(0) }, '«'),
+        h('button', { class: 'page-btn', type: 'button', disabled: page === 0, onclick: () => go(page - 1) }, '‹'),
+        ...numbers.map((n) =>
+          h(
+            'button',
+            {
+              class: 'page-btn' + (n === page ? ' active' : ''),
+              type: 'button',
+              onclick: () => go(n),
+            },
+            String(n + 1),
+          ),
+        ),
+        h('button', { class: 'page-btn', type: 'button', disabled: page >= pages - 1, onclick: () => go(page + 1) }, '›'),
+        h('button', { class: 'page-btn', type: 'button', disabled: page >= pages - 1, onclick: () => go(pages - 1) }, '»'),
       ),
-      h('span', { class: 'hint' }, `page ${page + 1} of ${pages} · ${total} card(s)`),
       h(
-        'button',
-        {
-          class: 'btn secondary sm',
-          type: 'button',
-          disabled: page >= pages - 1,
-          onclick: () => {
-            page += 1;
-            runSearch();
+        'label',
+        { class: 'page-size' },
+        h(
+          'select',
+          {
+            onchange: (event) => {
+              pageSize = Number(event.target.value) || 10;
+              page = 0;
+              runSearch();
+            },
           },
-        },
-        'Next ›',
+          ...[10, 25, 50].map((n) =>
+            h('option', { value: String(n), selected: n === pageSize }, `${n} items per page`),
+          ),
+        ),
       ),
+    );
+    pager.style.display = pages > 1 ? '' : 'none';
+  };
+
+  const drawResults = (rows) => {
+    lastRows = rows;
+    results.replaceChildren(
+      h(
+        'div',
+        { class: 'pick-head' },
+        h('span', {}, 'ICCID'),
+        h('span', {}, 'IMSI'),
+        h('span', {}, 'Action'),
+      ),
+      ...(rows.length
+        ? rows.map((row) => {
+            const key = row.iccid || row.imsi;
+            const box = h('input', {
+              type: 'checkbox',
+              checked: chosen.has(key),
+              onchange: (event) => {
+                if (event.target.checked) chosen.add(key);
+                else chosen.delete(key);
+                line.style.background = chosen.has(key) ? '#fef2f2' : '';
+                pickHint.textContent = `${total} card(s) · ${chosen.size} selected`;
+                notify();
+              },
+            });
+
+            const line = h(
+              'div',
+              {
+                class: 'pick-row',
+                onclick: (event) => {
+                  if (event.target !== box) box.checked = !box.checked;
+                  box.dispatchEvent(new Event('change'));
+                },
+                style: { background: chosen.has(key) ? '#fef2f2' : '' },
+              },
+              h('span', { class: 'mono' }, row.iccid ?? row.imsi ?? '—'),
+              h('span', { class: 'pick-imsi mono' }, row.imsi ?? '—'),
+              h(
+                'span',
+                { class: 'pick-action' },
+                box,
+                h('span', { class: 'pick-arrow' }, '›'),
+              ),
+            );
+            return line;
+          })
+        : [h('div', { class: 'pick-empty' }, 'No card matches that search.')]),
     );
   };
 
@@ -214,7 +310,7 @@ export function identifierPicker({
     }
     pickHint.textContent = 'Loading…';
     try {
-      const result = await search.fetch(term, page, PAGE_SIZE);
+      const result = await search.fetch(term, page, pageSize);
       const rows = result.rows ?? [];
       total = Number(result.total ?? rows.length);
 
@@ -224,61 +320,8 @@ export function identifierPicker({
           ? 'No card in your stock matches that.'
           : 'You are not holding any cards yet.';
 
-      results.replaceChildren(
-        ...rows.map((row) => {
-          const key = row.iccid || row.imsi;
-          const box = h('input', {
-            type: 'checkbox',
-            checked: chosen.has(key),
-            onclick: (event) => event.stopPropagation(),
-            onchange: (event) => {
-              if (event.target.checked) chosen.add(key);
-              else chosen.delete(key);
-              row.style.background = chosen.has(key) ? '#fef2f2' : '';
-              pickHint.textContent = `${total} card(s) · ${chosen.size} selected`;
-              notify();
-            },
-          });
-
-          // A div with an explicit grid: a global label rule was collapsing these.
-          const line = h(
-            'div',
-            {
-              class: 'pick-row',
-              style: {
-                display: 'grid',
-                gridTemplateColumns: '24px minmax(0, 1fr) minmax(0, 1fr)',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '10px 12px',
-                borderBottom: '1px solid #f1f4f7',
-                cursor: 'pointer',
-                textAlign: 'left',
-                background: chosen.has(key) ? '#fef2f2' : '',
-              },
-              onclick: () => {
-                box.checked = !box.checked;
-                box.dispatchEvent(new Event('change'));
-              },
-            },
-            box,
-            h(
-              'span',
-              { class: 'mono', style: { fontWeight: '600', fontSize: '13px' } },
-              row.iccid ?? '—',
-            ),
-            h(
-              'span',
-              { style: { color: 'var(--muted)', fontSize: '12px' } },
-              row.imsi ?? '—',
-            ),
-          );
-          return line;
-        }),
-      );
-
+      drawResults(rows);
       drawPager();
-      pager.style.display = total > PAGE_SIZE ? '' : 'none';
     } catch (error) {
       pickHint.textContent = error.message;
     }
@@ -311,7 +354,7 @@ export function identifierPicker({
     }
   });
 
-  select('file');
+  select(search ? 'pick' : 'file');
 
   return {
     el: h('div', {}, chips, h('div', { style: { marginTop: '14px' } }, rangeBox, pickBox, fileBox)),
