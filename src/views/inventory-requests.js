@@ -116,50 +116,128 @@ export function requestsPanel({ profile, onChanged }) {
 
   function openReview(request) {
     const body = h('div', {});
-    const itemsSlot = h('div', {});
-
     const modal = openModal({
       title: `Request ${request.ref}`,
       subtitle: `${request.item_count} record(s) · ${request.status}`,
       body,
     });
 
-    const chosen = new Set();
-    fetchStockRequestItems(request.id)
-      .then((items) => {
-        const rows = items.map((item) =>
+    // A request can hold thousands of records. Render a page at a time, with a
+    // search and an explicit select-all, instead of dumping every row.
+    const PAGE = 100;
+    const state = { items: [], page: 0, query: '', chosen: new Set() };
+
+    const search = h('input', {
+      type: 'search',
+      placeholder: 'Filter ICCID or IMSI…',
+      oninput: (event) => {
+        state.query = event.target.value.trim();
+        state.page = 0;
+        drawItems();
+      },
+    });
+
+    const summary = h('p', { class: 'sub', style: { margin: '6px 0 10px' } }, 'Loading records…');
+    const itemsSlot = h('div', {});
+    const pagerSlot = h('div', { class: 'req-pager' });
+    const feedback = h('div', {});
+    const reason = h('input', { type: 'text', placeholder: 'Reason (required to reject)' });
+
+    const filtered = () => {
+      const q = state.query.toLowerCase();
+      return q
+        ? state.items.filter(
+            (item) =>
+              String(item.imsi ?? '').includes(q) || String(item.iccid ?? '').includes(q),
+          )
+        : state.items;
+    };
+
+    const drawItems = () => {
+      const rows = filtered();
+      const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+      state.page = Math.min(state.page, pages - 1);
+      const slice = rows.slice(state.page * PAGE, state.page * PAGE + PAGE);
+
+      summary.textContent = `${state.items.length} record(s)${
+        state.query ? ` · ${rows.length} match “${state.query}”` : ''
+      } · page ${state.page + 1} of ${pages}`;
+
+      itemsSlot.replaceChildren(
+        h('div', { class: 'req-head' }, h('span', {}, ''), h('span', {}, 'IMSI'), h('span', {}, 'ICCID'), h('span', {}, 'Status')),
+        ...slice.map((item) =>
           h(
             'label',
             { class: 'req-item' },
             h('input', {
               type: 'checkbox',
               disabled: request.status !== 'pending',
-              checked: request.status === 'approved' || item.status === 'approved',
+              checked: item.status === 'approved' || state.chosen.has(item.id),
               onchange: (event) => {
-                if (event.target.checked) chosen.add(item.id);
-                else chosen.delete(item.id);
+                if (event.target.checked) state.chosen.add(item.id);
+                else state.chosen.delete(item.id);
               },
             }),
             h('span', { class: 'req-id' }, item.imsi ?? '—'),
             h('span', { class: 'req-id' }, item.iccid ?? '—'),
             statusPill(item.status),
           ),
-        );
-        itemsSlot.replaceChildren(
-          h(
-            'div',
-            { class: 'req-head' },
-            h('span', {}, 'IMSI'),
-            h('span', {}, 'ICCID'),
-            h('span', {}, 'Status'),
-          ),
-          ...rows,
-        );
+        ),
+      );
+
+      pagerSlot.replaceChildren(
+        rows.length > PAGE
+          ? h(
+              'div',
+              { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '10px' } },
+              h(
+                'button',
+                {
+                  class: 'btn secondary sm',
+                  type: 'button',
+                  disabled: state.page === 0,
+                  onclick: () => {
+                    state.page -= 1;
+                    drawItems();
+                  },
+                },
+                '‹ Prev',
+              ),
+              h('span', { class: 'hint' }, `${state.page + 1} / ${pages}`),
+              h(
+                'button',
+                {
+                  class: 'btn secondary sm',
+                  type: 'button',
+                  disabled: state.page >= pages - 1,
+                  onclick: () => {
+                    state.page += 1;
+                    drawItems();
+                  },
+                },
+                'Next ›',
+              ),
+            )
+          : null,
+      );
+    };
+
+    fetchStockRequestItems(request.id)
+      .then((items) => {
+        state.items = items;
+        const first = items[0];
+        const last = items[items.length - 1];
+        const idOf = (item) => item.iccid ?? item.imsi ?? '';
+        if (items.length > 1) {
+          summary.textContent = !request.status || true
+            ? `${items.length} record(s) · ${idOf(first)} → ${idOf(last)}`
+            : '';
+        }
+        drawItems();
       })
       .catch((error) => itemsSlot.replaceChildren(banner('error', error.message)));
 
-    const reason = h('input', { type: 'text', placeholder: 'Reason (required to reject)' });
-    const feedback = h('div', {});
+    const all = () => filtered().map((i) => i.id);
 
     const approve = h(
       'button',
@@ -168,16 +246,18 @@ export function requestsPanel({ profile, onChanged }) {
         type: 'button',
         onclick: async () => {
           feedback.replaceChildren();
-          if (!chosen.size) {
+          const ids = state.chosen.size ? [...state.chosen] : all();
+          if (!ids.length) {
             feedback.replaceChildren(banner('error', 'Tick the records to approve.'));
             return;
           }
           approve.disabled = true;
           try {
-            const result = await reviewStockRequest(request.id, [...chosen], reason.value.trim() || null);
+            const result = await reviewStockRequest(request.id, ids, reason.value.trim() || null);
             feedback.replaceChildren(
               banner('ok', `${result.status}: ${result.approved} approved, ${result.rejected} rejected.`),
             );
+            request.status = result.status;
             await load();
             onChanged?.();
           } catch (error) {
@@ -188,6 +268,31 @@ export function requestsPanel({ profile, onChanged }) {
         },
       },
       'Approve selected',
+    );
+
+    const approveAll = h(
+      'button',
+      {
+        class: 'btn secondary',
+        type: 'button',
+        onclick: async () => {
+          feedback.replaceChildren();
+          approveAll.disabled = true;
+          try {
+            const result = await reviewStockRequest(request.id, all(), null);
+            feedback.replaceChildren(
+              banner('ok', `${result.status}: ${result.approved} approved.`),
+            );
+            await load();
+            onChanged?.();
+          } catch (error) {
+            feedback.replaceChildren(banner('error', error.message));
+          } finally {
+            approveAll.disabled = false;
+          }
+        },
+      },
+      'Approve all',
     );
 
     const reject = h(
@@ -219,11 +324,15 @@ export function requestsPanel({ profile, onChanged }) {
     );
 
     body.append(
+      h('div', { class: 'req-tools' }, h('div', { class: 'search' }, search)),
+      summary,
       itemsSlot,
+      pagerSlot,
       h('div', { style: { marginTop: '14px' } }, reason),
       h(
         'div',
-        { style: { marginTop: '12px', display: 'flex', gap: '8px' } },
+        { style: { marginTop: '12px', display: 'flex', gap: '8px', flexWrap: 'wrap' } },
+        request.status === 'pending' ? approveAll : null,
         request.status === 'pending' ? approve : null,
         request.status === 'pending' ? reject : null,
         h('button', { class: 'btn secondary', type: 'button', onclick: () => modal.close() }, 'Close'),
