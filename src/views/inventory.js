@@ -620,7 +620,17 @@ export async function renderInventory(root, { profile }) {
           ),
         );
       })
-      .catch((error) => slot.replaceChildren(banner('error', error.message)));
+      .catch((error) => {
+        const missing = /schema cache|does not exist|Could not find the table/i.test(error.message ?? '');
+        slot.replaceChildren(
+          banner(
+            'error',
+            missing
+              ? 'Batches need the v35 script: run scripts/schema_v35_batches.sql, then reload the schema cache.'
+              : error.message,
+          ),
+        );
+      });
 
     return slot;
   }
