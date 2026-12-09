@@ -1221,3 +1221,9 @@ svg.ico > * {
   text-align: center;
 }
 nav button { display: flex; align-items: center; gap: 10px; }
+/* Scan Records: a scan of a card assigned to someone else. */
+.flag {
+  color: var(--red);
+  font-weight: 600;
+  white-space: nowrap;
+}

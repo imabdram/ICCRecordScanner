@@ -410,8 +410,24 @@ export async function fetchRepStockHistory(repId, limit = 100) {
       await supabase()
         .from('v_rep_stock_history')
         .select('movement_id,iccid,imsi,from_user_id,to_user_id,rep_id,from_status,to_status,actor_name,reason,created_at')
-        .eq('rep_id', repId)
+        // A card that moved FROM this rep belongs in his history too, which is how
+        // "scanned by another rep" shows on both sides.
+        .or('from_user_id.eq.' + repId + ',to_user_id.eq.' + repId)
         .order('created_at', { ascending: false })
+        .limit(limit),
+    ) ?? []
+  );
+}
+
+
+/** Scans where the card was assigned to a different rep at scan time. */
+export async function fetchScanMismatches(limit = 1000) {
+  return (
+    unwrap(
+      await supabase()
+        .from('v_scan_mismatch')
+        .select('scan_id,iccid,scanned_by_id,scanned_by_name,assigned_to_id,assigned_to_name')
+        .order('scan_id', { ascending: false })
         .limit(limit),
     ) ?? []
   );

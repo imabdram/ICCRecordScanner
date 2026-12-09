@@ -1,6 +1,6 @@
 import { banner, card, fmtDate, fmtTime, h, icon, mount, noRegionNotice, roleName, skeletonPanel, table } from '../ui.js';
 import { fetchRepSimReport } from '../data.js';
-import { deleteScan, fetchScans, fetchUsers } from '../data.js';
+import { deleteScan, fetchScanMismatches, fetchScans, fetchUsers } from '../data.js';
 import { filterScans } from '../filters.js';
 import { supabase, unwrap } from '../supabase.js';
 
@@ -19,7 +19,11 @@ export async function renderRecords(root, { profile, go }) {
   mount(root, h('div', {}, skeletonPanel(6)));
 
   try {
-    const scans = await fetchScans(200);
+    const [scans, mismatchRows] = await Promise.all([
+    fetchScans(200),
+    fetchScanMismatches().catch(() => []),
+  ]);
+  const mismatches = new Map(mismatchRows.map((m) => [m.scan_id, m]));
 
     const month = (value) => {
       const d = new Date(value);
@@ -152,7 +156,21 @@ export async function renderRecords(root, { profile, go }) {
                   'div',
                   {},
                   h('div', { class: 'cell-strong' }, s.customer_name),
-                  h('div', { class: 'cell-sub mono' }, s.iccid),
+                  h(
+                    'div',
+                    { class: 'cell-sub mono' },
+                    s.iccid,
+                    mismatches.has(s.id)
+                      ? h(
+                          'span',
+                          {
+                            class: 'flag',
+                            title: `Assigned to ${mismatches.get(s.id).assigned_to_name ?? 'another rep'}`,
+                          },
+                          ` ≠ ${mismatches.get(s.id).assigned_to_name ?? 'another rep'}`,
+                        )
+                      : null,
+                  ),
                 ),
             },
             { label: 'Primary', value: (s) => h('span', { class: 'mono' }, s.primary_number) },
