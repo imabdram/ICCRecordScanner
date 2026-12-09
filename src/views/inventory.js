@@ -398,7 +398,28 @@ export async function renderInventory(root, { profile }) {
       h('option', { value: 'iccid' }, 'ICCID'),
       h('option', { value: 'imsi' }, 'IMSI'),
     );
-    const picker = identifierPicker({ rangeLabel: 'How many' });
+
+    const empty = h('p', { class: 'sub' }, 'Nothing selected yet.');
+    const summary = h('div', { class: 'load-summary-body' }, empty);
+
+    const renderSummary = (ids) => {
+      if (!ids.length) {
+        summary.replaceChildren(h('p', { class: 'sub' }, 'Nothing selected yet.'));
+        return;
+      }
+      summary.replaceChildren(
+        h('div', { class: 'load-row' }, h('span', {}, 'Cards'), h('b', {}, String(ids.length))),
+        h('div', { class: 'load-row' }, h('span', {}, 'First'), h('code', {}, ids[0])),
+        h('div', { class: 'load-row' }, h('span', {}, 'Last'), h('code', {}, ids[ids.length - 1])),
+        kind.value === 'imsi'
+          ? h('p', { class: 'hint', style: { marginTop: '10px' } }, 'ICCIDs will be derived and attached.')
+          : null,
+      );
+    };
+
+    const picker = identifierPicker({ rangeLabel: 'How many', onChange: renderSummary });
+    kind.addEventListener('change', () => renderSummary(picker.collect()));
+
     const submit = h('button', { class: 'btn', type: 'submit' }, 'Load cards');
     const result = h('div', { style: { marginTop: '12px' } });
 
@@ -449,20 +470,30 @@ export async function renderInventory(root, { profile }) {
       },
       h('label', { class: 'field' }, h('span', {}, 'Identifier'), kind),
       h('div', { style: { marginTop: '12px' } }, picker.el),
-      h('div', { style: { marginTop: '14px' } }, submit),
+      h('div', { class: 'load-actions' }, submit),
       result,
     );
 
     return h(
       'div',
-      { class: 'panel', style: { maxWidth: '620px' } },
+      { class: 'panel' },
       h('h2', { style: { margin: '0 0 4px', fontSize: '16px' } }, 'Load cards'),
       h(
         'p',
-        { class: 'sub', style: { margin: '0 0 14px' } },
-        'Load the batch you received. IMSI batches get their ICCID derived automatically.',
+        { class: 'sub', style: { margin: '0 0 18px' } },
+        'Load the batch you received — by range, by list, or from a file.',
       ),
-      form,
+      h(
+        'div',
+        { class: 'load-grid' },
+        form,
+        h(
+          'aside',
+          { class: 'load-summary' },
+          h('h3', {}, 'This delivery'),
+          summary,
+        ),
+      ),
     );
   }
 

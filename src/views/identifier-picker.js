@@ -6,7 +6,11 @@ const digits = (v) => String(v ?? '').replace(/\D/g, '');
  * The three ways a leader has cards in hand: a range, a typed list, or a file.
  * Shared by Load and Assign so both speak the same language.
  */
-export function identifierPicker({ prefixDefault = '892526379', rangeLabel = 'How many' } = {}) {
+export function identifierPicker({
+  prefixDefault = '892526379',
+  rangeLabel = 'How many',
+  onChange = null,
+} = {}) {
   const mode = h(
     'select',
     {},
@@ -77,6 +81,7 @@ export function identifierPicker({ prefixDefault = '892526379', rangeLabel = 'Ho
         ? `${ids.length} card(s) · ${ids[0]} → ${ids[ids.length - 1]}`
         : 'Enter the first card and the quantity.';
     }
+    onChange?.(collect());
   }
 
   first.addEventListener('input', updateHint);
@@ -106,6 +111,7 @@ export function identifierPicker({ prefixDefault = '892526379', rangeLabel = 'Ho
       }
       fileIds = raw.split(/[\s,;]+/).map(digits).filter((v) => v.length >= 6);
       fileNote.textContent = `${fileIds.length} identifier(s) read.`;
+      onChange?.(collect());
     } catch (error) {
       fileNote.textContent = 'Could not read that file: ' + error.message;
     }
