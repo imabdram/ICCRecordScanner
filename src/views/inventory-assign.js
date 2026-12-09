@@ -1,5 +1,6 @@
 import { banner, card, h, icon, mount, rolePill, table } from '../ui.js';
 import {
+  fetchMyAvailableStock,
   fetchRepStockHistory,
   fetchRepStockStats,
   issueStockByIdentifiers,
@@ -49,8 +50,11 @@ function openModal({ title, subtitle, body, size = 'normal' }) {
 }
 
 /** Assign dialog: the same three ways in, then one server call. */
-export function openAssignDialog({ rep, onDone }) {
-  const picker = identifierPicker();
+export function openAssignDialog({ rep, holderId, onDone }) {
+  const picker = identifierPicker({
+    // Searching real stock, so a leader only picks cards he actually holds.
+    search: { fetch: (term) => fetchMyAvailableStock(holderId, term) },
+  });
   const preview = h('div', { class: 'hint', style: { marginTop: '8px' } }, '');
   const feedback = h('div', { style: { marginTop: '10px' } });
   const submit = h('button', { class: 'btn', type: 'submit' }, 'Assign');
@@ -84,8 +88,9 @@ export function openAssignDialog({ rep, onDone }) {
           if (out.locked?.length) lines.push(`${out.locked.length} already with a rep.`);
           feedback.replaceChildren(banner(out.issued ? 'ok' : 'error', lines.join(' ')));
           if (out.issued) {
-            await onDone?.();
+            picker.reset();
             update();
+            await onDone?.();
           }
         } catch (error) {
           feedback.replaceChildren(banner('error', error.message));
@@ -259,6 +264,7 @@ export async function assignPanel({ profile, onChanged }) {
                     onclick: () =>
                       openAssignDialog({
                         rep: r,
+                        holderId: profile.user_id,
                         onDone: async () => {
                           await load();
                           onChanged?.();

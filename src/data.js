@@ -443,3 +443,28 @@ export async function fetchScanAssignments(limit = 2000) {
     ) ?? []
   );
 }
+
+/** Cards a person still holds (not scanned yet), for the assign search box. */
+export async function fetchMyAvailableStock(holderId, term, limit = 40) {
+  let query = supabase()
+    .from('stock_units')
+    .select('iccid,imsi')
+    .eq('holder_user_id', holderId)
+    .eq('status', 'issued')
+    .order('iccid', { ascending: true })
+    .limit(limit);
+
+  const q = String(term ?? '').replace(/\D/g, '');
+  if (q) query = query.or('iccid.ilike.%' + q + '%,imsi.ilike.%' + q + '%');
+
+  return unwrap(await query) ?? [];
+}
+
+/** Attach existing scans to cards that were just loaded. */
+export async function linkScansToStock(identifiers) {
+  const { data, error } = await supabase().rpc('link_scans_to_stock', {
+    p_identifiers: identifiers ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? { linked: 0, already: 0, unmatched: 0 };
+}

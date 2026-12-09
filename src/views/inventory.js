@@ -12,6 +12,7 @@ import {
   fetchUsers,
   issueStock,
   issueStockByIdentifiers,
+  linkScansToStock,
   pairStockUnits,
   receiveStock,
   receiveStockList,
@@ -460,10 +461,22 @@ export async function renderInventory(root, { profile }) {
               }
             }
 
+            // Scans made before these cards existed should claim them now, once.
+            let linked = 0;
+            let unmatched = 0;
+            if (made > 0) {
+              const out = await linkScansToStock(ids).catch(() => null);
+              linked = Number(out?.linked ?? 0);
+              unmatched = Number(out?.unmatched ?? 0);
+            }
+
             result.replaceChildren(
               banner(
                 'ok',
-                `${made} card(s) loaded.${paired ? ` ${paired} ICCID(s) attached.` : ''}`,
+                `${made} card(s) loaded.` +
+                  (paired ? ` ${paired} ICCID(s) attached.` : '') +
+                  (linked ? ` ${linked} already scanned — matched.` : '') +
+                  (!linked && unmatched ? ' None of them were scanned before.' : ''),
               ),
             );
             await load();
