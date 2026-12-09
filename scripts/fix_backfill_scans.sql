@@ -36,6 +36,10 @@ update public.stock_units su
       join public.scans sc
         on sc.iccid = su2.iccid
         or public.iccid_to_imsi(sc.iccid) = su2.imsi
+        or (public.iccid_core(sc.iccid) is not null
+            and right(su2.imsi, 10) = public.iccid_core(sc.iccid))
+        or (su2.iccid is not null
+            and public.iccid_core(su2.iccid) = public.iccid_core(sc.iccid))
      where su2.status = 'issued'
        and su2.scan_id is null
      order by su2.id, sc.created_at desc
