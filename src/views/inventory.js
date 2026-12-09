@@ -1,5 +1,6 @@
 import { banner, card, h, mount, roleName, rolePill, skeletonPanel, table } from '../ui.js';
 import { assignPanel } from './inventory-assign.js';
+import { identifierPicker } from './identifier-picker.js';
 import { requestsPanel } from './inventory-requests.js';
 import { deriveIccid } from '../iccid.js';
 import { historyPanel, writeOffPanel } from './inventory-tools.js';
@@ -53,7 +54,7 @@ export async function renderInventory(root, { profile }) {
   // back to true to restore the approve-before-stock workflow.
   const STOCK_REQUESTS_ENABLED = false;
 
-  let tab = 'load';
+  let tab = 'assign';
   let reps = [];
   let outlets = [];
   let unassigned = [];
@@ -394,47 +395,12 @@ export async function renderInventory(root, { profile }) {
     const kind = h(
       'select',
       {},
-      h('option', { value: 'iccid' }, 'ICCID (starts 89…)'),
-      h('option', { value: 'imsi' }, 'IMSI (e.g. 637900000824160)'),
+      h('option', { value: 'iccid' }, 'ICCID'),
+      h('option', { value: 'imsi' }, 'IMSI'),
     );
-    // The day-to-day case: "here is the first card, I have 200 of them".
-    const first = h('input', {
-      type: 'text',
-      placeholder: '89252637900008241609',
-      inputmode: 'numeric',
-      style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace' },
-    });
-    const count = h('input', { type: 'number', min: '1', step: '1', value: '50' });
-    const computed = h('div', { class: 'hint', style: { marginTop: '6px' } }, 'Enter the first card and the quantity.');
-    const list = h('textarea', {
-      rows: '6',
-      placeholder: '…or paste any identifiers, one per line',
-      style: { display: 'none', fontFamily: 'ui-monospace, Menlo, Consolas, monospace' },
-    });
-
+    const picker = identifierPicker({ rangeLabel: 'How many' });
     const submit = h('button', { class: 'btn', type: 'submit' }, 'Load cards');
     const result = h('div', { style: { marginTop: '12px' } });
-
-    const numeric = (v) => String(v ?? '').replace(/\D/g, '');
-
-    const range = () => {
-      const a = numeric(first.value);
-      const n = Number(count.value) || 0;
-      if (!/^\d+$/.test(a) || a.length < 6 || n < 1) return null;
-      const startN = BigInt(a);
-      const endN = startN + BigInt(n - 1);
-      const end = endN.toString().padStart(a.length, '0');
-      return { from: a, to: end, count: n };
-    };
-
-    const updateHint = () => {
-      const r = range();
-      computed.textContent = r
-        ? `${r.count} card(s) · ${r.from} → ${r.to}`
-        : 'Enter the first card and the quantity.';
-    };
-    first.addEventListener('input', updateHint);
-    count.addEventListener('input', updateHint);
 
     const form = h(
       'form',
@@ -442,41 +408,36 @@ export async function renderInventory(root, { profile }) {
         onsubmit: async (event) => {
           event.preventDefault();
           result.replaceChildren();
+          const ids = picker.collect();
+          if (!ids.length) {
+            result.replaceChildren(banner('error', 'Nothing to load — check the first card or the list.'));
+            return;
+          }
           submit.disabled = true;
-          const code = 'B-' + new Date().toISOString().slice(0, 19).replace(/[:T-]/g, '');
-
           try {
-            let made = 0;
-            const pasted = list.value
-              .split(/[\s,;]+/)
-              .map(numeric)
-              .filter(Boolean);
+            const code = 'B-' + new Date().toISOString().slice(0, 19).replace(/[:T-]/g, '');
+            const made = await receiveStockList(code, kind.value, ids);
 
-            if (pasted.length) {
-              made = await receiveStockList(code, kind.value, pasted);
-              if (kind.value === 'imsi') {
-                const pairs = pasted
-                  .map((imsi) => {
-                    const iccid = deriveIccid(imsi);
-                    return iccid ? { imsi, iccid } : null;
-                  })
-                  .filter(Boolean);
-                if (pairs.length) await pairStockUnits(pairs).catch(() => null);
+            let paired = 0;
+            if (kind.value === 'imsi' && made > 0) {
+              const pairs = ids
+                .map((imsi) => {
+                  const iccid = deriveIccid(imsi);
+                  return iccid ? { imsi, iccid } : null;
+                })
+                .filter(Boolean);
+              if (pairs.length) {
+                const out = await pairStockUnits(pairs).catch(() => null);
+                paired = Number(out?.paired ?? 0);
               }
-            } else {
-              const r = range();
-              if (!r) {
-                result.replaceChildren(banner('error', 'Enter the first card and how many.'));
-                submit.disabled = false;
-                return;
-              }
-              made = await receiveStock(code, r.from, r.to, r.count, null, kind.value);
             }
 
-            result.replaceChildren(banner('ok', `${made} card(s) loaded into your stock.`));
-            first.value = '';
-            list.value = '';
-            updateHint();
+            result.replaceChildren(
+              banner(
+                'ok',
+                `${made} card(s) loaded.${kind.value === 'imsi' ? ` ${paired} ICCID(s) derived.` : ''}`,
+              ),
+            );
             await load();
             drawCards();
           } catch (error) {
@@ -487,32 +448,33 @@ export async function renderInventory(root, { profile }) {
         },
       },
       h('label', { class: 'field' }, h('span', {}, 'Identifier'), kind),
-      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'First card'), first),
-      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'How many'), count),
-      computed,
-      h('div', { style: { marginTop: '14px' } }, list),
+      h('div', { style: { marginTop: '12px' } }, picker.el),
       h('div', { style: { marginTop: '14px' } }, submit),
       result,
     );
 
     return h(
       'div',
-      { class: 'panel', style: { maxWidth: '560px' } },
+      { class: 'panel', style: { maxWidth: '620px' } },
       h('h2', { style: { margin: '0 0 4px', fontSize: '16px' } }, 'Load cards'),
       h(
         'p',
         { class: 'sub', style: { margin: '0 0 14px' } },
-        'Give the first card and how many, or paste a list. IMSI batches get their ICCID derived automatically.',
+        'Load the batch you received. IMSI batches get their ICCID derived automatically.',
       ),
       form,
     );
+  }
+
+  function receiveLegacy() {
+    // Kept for reference: the previous range-only form. Not rendered.
+    return null;
   }
 
   const requestsEntry = ['requests', 'Requests', () => requestsPanel({ profile, onChanged: load })];
 
   // Two steps for the daily job, then the tools nobody touches every day.
   const entries = [];
-  if (canIssue) entries.push(['load', 'Load', receiveView]);
   if (canIssue) {
     entries.push([
       'assign',
@@ -527,6 +489,7 @@ export async function renderInventory(root, { profile }) {
         }),
     ]);
   }
+  if (canIssue) entries.push(['load', 'Load', receiveView]);
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
   if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
   entries.push(['history', 'Card history', historyPanel]);
@@ -536,9 +499,14 @@ export async function renderInventory(root, { profile }) {
   if (STOCK_REQUESTS_ENABLED && canRequest) entries.unshift(requestsEntry);
   if (STOCK_REQUESTS_ENABLED && canIssue && !canRequest) entries.push(requestsEntry);
 
-  function draw() {
+  let drawToken = 0;
+  async function draw() {
+    const token = ++drawToken;
     statusSlot.replaceChildren();
-    bodySlot.replaceChildren(entries.find(([k]) => k === tab)?.[2]() ?? balancesView());
+    const factory = entries.find(([k]) => k === tab)?.[2] ?? balancesView;
+    const view = await factory();
+    if (token !== drawToken) return; // a newer tab was picked meanwhile
+    bodySlot.replaceChildren(view ?? h('p', { class: 'sub' }, 'Nothing to show.'));
   }
 
   try {
