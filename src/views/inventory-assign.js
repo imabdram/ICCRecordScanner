@@ -1,4 +1,4 @@
-import { banner, h, icon, mount, rolePill, table } from '../ui.js';
+import { banner, card, h, icon, mount, rolePill, table } from '../ui.js';
 import {
   fetchRepStockHistory,
   fetchRepStockStats,
@@ -112,18 +112,16 @@ export function openAssignDialog({ rep, onDone }) {
 export function openRepDetail({ rep }) {
   const body = h('div', {});
 
+  // One card per fact, each with its own colour: given (red), remaining (amber),
+  // scanned (green), damaged (red), returned (grey).
   const stats = h(
     'div',
     { class: 'cards', style: { marginBottom: '14px' } },
-    h('div', { class: 'card' }, h('div', { class: 'card-label' }, 'Given'), h('div', { class: 'card-value' }, num(rep.given))),
-    h('div', { class: 'card' }, h('div', { class: 'card-label' }, 'Remaining'), h('div', { class: 'card-value' }, num(rep.remaining))),
-    h('div', { class: 'card' }, h('div', { class: 'card-label' }, 'Scanned'), h('div', { class: 'card-value' }, num(rep.registered))),
-    h(
-      'div',
-      { class: 'card' },
-      h('div', { class: 'card-label' }, 'Damaged / returned'),
-      h('div', { class: 'card-value' }, `${num(rep.damaged)} / ${num(rep.returned)}`),
-    ),
+    card('Given', num(rep.given), { accent: 'accent-red', foot: 'ever handed to him' }),
+    card('Remaining', num(rep.remaining), { accent: 'accent-amber', foot: 'not scanned yet' }),
+    card('Scanned', num(rep.registered), { accent: 'accent-green', foot: 'registered with a customer' }),
+    card('Damaged', num(rep.damaged), { accent: 'accent-red', foot: 'written off' }),
+    card('Returned', num(rep.returned), { accent: '', foot: 'back to stock' }),
   );
 
   const historySlot = h('div', {}, h('p', { class: 'sub' }, 'Loading history…'));
