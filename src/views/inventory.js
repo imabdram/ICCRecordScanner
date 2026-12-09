@@ -4,9 +4,8 @@ import {
   fetchStockByOutlet,
   fetchStockByRep,
   fetchStockUnassigned,
-  fetchHeldStock,
   fetchUsers,
-  issueStock,
+  issueStockByIdentifiers,
   receiveStock,
 } from '../data.js';
 
@@ -143,13 +142,12 @@ export async function renderInventory(root, { profile }) {
   }
 
   function issueView() {
-    // Only people this caller may actually issue to, so the list cannot lead to
-    // a refusal: a team leader sees his own reps, a supervisor their leaders and
-    // reps, an admin everyone active.
+    // Only people this caller may issue to, so the list cannot lead to a refusal.
     const candidates = users.filter((u) => {
       if (!u.active) return false;
-      if (profile.role === 'admin') return u.role === 'sales_rep' || u.role === 'team_leader';
-      if (profile.role === 'supervisor') return u.role === 'sales_rep' || u.role === 'team_leader';
+      if (profile.role === 'admin' || profile.role === 'supervisor') {
+        return u.role === 'sales_rep' || u.role === 'team_leader';
+      }
       return u.role === 'sales_rep' && u.team_leader_id === profile.user_id;
     });
 
@@ -166,42 +164,30 @@ export async function renderInventory(root, { profile }) {
       ),
     );
 
-    const qty = h('input', { type: 'number', min: '1', step: '1', value: '10' });
-    const reason = h('input', { type: 'text', placeholder: 'e.g. weekly allocation' });
-    const submit = h('button', { class: 'btn', type: 'submit' }, 'Issue cards');
+    const text = h('textarea', {
+      rows: '8',
+      placeholder: 'One ICCID per line, e.g.\n89252637990000001234\n89252637990000001235\n\nIMSI works too.',
+      style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace' },
+    });
+    const reason = h('input', { type: 'text', placeholder: 'optional' });
+    const submit = h('button', { class: 'btn', type: 'submit' }, 'Issue these cards');
     const result = h('div', {});
-    const preview = h('div', { class: 'hint', style: { marginTop: '8px' } }, 'Checking your stock…');
+    const preview = h('div', { class: 'hint', style: { marginTop: '6px' } }, 'Nothing entered yet.');
 
-    let held = [];
-    const refreshHeld = async () => {
-      if (!profile.user_id) return;
-      held = await fetchHeldStock(profile.user_id).catch(() => []);
-      qty.max = String(Math.max(held.length, 1));
-      preview.textContent = held.length
-        ? `You hold ${held.length} card(s) · first ${ident(held[0])} · last ${ident(held[held.length - 1])}`
-        : 'You hold no cards yet — request stock first.';
-      updatePreview();
-    };
-
-    const ident = (unit) => unit.iccid ?? unit.imsi ?? '—';
+    const entries = () =>
+      text.value
+        .split(/[\s,;]+/)
+        .map((v) => v.replace(/\D/g, ''))
+        .filter(Boolean);
 
     const updatePreview = () => {
-      window.clearTimeout(updatePreview.timer);
-      updatePreview.timer = window.setTimeout(() => {
-        const n = Math.min(Number(qty.value) || 0, held.length);
-        if (!n) {
-          preview.textContent = held.length
-            ? `You hold ${held.length} card(s). Pick how many to issue.`
-            : 'You hold no cards yet — request stock first.';
-          return;
-        }
-        preview.textContent =
-          `Will issue ${n} card(s): ${ident(held[0])} → ${ident(held[n - 1])}` +
-          (n < held.length ? ` (of ${held.length} held)` : '');
-      }, 120);
+      const ids = entries();
+      const unique = new Set(ids);
+      preview.textContent = ids.length
+        ? `${ids.length} identifier(s)${ids.length !== unique.size ? `, ${ids.length - unique.size} duplicate(s) will be ignored` : ''}`
+        : 'Nothing entered yet.';
     };
-
-    qty.addEventListener('input', updatePreview);
+    text.addEventListener('input', updatePreview);
 
     const form = h(
       'form',
@@ -213,25 +199,28 @@ export async function renderInventory(root, { profile }) {
             result.replaceChildren(banner('error', 'Choose who receives the cards.'));
             return;
           }
-          const n = Number(qty.value);
-          if (!Number.isFinite(n) || n < 1) {
-            result.replaceChildren(banner('error', 'Quantity must be at least 1.'));
+          const ids = [...new Set(entries())];
+          if (!ids.length) {
+            result.replaceChildren(banner('error', 'Type at least one ICCID.'));
             return;
           }
           submit.disabled = true;
           try {
-            const issued = await issueStock(person.value, n, reason.value.trim() || null);
+            const out = await issueStockByIdentifiers(person.value, ids, reason.value.trim() || null);
+            const lines = [];
+            if (out.issued) lines.push(`${out.issued} card(s) issued.`);
+            if (out.missing?.length) lines.push(`${out.missing.length} not found: ${out.missing.slice(0, 3).join(', ')}${out.missing.length > 3 ? '…' : ''}`);
+            if (out.not_yours?.length) lines.push(`${out.not_yours.length} not yours to issue: ${out.not_yours.slice(0, 3).join(', ')}${out.not_yours.length > 3 ? '…' : ''}`);
+
             result.replaceChildren(
-              banner(
-                'ok',
-                issued === n
-                  ? `Issued ${issued} card(s).`
-                  : `Only ${issued} of ${n} available — issued what was there.`,
-              ),
+              banner(out.issued && !out.missing?.length && !out.not_yours?.length ? 'ok' : 'error', lines.join(' ')),
             );
-            await load();
-            drawCards();
-            await refreshHeld();
+            if (out.issued) {
+              text.value = '';
+              updatePreview();
+              await load();
+              drawCards();
+            }
           } catch (error) {
             result.replaceChildren(banner('error', error.message));
           } finally {
@@ -240,14 +229,12 @@ export async function renderInventory(root, { profile }) {
         },
       },
       h('label', { class: 'field' }, h('span', {}, 'Issue to'), person),
-      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'How many'), qty),
-      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'Reason (optional)'), reason),
+      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'ICCIDs (or IMSIs)'), text),
       preview,
+      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'Reason (optional)'), reason),
       h('div', { style: { marginTop: '16px' } }, submit),
       h('div', { style: { marginTop: '12px' } }, result),
     );
-
-    refreshHeld();
 
     return h(
       'div',
@@ -256,9 +243,7 @@ export async function renderInventory(root, { profile }) {
       h(
         'p',
         { class: 'sub', style: { margin: '0 0 14px' } },
-        profile.role === 'team_leader'
-          ? 'Cards come from your own holding and go only to reps in your team.'
-          : 'Cards come from your own holding; an administrator draws from the warehouse.',
+        'Type or paste the exact cards. Each must be in your holding; anything already registered, or held by someone else, is refused.',
       ),
       form,
     );

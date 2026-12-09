@@ -210,6 +210,17 @@ export async function fetchStockUnassigned() {
   );
 }
 
+/** Issues exactly the identifiers given (ICCID or IMSI). Returns the RPC result. */
+export async function issueStockByIdentifiers(toUserId, identifiers, reason = null) {
+  const { data, error } = await supabase().rpc('issue_stock_by_identifier', {
+    p_to_user: toUserId,
+    p_identifiers: identifiers,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? { issued: 0, missing: [], not_yours: [] };
+}
+
 /** Issues cards from the caller's holding to a person. Returns the count issued. */
 export async function issueStock(toUserId, quantity, reason = null) {
   const { data, error } = await supabase().rpc('issue_stock', {
