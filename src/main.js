@@ -1,7 +1,7 @@
 import { $, avatar, banner, h, icon, mount, roleName } from './ui.js';
 import { SUPABASE_URL } from './config.supabase.js';
 import { getSession, isConfigured, signOut, usernameFrom } from './supabase.js';
-import { fetchProfile } from './data.js';
+import { fetchPendingRequestCount, fetchProfile } from './data.js';
 import { renderLogin } from './views/login.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderRecords } from './views/records.js';
@@ -112,6 +112,7 @@ async function boot() {
   }
 
   const visibleNav = NAV.filter((n) => !n.roles || n.roles.includes(profile.role));
+  let pendingRequests = 0;
 
   const sidebar = h('aside', { class: 'sidebar', id: 'sidebar' });
   const content = h('main', { class: 'content' });
@@ -142,8 +143,24 @@ async function boot() {
     document.title = `${entry.label} · SIM Management System`;
     mount(content, h('div', { class: 'panel' }, h('p', { class: 'muted' }, 'Loading…')));
     entry.render(content, { profile, go });
+    refreshPendingRequests();
     window.scrollTo({ top: 0 });
   };
+
+  // Admin badge: how many requests are waiting for review.
+  async function refreshPendingRequests() {
+    if (profile.role !== 'admin') return;
+    pendingRequests = await fetchPendingRequestCount().catch(() => 0);
+    const button = sidebar.querySelector('[data-view="inventory"]');
+    if (!button) return;
+    const existing = button.querySelector('.nav-badge');
+    if (pendingRequests) {
+      if (existing) existing.textContent = String(pendingRequests);
+      else button.append(h('span', { class: 'nav-badge' }, String(pendingRequests)));
+    } else if (existing) {
+      existing.remove();
+    }
+  }
 
   const viewFromHash = () => (window.location.hash || '#dashboard').slice(1);
   const normalise = (view) => (visibleNav.some((n) => n.id === view) ? view : 'dashboard');
@@ -202,6 +219,9 @@ async function boot() {
           { dataset: { view: n.id }, onclick: () => go(n.id) },
           icon(n.icon, 18),
           n.label,
+          n.id === 'inventory' && profile.role === 'admin' && pendingRequests
+            ? h('span', { class: 'nav-badge' }, String(pendingRequests))
+            : null,
         ),
       ),
     ),
@@ -246,6 +266,7 @@ async function boot() {
   }
   if (!bootHasOwnEntry) window.history.pushState(null, '', `#${bootView}`);
   go(bootView);
+  refreshPendingRequests();
 
   // Note: creating a user no longer signs the new account in. Accounts are made
   // by the admin-user Edge Function with the service role, so the administrator

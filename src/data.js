@@ -252,8 +252,8 @@ export async function fetchStockRequests() {
   return (
     unwrap(
       await supabase()
-        .from('stock_requests')
-        .select('id,ref,requested_by,status,item_count,note,reject_reason,created_at,reviewed_at')
+        .from('v_stock_requests')
+        .select('id,ref,status,item_count,note,reject_reason,created_at,reviewed_at,requested_by,requester_name,outlet_name,region_name')
         .order('created_at', { ascending: false })
         .limit(200),
     ) ?? []
@@ -332,4 +332,15 @@ export async function fetchStockAssignments(limit = 500) {
         .limit(limit),
     ) ?? []
   );
+}
+
+
+/** How many requests are waiting for review (admin badge). */
+export async function fetchPendingRequestCount() {
+  const { count, error } = await supabase()
+    .from('stock_requests')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'pending');
+  if (error) return 0;
+  return count ?? 0;
 }

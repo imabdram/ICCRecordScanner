@@ -346,6 +346,16 @@ export function requestsPanel({ profile, onChanged }) {
       table(
         [
           { label: 'Reference', value: (r) => h('span', { class: 'cell-strong' }, r.ref) },
+          {
+            label: 'Requested by',
+            value: (r) =>
+              h(
+                'div',
+                {},
+                h('div', {}, r.requester_name ?? '—'),
+                h('div', { class: 'cell-sub' }, [r.outlet_name, r.region_name].filter(Boolean).join(' · ')),
+              ),
+          },
           { label: 'Records', value: (r) => String(r.item_count) },
           { label: 'Status', value: (r) => statusPill(r.status) },
           { label: 'Submitted', value: (r) => day(r.created_at) },
