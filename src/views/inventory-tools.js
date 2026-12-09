@@ -1,4 +1,4 @@
-import { banner, h, icon, table } from '../ui.js';
+import { banner, h, icon, schemaHint, table } from '../ui.js';
 import { fetchUnitHistory, pairStockUnits, writeOffStock } from '../data.js';
 import { deriveIccid } from '../iccid.js';
 
@@ -246,7 +246,7 @@ export function historyPanel() {
         ),
       );
     } catch (error) {
-      status.replaceChildren(banner('error', error.message));
+      status.replaceChildren(banner('error', schemaHint(error, 'scripts/schema_v25_bulk_pairing_writeoff.sql')));
       slot.replaceChildren();
     }
   };

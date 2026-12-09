@@ -1,4 +1,4 @@
-import { banner, card, h, icon, mount, rolePill, table } from '../ui.js';
+import { banner, card, h, icon, mount, rolePill, schemaHint, table } from '../ui.js';
 import {
   fetchMyAvailableStock,
   fetchRepStockHistory,
@@ -172,7 +172,9 @@ export function openRepDetail({ rep }) {
         ),
       ),
     )
-    .catch((error) => historySlot.replaceChildren(banner('error', error.message)));
+    .catch((error) =>
+      historySlot.replaceChildren(banner('error', schemaHint(error, 'scripts/schema_v32_rep_history.sql'))),
+    );
 
   return openModal({
     size: 'wide',
@@ -195,7 +197,7 @@ export async function assignPanel({ profile, onChanged }) {
       // older view is still deployed.
       reps = (await fetchRepStockStats()).filter((r) => r.active !== false);
     } catch (error) {
-      status.replaceChildren(banner('error', error.message));
+      status.replaceChildren(banner('error', schemaHint(error, 'scripts/schema_v31_active_reps.sql')));
       reps = [];
     }
     draw();

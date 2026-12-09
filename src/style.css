@@ -1368,3 +1368,6 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
   padding-top: 10px;
   border-top: 1px solid var(--line);
 }
+/* Batch dialog: the whole list, scrollable inside the dialog. */
+.batch-cards { max-height: 56vh; overflow-y: auto; margin-top: 10px; }
+.batch-cards thead th { position: sticky; top: 0; z-index: 1; }

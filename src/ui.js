@@ -277,3 +277,14 @@ export function noRegionNotice(profile) {
     ),
   );
 }
+/**
+ * Turn a PostgREST "missing view" error into the script that creates it.
+ * Anything else is returned unchanged.
+ */
+export function schemaHint(error, script) {
+  const message = String(error?.message ?? error ?? '');
+  if (/schema cache|does not exist|Could not find the table|relation .* does not exist/i.test(message)) {
+    return 'This screen needs ' + script + '. Run it in Supabase, then reload the schema cache.';
+  }
+  return message;
+}

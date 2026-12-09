@@ -12,7 +12,7 @@ import {
   fetchUsers,
   issueStock,
   issueStockByIdentifiers,
-  fetchBatchUnits,
+  fetchBatchUnitsAll,
   fetchBatches,
   linkScansToStock,
   pairStockUnits,
@@ -394,15 +394,42 @@ export async function renderInventory(root, { profile }) {
     );
   }
 
-  /** One batch, card by card. */
+  /** One batch, every card, filterable. */
   function openBatch(batch) {
-    const PAGE = 25;
-    let page = 0;
-    let total = 0;
+    const filter = h('input', {
+      type: 'search',
+      placeholder: 'Filter ICCID or IMSI…',
+      class: 'mono-input',
+    });
+    const info = h('p', { class: 'sub' }, 'Loading cards…');
+    const list = h('div', { class: 'batch-cards' });
 
-    const list = h('div', {});
-    const info = h('p', { class: 'sub' }, 'Loading…');
-    const pager = h('div', { class: 'pick-pager' });
+    let rows = [];
+
+    const draw = () => {
+      const term = String(filter.value ?? '').replace(/\D/g, '');
+      const shown = term
+        ? rows.filter((r) => String(r.iccid ?? '').includes(term) || String(r.imsi ?? '').includes(term))
+        : rows;
+
+      info.textContent = term
+        ? `${shown.length} of ${rows.length} card(s) match ${term}`
+        : `${rows.length} card(s) · ${rows.filter((r) => r.status === 'registered').length} registered`;
+
+      list.replaceChildren(
+        table(
+          [
+            { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid ?? '—') },
+            { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
+            { label: 'Status', value: (r) => r.status },
+          ],
+          shown,
+          'No card matches that.',
+        ),
+      );
+    };
+
+    filter.addEventListener('input', draw);
 
     const overlay = h(
       'div',
@@ -423,43 +450,28 @@ export async function renderInventory(root, { profile }) {
               `${batch.units} card(s) · ${batch.remaining} in stock · ${batch.registered} registered`,
             ),
           ),
-          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onclick: () => overlay.remove() }, icon('close', 18, 'ico', true)),
+          h(
+            'button',
+            { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onclick: () => overlay.remove() },
+            icon('close', 18, 'ico', true),
+          ),
         ),
+        h('div', { class: 'search' }, icon('search', 15, 'ico', true), filter),
         info,
         list,
-        pager,
       ),
     );
 
-    const draw = async () => {
-      const result = await fetchBatchUnits(batch.id, page, PAGE).catch((error) => ({ rows: [], total: 0, error }));
-      if (result.error) {
-        info.textContent = result.error.message;
-        return;
-      }
-      total = result.total;
-      const pages = Math.max(1, Math.ceil(total / PAGE));
-      info.textContent = `${total} card(s) · page ${page + 1} of ${pages}`;
-      list.replaceChildren(
-        table(
-          [
-            { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid ?? '—') },
-            { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
-            { label: 'Status', value: (r) => r.status },
-          ],
-          result.rows,
-          'This batch has no cards.',
-        ),
-      );
-      pager.replaceChildren(
-        h('button', { class: 'btn secondary sm', type: 'button', disabled: page === 0, onclick: () => { page -= 1; draw(); } }, '‹ Prev'),
-        h('span', { class: 'hint' }, `${total} card(s)`),
-        h('button', { class: 'btn secondary sm', type: 'button', disabled: page >= pages - 1, onclick: () => { page += 1; draw(); } }, 'Next ›'),
-      );
-    };
-
     document.body.append(overlay);
-    draw();
+
+    fetchBatchUnitsAll(batch.id)
+      .then((result) => {
+        rows = result;
+        draw();
+      })
+      .catch((error) => {
+        info.textContent = error.message;
+      });
   }
 
   function receiveView() {

@@ -498,3 +498,18 @@ export async function fetchBatchUnits(batchId, page = 0, pageSize = 25) {
   if (error) throw new Error(error.message);
   return { rows: data ?? [], total: count ?? 0 };
 }
+
+
+/** Every card in a batch, for the batch dialog. */
+export async function fetchBatchUnitsAll(batchId, limit = 5000) {
+  return (
+    unwrap(
+      await supabase()
+        .from('stock_units')
+        .select('iccid,imsi,status')
+        .eq('batch_id', batchId)
+        .order('iccid', { ascending: true })
+        .limit(limit),
+    ) ?? []
+  );
+}
