@@ -17,10 +17,11 @@ export function identifierPicker({
   onChange = null,
   search = null,
 } = {}) {
+  // The batch file comes first: that is how deliveries actually arrive.
   const modes = [
+    ['file', 'Batch file'],
     ['range', 'From / To'],
     ...(search ? [['pick', 'Search stock']] : []),
-    ['file', 'Batch file'],
   ];
 
   const chips = h(
@@ -258,7 +259,7 @@ export function identifierPicker({
     }
   });
 
-  select('range');
+  select('file');
 
   return {
     el: h('div', {}, chips, h('div', { style: { marginTop: '14px' } }, rangeBox, pickBox, fileBox)),
