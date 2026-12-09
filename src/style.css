@@ -1266,7 +1266,7 @@ nav button { display: flex; align-items: center; gap: 10px; }
 tbody tr:hover td { background: #f8fafc; }
 tbody td { padding-top: 10px; padding-bottom: 10px; }
 /* Assign row: two quiet actions side by side. */
-.row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.row-actions { display: flex; gap: 18px; justify-content: flex-end; align-items: center; padding-right: 4px; }
 .btn.ghost {
   background: transparent;
   border-color: transparent;
