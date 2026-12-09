@@ -11,10 +11,14 @@ const num = (v) => (v === undefined || v === null ? '0' : String(v));
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
 
 /** Minimal dialog, matching the rest of the app. */
-function openModal({ title, subtitle, body }) {
+function openModal({ title, subtitle, body, size = 'normal' }) {
   const dialog = h(
     'div',
-    { class: 'modal', role: 'dialog', 'aria-modal': 'true' },
+    {
+      class: size === 'wide' ? 'modal wide' : 'modal',
+      role: 'dialog',
+      'aria-modal': 'true',
+    },
     h(
       'div',
       { class: 'modal-head' },
@@ -168,6 +172,7 @@ export function openRepDetail({ rep }) {
     .catch((error) => historySlot.replaceChildren(banner('error', error.message)));
 
   return openModal({
+    size: 'wide',
     title: rep.full_name || rep.username,
     subtitle: `Given ${num(rep.held)} · remaining ${num(rep.remaining)} · scanned ${num(rep.registered)}`,
     body,
