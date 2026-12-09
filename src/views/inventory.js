@@ -1,6 +1,7 @@
 import { banner, card, h, mount, roleName, rolePill, skeletonPanel, table } from '../ui.js';
 import { requestsPanel } from './inventory-requests.js';
-import { historyPanel, pairPanel, writeOffPanel } from './inventory-tools.js';
+import { deriveIccid } from '../iccid.js';
+import { historyPanel, writeOffPanel } from './inventory-tools.js';
 import {
   fetchStockAssignments,
   fetchStockByOutlet,
@@ -8,6 +9,7 @@ import {
   fetchStockUnassigned,
   fetchUsers,
   issueStockByIdentifiers,
+  pairStockUnits,
   receiveStock,
 } from '../data.js';
 
@@ -333,7 +335,37 @@ export async function renderInventory(root, { profile }) {
               note.value.trim() || null,
               kind.value,
             );
-            result.replaceChildren(banner('ok', `${made} card(s) added to stock.`));
+            let paired = 0;
+            if (kind.value === 'imsi' && made > 0) {
+              // The operator rule gives each ICCID from its IMSI, so the cards are
+              // usable immediately instead of sitting unpaired.
+              const a = String(from.value).trim();
+              const b = String(to.value).trim();
+              if (/^\d+$/.test(a) && /^\d+$/.test(b) && a.length === b.length) {
+                const pairs = [];
+                const start = BigInt(a);
+                const end = BigInt(b);
+                for (let v = start; v <= end && pairs.length < 2000; v += 1n) {
+                  const imsi = v.toString().padStart(a.length, '0');
+                  const iccid = deriveIccid(imsi);
+                  if (iccid) pairs.push({ imsi, iccid });
+                }
+                if (pairs.length) {
+                  const out = await pairStockUnits(pairs).catch(() => null);
+                  paired = Number(out?.paired ?? 0);
+                }
+              }
+            }
+
+            result.replaceChildren(
+              banner(
+                'ok',
+                `${made} card(s) added to stock.` +
+                  (kind.value === 'imsi'
+                    ? ` ${paired} ICCID(s) derived and attached.`
+                    : ''),
+              ),
+            );
             await load();
             drawCards();
           } catch (error) {
@@ -361,7 +393,7 @@ export async function renderInventory(root, { profile }) {
         'p',
         { class: 'sub', style: { margin: '0 0 14px' } },
         profile.role === 'team_leader'
-          ? 'Your delivery goes straight into your own stock-in. One row is created per card.'
+          ? 'Your delivery goes straight into your own stock-in. IMSI ranges also get their ICCID derived automatically.'
           : 'One row is created per card, so every card can be traced. A range of 200 numbers is 200 cards.',
       ),
       form,
@@ -395,7 +427,6 @@ export async function renderInventory(root, { profile }) {
   // Receiving is open to the team leader too while requests are paused.
   if (canIssue) entries.push(['receive', 'Receive', receiveView]);
   if (STOCK_REQUESTS_ENABLED && canIssue && !canRequest) entries.push(requestsEntry);
-  if (canIssue) entries.push(['pair', 'Pair IMSI', () => pairPanel({ onChanged: load })]);
   if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
   entries.push(['history', 'Card history', historyPanel]);
 
