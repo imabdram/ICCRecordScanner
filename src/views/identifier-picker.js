@@ -1,4 +1,5 @@
 import { h } from '../ui.js';
+import { readBatchFile } from './batch-file.js';
 
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
 
@@ -56,6 +57,8 @@ export function identifierPicker({
   const fileNote = h('div', { class: 'hint', style: { marginTop: '6px' } }, '');
   const fileBox = h('div', { style: { display: 'none' } }, file, fileNote);
   let fileIds = [];
+  let filePairs = [];
+  let fileNoteText = '';
 
   const sync = () => {
     rangeBox.style.display = mode.value === 'range' ? '' : 'none';
@@ -92,30 +95,23 @@ export function identifierPicker({
     const picked = file.files?.[0];
     if (!picked) return;
     fileIds = [];
+    filePairs = [];
     fileNote.textContent = 'Reading…';
     try {
-      let raw = '';
-      if (/\.xlsx$/i.test(picked.name)) {
-        const ExcelJS = (await import('exceljs')).default;
-        const wb = new ExcelJS.Workbook();
-        await wb.xlsx.load(await picked.arrayBuffer());
-        const sheet = wb.worksheets[0];
-        const parts = [];
-        sheet.eachRow((row) => {
-          const cells = row.values.slice(1).map(digits).filter(Boolean);
-          if (cells.length) parts.push(cells.join(' '));
-        });
-        raw = parts.join('\n');
-      } else {
-        raw = await picked.text();
-      }
-      fileIds = raw.split(/[\s,;]+/).map(digits).filter((v) => v.length >= 6);
-      fileNote.textContent = `${fileIds.length} identifier(s) read.`;
+      const parsed = await readBatchFile(picked);
+      fileIds = parsed.ids;
+      filePairs = parsed.pairs;
+      fileNoteText = parsed.pairs.length
+        ? `${parsed.ids.length} card(s) read · ${parsed.pairs.length} with IMSI and ICCID`
+        : `${parsed.ids.length} card(s) read`;
+      fileNote.textContent = fileNoteText || 'No card numbers found in that file.';
       onChange?.(collect());
     } catch (error) {
       fileNote.textContent = 'Could not read that file: ' + error.message;
     }
   });
+
+  const collectPairs = () => (mode.value === 'file' ? filePairs : []);
 
   const collect = () => {
     if (mode.value === 'file') return fileIds;
@@ -140,5 +136,6 @@ export function identifierPicker({
       h('div', { style: { marginTop: '12px' } }, rangeBox, typeBox, fileBox),
     ),
     collect,
+    collectPairs,
   };
 }

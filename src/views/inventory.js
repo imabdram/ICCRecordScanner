@@ -440,13 +440,20 @@ export async function renderInventory(root, { profile }) {
             const made = await receiveStockList(code, kind.value, ids);
 
             let paired = 0;
-            if (kind.value === 'imsi' && made > 0) {
-              const pairs = ids
-                .map((imsi) => {
-                  const iccid = deriveIccid(imsi);
-                  return iccid ? { imsi, iccid } : null;
-                })
-                .filter(Boolean);
+            if (made > 0) {
+              // A file that carries both columns is authoritative; otherwise the
+              // ICCID is derived from the IMSI.
+              const fromFile = picker.collectPairs();
+              const pairs = fromFile.length
+                ? fromFile
+                : kind.value === 'imsi'
+                  ? ids
+                      .map((imsi) => {
+                        const iccid = deriveIccid(imsi);
+                        return iccid ? { imsi, iccid } : null;
+                      })
+                      .filter(Boolean)
+                  : [];
               if (pairs.length) {
                 const out = await pairStockUnits(pairs).catch(() => null);
                 paired = Number(out?.paired ?? 0);
@@ -456,7 +463,7 @@ export async function renderInventory(root, { profile }) {
             result.replaceChildren(
               banner(
                 'ok',
-                `${made} card(s) loaded.${kind.value === 'imsi' ? ` ${paired} ICCID(s) derived.` : ''}`,
+                `${made} card(s) loaded.${paired ? ` ${paired} ICCID(s) attached.` : ''}`,
               ),
             );
             await load();
