@@ -39,8 +39,6 @@ import 'package:sqflite/sqflite.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'db_schema.dart';
-import 'voucher_page.dart';
-import 'vouchers.dart';
 
 // =============================================================================
 // config
@@ -215,7 +213,7 @@ class RecordStore {
   Future<Database> get db async {
     if (_db != null) return _db!;
     final dir = await getDatabasesPath();
-    // Shared schema with the voucher store (db_schema.dart): one file, one
+// Shared schema with the record store (db_schema.dart): one file, one
     // version, so the two cannot fight over upgrades.
     _db = await openDatabase(
       p.join(dir, 'icc_records.db'),
@@ -384,45 +382,6 @@ class SyncService {
     unawaited(pushNow());
   }
 
-  /// Uploads vouchers the website has not seen.
-  ///
-  /// The server enforces unique (rep, message_id), so a repeat upload is a
-  /// duplicate-key error — treated as "already sent" rather than a failure.
-  Future<void> pushVouchers() async {
-    final client = Supabase.instance.client;
-    if (client.auth.currentSession == null) return;
-    if (!await online) return;
-
-    try {
-      for (final voucher in await VoucherStore.instance.pending()) {
-        try {
-          await client.from('vouchers').insert({
-            'message_id': voucher.messageId,
-            'amount': voucher.amount,
-            'received_at': voucher.receivedAt.toUtc().toIso8601String(),
-          });
-          await VoucherStore.instance.markSynced(voucher.messageId);
-        } on PostgrestException catch (e) {
-          if (e.code == '23505') {
-            // Already on the server.
-            await VoucherStore.instance.markSynced(voucher.messageId);
-          }
-          // Anything else (RLS, network): leave it unsent for the next attempt.
-        } catch (_) {
-          // Offline mid-loop: stop quietly, the rest stay queued.
-          return;
-        }
-      }
-    } finally {
-      _notify();
-    }
-  }
-
-  /// Fire-and-forget after reading the inbox.
-  void pushVouchersSoon() {
-    unawaited(pushVouchers());
-  }
-
   /// Downloads the records this user may see and merges them into SQLite.
   ///
   /// RLS decides the scope: a sales rep gets their own scans, a team leader
@@ -473,7 +432,6 @@ class SyncService {
   /// Push then pull: used by pull-to-refresh and the drawer's "Sync now".
   Future<void> syncNow() async {
     await pushNow();
-    await pushVouchers();
     await pullNow();
   }
 }
@@ -929,7 +887,6 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   int _index = 0;
   int _pending = 0;
-  double _voucherToday = 0;
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   StreamSubscription<void>? _syncSub;
   StreamSubscription<List<ConnectivityResult>>? _netSub;
@@ -945,27 +902,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       }
     });
     _refreshPending();
-    _refreshVoucherTotal();
     SyncService.instance.pushSoon();
-  }
-
-  /// Today's e-voucher total, shown in the drawer without opening the sheet.
-  Future<void> _refreshVoucherTotal() async {
-    try {
-      final all = await VoucherStore.instance.all();
-      final summary = summariseVouchers(all);
-      if (mounted) setState(() => _voucherToday = summary.today);
-    } catch (_) {
-      // The sheet explains any real problem; the drawer stays at its last value.
-    }
-  }
-
-  Future<void> _openVoucherPage() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const VoucherPage()),
-    );
-    await _refreshVoucherTotal();
   }
 
   @override
@@ -1001,11 +938,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       drawer: _AppDrawer(
         profile: widget.profile,
         pending: _pending,
-        voucherToday: _voucherToday,
-        onVoucher: () async {
-          Navigator.of(context).pop();
-          await _openVoucherPage();
-        },
         onSync: () async {
           await SyncService.instance.syncNow();
           await _refreshPending();
@@ -1063,8 +995,6 @@ class _AppDrawer extends StatelessWidget {
   const _AppDrawer({
     required this.profile,
     required this.pending,
-    required this.voucherToday,
-    required this.onVoucher,
     required this.onSync,
     required this.onSettings,
     required this.onSignOut,
@@ -1072,8 +1002,6 @@ class _AppDrawer extends StatelessWidget {
 
   final Profile profile;
   final int pending;
-  final double voucherToday;
-  final Future<void> Function() onVoucher;
   final Future<void> Function() onSync;
   final Future<void> Function() onSettings;
   final Future<void> Function() onSignOut;
@@ -1167,20 +1095,6 @@ class _AppDrawer extends StatelessWidget {
               leading: const Icon(Icons.format_list_bulleted),
               title: const Text('Records'),
               onTap: () => Navigator.of(context).pop(),
-            ),
-            // E-voucher lives here rather than as a tab: it is a lookup, not a
-            // place you work. The subtitle shows today's total without opening it.
-            ListTile(
-              leading: const Icon(Icons.receipt_long_outlined,
-                  color: AppConfig.brandRed),
-              title: const Text('E-voucher',
-                  style: TextStyle(color: AppConfig.brandRed)),
-              subtitle: Text(
-                'Today  ${money(voucherToday)}',
-                style: const TextStyle(
-                    fontSize: 11.5, color: Color(0xFFAA3C46)),
-              ),
-              onTap: onVoucher,
             ),
             ListTile(
               leading: const Icon(Icons.settings_outlined),
