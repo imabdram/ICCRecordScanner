@@ -319,3 +319,17 @@ export async function fetchHeldStock(userId, limit = 2000) {
     ) ?? []
   );
 }
+
+
+/** Assignment history: leader -> employee, with identifiers and time. */
+export async function fetchStockAssignments(limit = 500) {
+  return (
+    unwrap(
+      await supabase()
+        .from('v_stock_assignments')
+        .select('movement_id,iccid,imsi,quantity,team_leader_name,employee_name,employee_role,created_at')
+        .order('created_at', { ascending: false })
+        .limit(limit),
+    ) ?? []
+  );
+}

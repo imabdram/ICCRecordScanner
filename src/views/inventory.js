@@ -1,6 +1,7 @@
 import { banner, card, h, mount, roleName, skeletonPanel, table } from '../ui.js';
 import { requestsPanel } from './inventory-requests.js';
 import {
+  fetchStockAssignments,
   fetchStockByOutlet,
   fetchStockByRep,
   fetchStockUnassigned,
@@ -47,6 +48,7 @@ export async function renderInventory(root, { profile }) {
   let reps = [];
   let outlets = [];
   let unassigned = [];
+  let assignments = [];
   let users = [];
   let loadError = null;
 
@@ -58,10 +60,11 @@ export async function renderInventory(root, { profile }) {
     statusSlot.replaceChildren();
     loadError = null;
     try {
-      [reps, outlets, unassigned, users] = await Promise.all([
+      [reps, outlets, unassigned, assignments, users] = await Promise.all([
         fetchStockByRep().catch(() => []),
         fetchStockByOutlet().catch(() => []),
         fetchStockUnassigned().catch(() => []),
+        fetchStockAssignments().catch(() => []),
         fetchUsers().catch(() => []),
       ]);
     } catch (error) {
@@ -224,10 +227,16 @@ export async function renderInventory(root, { profile }) {
             const lines = [];
             if (out.issued) lines.push(`${out.issued} card(s) issued.`);
             if (out.missing?.length) lines.push(`${out.missing.length} not found: ${out.missing.slice(0, 3).join(', ')}${out.missing.length > 3 ? '…' : ''}`);
+            if (out.locked?.length) lines.push(`${out.locked.length} already assigned to a rep: ${out.locked.slice(0, 3).join(', ')}${out.locked.length > 3 ? '…' : ''}`);
             if (out.not_yours?.length) lines.push(`${out.not_yours.length} not yours to issue: ${out.not_yours.slice(0, 3).join(', ')}${out.not_yours.length > 3 ? '…' : ''}`);
 
             result.replaceChildren(
-              banner(out.issued && !out.missing?.length && !out.not_yours?.length ? 'ok' : 'error', lines.join(' ')),
+              banner(
+                out.issued && !out.missing?.length && !out.not_yours?.length && !out.locked?.length
+                  ? 'ok'
+                  : 'error',
+                lines.join(' '),
+              ),
             );
             if (out.issued) {
               text.value = '';
@@ -333,6 +342,21 @@ export async function renderInventory(root, { profile }) {
     );
   }
 
+  function assignmentsView() {
+    return table(
+      [
+        { label: 'When', value: (r) => new Date(r.created_at).toLocaleString() },
+        { label: 'Team leader', value: (r) => r.team_leader_name ?? '—' },
+        { label: 'Employee', value: (r) => h('span', { class: 'cell-strong' }, r.employee_name ?? '—') },
+        { label: 'ICCID', value: (r) => r.iccid ?? '—' },
+        { label: 'IMSI', value: (r) => r.imsi ?? '—' },
+        { label: 'Qty', value: (r) => String(r.quantity ?? 1) },
+      ],
+      assignments,
+      'No assignments yet. Approve a request, then issue cards to a rep.',
+    );
+  }
+
   const requestsEntry = ['requests', 'Requests', () => requestsPanel({ profile, onChanged: load })];
 
   const entries = [];
@@ -341,6 +365,7 @@ export async function renderInventory(root, { profile }) {
   entries.push(['balances', 'Rep balances', balancesView]);
   entries.push(['outlets', 'By outlet', outletsView]);
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
+  entries.push(['assignments', 'Assignments', assignmentsView]);
   if (canIssue) entries.push(['issue', 'Issue cards', issueView]);
   if (isAdmin) entries.push(['receive', 'Receive', receiveView]);
   if (canIssue && !canRequest) entries.push(requestsEntry);
