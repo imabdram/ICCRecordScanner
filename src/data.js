@@ -523,3 +523,13 @@ export async function deleteStockBatch(batchId, force = false) {
   if (error) throw new Error(error.message);
   return data ?? { deleted: 0, scanned: 0 };
 }
+
+/** Take every unscanned card back from a rep. */
+export async function returnAllFrom(userId, reason = null) {
+  const { data, error } = await supabase().rpc('return_all_from', {
+    p_from_user: userId,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? { returned: 0, missing: [], not_yours: [], already_scanned: [] };
+}

@@ -4,6 +4,7 @@ import {
   fetchRepStockHistory,
   fetchRepStockStats,
   issueStockByIdentifiers,
+  returnAllFrom,
 } from '../data.js';
 import { deriveIccid } from '../iccid.js';
 import { identifierPicker } from './identifier-picker.js';
@@ -131,8 +132,48 @@ export function openRepDetail({ rep }) {
 
   const historySlot = h('div', {}, h('p', { class: 'sub' }, 'Loading history…'));
 
+  const returnBar = h('div', { style: { marginBottom: '12px' } });
+  if (rep.remaining > 0) {
+    returnBar.append(
+      h(
+        'button',
+        {
+          class: 'btn secondary sm',
+          type: 'button',
+          onclick: async (event) => {
+            const button = event.currentTarget;
+            if (
+              !window.confirm(
+                `Take ${rep.remaining} unscanned card(s) back from ${rep.full_name || rep.username}?`,
+              )
+            ) {
+              return;
+            }
+            button.disabled = true;
+            try {
+              const out = await returnAllFrom(rep.user_id, 'returned to leader');
+              button.replaceWith(
+                banner(
+                  'ok',
+                  `${out.returned} card(s) returned` +
+                    (out.already_scanned?.length
+                      ? ` · ${out.already_scanned.length} already scanned, left with him`
+                      : ''),
+                ),
+              );
+            } catch (error) {
+              button.replaceWith(banner('error', error.message));
+            }
+          },
+        },
+        'Return cards to me',
+      ),
+    );
+  }
+
   body.append(
     h('div', { class: 'sub', style: { marginBottom: '10px' } }, `${rep.outlet_name ?? '—'} · ${rep.region_name ?? '—'}`),
+    returnBar,
     stats,
     h('h3', { style: { margin: '4px 0 8px', fontSize: '14px' } }, 'History'),
     historySlot,
@@ -229,8 +270,45 @@ export async function assignPanel({ profile, onChanged }) {
       h('span', {}, 'Returned ', h('b', {}, num(totals.returned))),
     );
 
+    const exportCsv = h(
+      'button',
+      {
+        class: 'btn ghost sm',
+        type: 'button',
+        onclick: () => {
+          const rows = [
+            ['Sales rep', 'Outlet', 'Given', 'Remaining', 'Scanned', 'Damaged', 'Returned'],
+            ...reps.map((r) => [
+              r.full_name || r.username,
+              r.outlet_name ?? '',
+              r.given ?? 0,
+              r.remaining ?? 0,
+              r.registered ?? 0,
+              r.damaged ?? 0,
+              r.returned ?? 0,
+            ]),
+          ];
+          const csv = rows
+            .map((row) => row.map((cell) => '"' + String(cell).replace(/"/g, '""') + '"').join(','))
+            .join('\r\n');
+          const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+          const a = h('a', { href: url, download: 'inventory-team.csv' });
+          document.body.append(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+        },
+      },
+      'Export CSV',
+    );
+
     slot.replaceChildren(
-      totalsLine,
+      h(
+        'div',
+        { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
+        totalsLine,
+        h('div', { style: { marginLeft: 'auto' } }, exportCsv),
+      ),
       table(
         [
           {

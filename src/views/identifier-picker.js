@@ -152,19 +152,43 @@ export function identifierPicker({
     notify();
   }
 
+  const MAX_RANGE = 2000;
+
   const rangeIds = () => {
     const a = digits(from.value);
     const b = digits(to.value);
     if (!a) return [];
-    // Typing only From is treated as a single card; typing To makes a range.
+
+    // Typing only From is a single card; typing To makes a range.
     const end = b || a;
     if (BigInt(end) < BigInt(a)) return [];
+
     const width = a.length;
+    const span = Number(BigInt(end) - BigInt(a)) + 1;
+    if (span > MAX_RANGE) return []; // refuse rather than create thousands by accident
+
     const out = [];
-    for (let v = BigInt(a); v <= BigInt(end) && out.length < 5000; v += 1n) {
+    for (let v = BigInt(a); v <= BigInt(end) && out.length < MAX_RANGE; v += 1n) {
       out.push(v.toString().padStart(width, '0'));
     }
     return out;
+  };
+
+  /** A guard against a mistyped digit: the ends must look like the same card type. */
+  const rangeProblem = () => {
+    const a = digits(from.value);
+    const b = digits(to.value);
+    if (!a) return '';
+    const looksIccid = a.length >= 18;
+    const expected = looksIccid ? '892526379' : '63790';
+    if (!a.startsWith(expected)) {
+      return `From should start with ${expected} for an ${looksIccid ? 'ICCID' : 'IMSI'}.`;
+    }
+    if (b && b.length !== a.length) return 'From and To have different lengths.';
+    if (b && BigInt(b) < BigInt(a)) return 'To is before From.';
+    const span = b ? Number(BigInt(b) - BigInt(a)) + 1 : 1;
+    if (span > MAX_RANGE) return `That is ${span} cards; the limit is ${MAX_RANGE} per load.`;
+    return '';
   };
 
   const collect = () => {
@@ -177,10 +201,14 @@ export function identifierPicker({
 
   function notify() {
     if (mode === 'range') {
+      const problem = rangeProblem();
       const ids = rangeIds();
-      rangeHint.textContent = ids.length
-        ? `${ids.length} card(s) · ${ids[0]}${ids.length > 1 ? ' → ' + ids[ids.length - 1] : ''}`
-        : 'Enter the first and last card.';
+      rangeHint.textContent = problem
+        ? problem
+        : ids.length
+          ? `${ids.length} card(s) · ${ids[0]}${ids.length > 1 ? ' → ' + ids[ids.length - 1] : ''}`
+          : 'Enter the first and last card.';
+      rangeHint.style.color = problem ? 'var(--red)' : '';
     }
     onChange?.(collect());
   }

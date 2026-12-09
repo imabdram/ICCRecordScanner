@@ -20,7 +20,7 @@ export async function renderRecords(root, { profile, go }) {
 
   try {
     const [scans, mismatchRows, assignmentRows] = await Promise.all([
-    fetchScans(200),
+    fetchScans(1000),
     fetchScanMismatches().catch(() => []),
     fetchScanAssignments().catch(() => []),
   ]);
