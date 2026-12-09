@@ -41,7 +41,9 @@ export async function renderUsers(root, { profile }) {
     // ---- filters ------------------------------------------------------------
     // Applied in the browser over the rows RLS already allowed, so the outlet
     // list can only contain outlets this viewer can see.
-    const filterState = { role: '', status: '', outlet: '' };
+    // Disabled accounts stay out of the way: the list opens on Active, and the
+    // Status filter brings them back when someone needs re-enabling.
+    const filterState = { role: '', status: 'active', outlet: '' };
 
     const outletChoices = [...new Set(users.map((u) => u.outlet_id).filter(Boolean))]
       .map((id) => ({ id, name: outletName(id) }))
@@ -59,9 +61,9 @@ export async function renderUsers(root, { profile }) {
     const statusFilter = h(
       'select',
       { 'aria-label': 'Status' },
-      h('option', { value: '' }, 'Any status'),
-      h('option', { value: 'active' }, 'Active'),
+      h('option', { value: 'active', selected: true }, 'Active'),
       h('option', { value: 'disabled' }, 'Disabled'),
+      h('option', { value: '' }, 'Any status'),
     );
     const outletFilter = h(
       'select',
