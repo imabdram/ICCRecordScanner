@@ -1,6 +1,6 @@
 import { banner, card, fmtDate, fmtTime, h, icon, mount, noRegionNotice, roleName, skeletonPanel, table } from '../ui.js';
 import { fetchRepSimReport } from '../data.js';
-import { deleteScan, fetchScanMismatches, fetchScans, fetchUsers } from '../data.js';
+import { deleteScan, fetchScanAssignments, fetchScanMismatches, fetchScans, fetchUsers } from '../data.js';
 import { filterScans } from '../filters.js';
 import { supabase, unwrap } from '../supabase.js';
 
@@ -19,11 +19,13 @@ export async function renderRecords(root, { profile, go }) {
   mount(root, h('div', {}, skeletonPanel(6)));
 
   try {
-    const [scans, mismatchRows] = await Promise.all([
+    const [scans, mismatchRows, assignmentRows] = await Promise.all([
     fetchScans(200),
     fetchScanMismatches().catch(() => []),
+    fetchScanAssignments().catch(() => []),
   ]);
   const mismatches = new Map(mismatchRows.map((m) => [m.scan_id, m]));
+  const assignments = new Map(assignmentRows.map((a) => [a.scan_id, a]));
 
     const month = (value) => {
       const d = new Date(value);
@@ -175,6 +177,17 @@ export async function renderRecords(root, { profile, go }) {
             },
             { label: 'Primary', value: (s) => h('span', { class: 'mono' }, s.primary_number) },
             { label: 'Backup', value: (s) => h('span', { class: 'mono' }, s.secondary_number) },
+            {
+              // The rep the card belonged to; when it differs from the scanner the
+              // cell is flagged.
+              label: 'Assigned to',
+              value: (s) => {
+                const assigned = assignments.get(s.id)?.assigned_to_name;
+                if (!assigned) return h('span', { class: 'cell-sub' }, '—');
+                const foreign = assigned !== s.sales_rep_name;
+                return h('span', { class: foreign ? 'flag' : '' }, assigned);
+              },
+            },
             {
               // Every scan belongs to a person since v5 removed the device model.
               label: 'Recorded by',

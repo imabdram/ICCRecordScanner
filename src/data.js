@@ -429,3 +429,17 @@ export async function fetchScanMismatches(limit = 1000) {
     ) ?? []
   );
 }
+
+
+/** Who each scanned card was assigned to (same rep as the scanner when normal). */
+export async function fetchScanAssignments(limit = 2000) {
+  return (
+    unwrap(
+      await supabase()
+        .from('v_scan_assignments')
+        .select('scan_id,iccid,scanned_by_id,scanned_by_name,assigned_to_id,assigned_to_name')
+        .order('scan_id', { ascending: false })
+        .limit(limit),
+    ) ?? []
+  );
+}
