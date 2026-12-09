@@ -152,7 +152,7 @@ export function identifierPicker({
     notify();
   }
 
-  const MAX_RANGE = 2000;
+  const MAX_RANGE = 200;
 
   const rangeIds = () => {
     const a = digits(from.value);
@@ -165,7 +165,7 @@ export function identifierPicker({
 
     const width = a.length;
     const span = Number(BigInt(end) - BigInt(a)) + 1;
-    if (span > MAX_RANGE) return []; // refuse rather than create thousands by accident
+    if (span > MAX_RANGE) return []; // the limit is 200 cards per load
 
     const out = [];
     for (let v = BigInt(a); v <= BigInt(end) && out.length < MAX_RANGE; v += 1n) {
@@ -368,14 +368,18 @@ export function identifierPicker({
     fileNote.textContent = 'Reading…';
     try {
       const parsed = await readBatchFile(picked);
-      fileIds = parsed.ids;
-      filePairs = parsed.pairs;
+      // One load is 200 cards at most; take the first 200 and say so.
+      const LIMIT = 200;
+      const over = parsed.ids.length > LIMIT;
+      fileIds = parsed.ids.slice(0, LIMIT);
+      filePairs = parsed.pairs.slice(0, LIMIT);
       const dupNote = parsed.duplicates
         ? ` · ${parsed.duplicates} duplicate row(s) ignored`
         : '';
+      const cutNote = over ? ` · only the first ${LIMIT} will load` : '';
       fileNote.textContent = parsed.pairs.length
-        ? `${parsed.ids.length} card(s) · ${parsed.pairs.length} with IMSI and ICCID${dupNote}`
-        : `${parsed.ids.length} card(s) read${dupNote}`;
+        ? `${parsed.ids.length} card(s) · ${parsed.pairs.length} with IMSI and ICCID${dupNote}${cutNote}`
+        : `${parsed.ids.length} card(s) read${dupNote}${cutNote}`;
       notify();
     } catch (error) {
       fileNote.textContent = 'Could not read that file: ' + error.message;
