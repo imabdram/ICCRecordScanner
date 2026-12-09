@@ -525,8 +525,8 @@ export async function renderInventory(root, { profile }) {
               'p',
               { class: 'sub' },
               canRequest
-                ? 'Request stock, then hand cards to your team.'
-                : 'SIM cards per rep and outlet.',
+                ? 'Load the cards you received, then assign them to your team.'
+                : 'Cards, assignment and reconciliation.',
             ),),
         ),
         tabs(entries.map(([k, label]) => [k, label]), tab, (value) => {

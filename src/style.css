@@ -332,7 +332,7 @@ label.login-field input:focus {
 /* ------------------------------------------------------------------- cards */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 14px;
   margin-bottom: 20px;
   /* Each card keeps its own height: stretching to the tallest one is what left
@@ -1227,3 +1227,41 @@ nav button { display: flex; align-items: center; gap: 10px; }
   font-weight: 600;
   white-space: nowrap;
 }
+/* Assign table: names are links, numbers line up, zeros stay quiet. */
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.link-btn:hover .cell-strong { color: var(--red); text-decoration: underline; }
+.link-btn:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; border-radius: 4px; }
+
+/* Numbers read as a column, not a paragraph. */
+.num-cell {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.num-cell.zero { color: var(--muted); font-weight: 400; }
+
+/* Team totals above the table. */
+.team-totals {
+  display: flex;
+  gap: 22px;
+  flex-wrap: wrap;
+  padding: 12px 4px 14px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.team-totals span { color: var(--muted); font-size: 12.5px; }
+.team-totals b { color: var(--ink); font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* Denser, calmer rows. */
+tbody tr:hover td { background: #f8fafc; }
+tbody td { padding-top: 10px; padding-bottom: 10px; }

@@ -186,7 +186,33 @@ export async function assignPanel({ profile, onChanged }) {
   };
 
   const draw = () => {
+    const totals = reps.reduce(
+      (acc, r) => ({
+        given: acc.given + Number(r.given ?? 0),
+        remaining: acc.remaining + Number(r.remaining ?? 0),
+        registered: acc.registered + Number(r.registered ?? 0),
+        damaged: acc.damaged + Number(r.damaged ?? 0),
+        returned: acc.returned + Number(r.returned ?? 0),
+      }),
+      { given: 0, remaining: 0, registered: 0, damaged: 0, returned: 0 },
+    );
+
+    const count = (value) =>
+      h('span', { class: 'num-cell' + (Number(value ?? 0) === 0 ? ' zero' : '') }, num(value));
+
+    const totalsLine = h(
+      'div',
+      { class: 'team-totals' },
+      h('span', {}, 'Team · ', h('b', {}, num(reps.length)), ' reps'),
+      h('span', {}, 'Given ', h('b', {}, num(totals.given))),
+      h('span', {}, 'Remaining ', h('b', {}, num(totals.remaining))),
+      h('span', {}, 'Scanned ', h('b', {}, num(totals.registered))),
+      h('span', {}, 'Damaged ', h('b', {}, num(totals.damaged))),
+      h('span', {}, 'Returned ', h('b', {}, num(totals.returned))),
+    );
+
     slot.replaceChildren(
+      totalsLine,
       table(
         [
           {
@@ -202,12 +228,12 @@ export async function assignPanel({ profile, onChanged }) {
                 h('span', { class: 'cell-strong' }, r.full_name || r.username),
               ),
           },
-          { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
-          { label: 'Given', value: (r) => num(r.given) },
-          { label: 'Remaining', value: (r) => num(r.remaining) },
-          { label: 'Scanned', value: (r) => num(r.registered) },
-          { label: 'Damaged', value: (r) => num(r.damaged) },
-          { label: 'Returned', value: (r) => num(r.returned) },
+          { label: 'Outlet', value: (r) => h('span', { class: 'cell-sub' }, r.outlet_name ?? '—') },
+          { label: 'Given', value: (r) => count(r.given) },
+          { label: 'Remaining', value: (r) => count(r.remaining) },
+          { label: 'Scanned', value: (r) => count(r.registered) },
+          { label: 'Damaged', value: (r) => count(r.damaged) },
+          { label: 'Returned', value: (r) => count(r.returned) },
           {
             label: '',
             value: (r) =>
@@ -230,7 +256,7 @@ export async function assignPanel({ profile, onChanged }) {
           },
         ],
         reps,
-        'No sales reps in your team yet.',
+        'No sales reps in your team yet. Ask an admin to add them under Users & Team.',
       ),
     );
   };
