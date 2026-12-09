@@ -1371,3 +1371,8 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
 /* Batch dialog: the whole list, scrollable inside the dialog. */
 .batch-cards { max-height: 56vh; overflow-y: auto; margin-top: 10px; }
 .batch-cards thead th { position: sticky; top: 0; z-index: 1; }
+/* Stock list: compact rows, mono identifier, quiet IMSI, selected tint. */
+.pick-row:hover { background: #f8fafc !important; }
+.pick-row input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--red); }
+.pick-list { max-height: 300px; }
+.pick-row .mono { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

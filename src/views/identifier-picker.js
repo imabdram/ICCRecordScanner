@@ -79,7 +79,28 @@ export function identifierPicker({
     'div',
     {},
     h('div', { class: 'search' }, icon('search', 15, 'ico', true), query),
-    pickHint,
+    h(
+      'div',
+      { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginTop: '8px' } },
+      pickHint,
+      h(
+        'button',
+        {
+          class: 'btn ghost sm',
+          type: 'button',
+          onclick: () => {
+            chosen.clear();
+            results.querySelectorAll('input[type=checkbox]').forEach((c) => {
+              c.checked = false;
+              c.closest('.pick-row').style.background = '';
+            });
+            pickHint.textContent = `${total} card(s) · 0 selected`;
+            notify();
+          },
+        },
+        'Clear',
+      ),
+    ),
     results,
     pager,
   );
@@ -204,25 +225,56 @@ export function identifierPicker({
           : 'You are not holding any cards yet.';
 
       results.replaceChildren(
-        ...rows.map((row) =>
-          h(
-            'label',
-            { class: 'pick-row' },
-            h('input', {
-              type: 'checkbox',
-              checked: chosen.has(row.iccid || row.imsi),
-              onchange: (event) => {
-                const key = row.iccid || row.imsi;
-                if (event.target.checked) chosen.add(key);
-                else chosen.delete(key);
-                pickHint.textContent = `${total} card(s) · ${chosen.size} selected`;
-                notify();
+        ...rows.map((row) => {
+          const key = row.iccid || row.imsi;
+          const box = h('input', {
+            type: 'checkbox',
+            checked: chosen.has(key),
+            onclick: (event) => event.stopPropagation(),
+            onchange: (event) => {
+              if (event.target.checked) chosen.add(key);
+              else chosen.delete(key);
+              row.style.background = chosen.has(key) ? '#fef2f2' : '';
+              pickHint.textContent = `${total} card(s) · ${chosen.size} selected`;
+              notify();
+            },
+          });
+
+          // A div with an explicit grid: a global label rule was collapsing these.
+          const line = h(
+            'div',
+            {
+              class: 'pick-row',
+              style: {
+                display: 'grid',
+                gridTemplateColumns: '24px minmax(0, 1fr) minmax(0, 1fr)',
+                alignItems: 'center',
+                gap: '12px',
+                padding: '10px 12px',
+                borderBottom: '1px solid #f1f4f7',
+                cursor: 'pointer',
+                textAlign: 'left',
+                background: chosen.has(key) ? '#fef2f2' : '',
               },
-            }),
-            h('span', { class: 'mono' }, row.iccid ?? row.imsi),
-            h('span', { class: 'cell-sub' }, row.imsi && row.iccid ? row.imsi : ''),
-          ),
-        ),
+              onclick: () => {
+                box.checked = !box.checked;
+                box.dispatchEvent(new Event('change'));
+              },
+            },
+            box,
+            h(
+              'span',
+              { class: 'mono', style: { fontWeight: '600', fontSize: '13px' } },
+              row.iccid ?? '—',
+            ),
+            h(
+              'span',
+              { style: { color: 'var(--muted)', fontSize: '12px' } },
+              row.imsi ?? '—',
+            ),
+          );
+          return line;
+        }),
       );
 
       drawPager();
