@@ -1265,3 +1265,11 @@ nav button { display: flex; align-items: center; gap: 10px; }
 /* Denser, calmer rows. */
 tbody tr:hover td { background: #f8fafc; }
 tbody td { padding-top: 10px; padding-bottom: 10px; }
+/* Assign row: two quiet actions side by side. */
+.row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.btn.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.btn.ghost:hover { background: #f1f5f9; color: var(--ink); }

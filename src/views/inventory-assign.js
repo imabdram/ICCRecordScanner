@@ -225,16 +225,7 @@ export async function assignPanel({ profile, onChanged }) {
         [
           {
             label: 'Sales rep',
-            value: (r) =>
-              h(
-                'button',
-                {
-                  class: 'link-btn',
-                  type: 'button',
-                  onclick: () => openRepDetail({ rep: r }),
-                },
-                h('span', { class: 'cell-strong' }, r.full_name || r.username),
-              ),
+            value: (r) => h('span', { class: 'cell-strong' }, r.full_name || r.username),
           },
           { label: 'Outlet', value: (r) => h('span', { class: 'cell-sub' }, r.outlet_name ?? '—') },
           { label: 'Given', value: (r) => count(r.given) },
@@ -246,20 +237,33 @@ export async function assignPanel({ profile, onChanged }) {
             label: '',
             value: (r) =>
               h(
-                'button',
-                {
-                  class: 'btn secondary sm',
-                  type: 'button',
-                  onclick: () =>
-                    openAssignDialog({
-                      rep: r,
-                      onDone: async () => {
-                        await load();
-                        onChanged?.();
-                      },
-                    }),
-                },
-                'Assign',
+                'div',
+                { class: 'row-actions' },
+                h(
+                  'button',
+                  {
+                    class: 'btn secondary sm',
+                    type: 'button',
+                    onclick: () =>
+                      openAssignDialog({
+                        rep: r,
+                        onDone: async () => {
+                          await load();
+                          onChanged?.();
+                        },
+                      }),
+                  },
+                  'Assign',
+                ),
+                h(
+                  'button',
+                  {
+                    class: 'btn ghost sm',
+                    type: 'button',
+                    onclick: () => openRepDetail({ rep: r }),
+                  },
+                  'History',
+                ),
               ),
           },
         ],
