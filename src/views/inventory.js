@@ -12,6 +12,8 @@ import {
   fetchUsers,
   issueStock,
   issueStockByIdentifiers,
+  fetchBatchUnits,
+  fetchBatches,
   linkScansToStock,
   pairStockUnits,
   receiveStock,
@@ -392,6 +394,74 @@ export async function renderInventory(root, { profile }) {
     );
   }
 
+  /** One batch, card by card. */
+  function openBatch(batch) {
+    const PAGE = 25;
+    let page = 0;
+    let total = 0;
+
+    const list = h('div', {});
+    const info = h('p', { class: 'sub' }, 'Loading…');
+    const pager = h('div', { class: 'pick-pager' });
+
+    const overlay = h(
+      'div',
+      { class: 'modal-overlay' },
+      h(
+        'div',
+        { class: 'modal wide', role: 'dialog', 'aria-modal': 'true' },
+        h(
+          'div',
+          { class: 'modal-head' },
+          h(
+            'div',
+            {},
+            h('h2', {}, batch.code),
+            h(
+              'p',
+              { class: 'cell-sub' },
+              `${batch.units} card(s) · ${batch.remaining} in stock · ${batch.registered} registered`,
+            ),
+          ),
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onclick: () => overlay.remove() }, icon('close', 18, 'ico', true)),
+        ),
+        info,
+        list,
+        pager,
+      ),
+    );
+
+    const draw = async () => {
+      const result = await fetchBatchUnits(batch.id, page, PAGE).catch((error) => ({ rows: [], total: 0, error }));
+      if (result.error) {
+        info.textContent = result.error.message;
+        return;
+      }
+      total = result.total;
+      const pages = Math.max(1, Math.ceil(total / PAGE));
+      info.textContent = `${total} card(s) · page ${page + 1} of ${pages}`;
+      list.replaceChildren(
+        table(
+          [
+            { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid ?? '—') },
+            { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
+            { label: 'Status', value: (r) => r.status },
+          ],
+          result.rows,
+          'This batch has no cards.',
+        ),
+      );
+      pager.replaceChildren(
+        h('button', { class: 'btn secondary sm', type: 'button', disabled: page === 0, onclick: () => { page -= 1; draw(); } }, '‹ Prev'),
+        h('span', { class: 'hint' }, `${total} card(s)`),
+        h('button', { class: 'btn secondary sm', type: 'button', disabled: page >= pages - 1, onclick: () => { page += 1; draw(); } }, 'Next ›'),
+      );
+    };
+
+    document.body.append(overlay);
+    draw();
+  }
+
   function receiveView() {
     const kind = h(
       'select',
@@ -514,7 +584,45 @@ export async function renderInventory(root, { profile }) {
           summary,
         ),
       ),
+      batchListSection(),
     );
+  }
+
+  /** Every batch loaded before, so a delivery can be reopened later. */
+  function batchListSection() {
+    const slot = h('div', { class: 'batch-list' }, h('p', { class: 'sub' }, 'Loading batches…'));
+
+    fetchBatches()
+      .then((rows) => {
+        const mine =
+          profile.role === 'admin' ? rows : rows.filter((b) => b.created_by === profile.user_id);
+        slot.replaceChildren(
+          h('h3', { style: { margin: '22px 0 10px', fontSize: '14px' } }, 'Batches'),
+          table(
+            [
+              {
+                label: 'Batch',
+                value: (b) =>
+                  h(
+                    'button',
+                    { class: 'link-btn', type: 'button', onclick: () => openBatch(b) },
+                    h('span', { class: 'cell-strong' }, b.code),
+                  ),
+              },
+              { label: 'Loaded', value: (b) => new Date(b.received_at ?? b.created_at).toLocaleDateString() },
+              { label: 'Cards', value: (b) => num(b.units) },
+              { label: 'In stock', value: (b) => num(b.remaining) },
+              { label: 'Registered', value: (b) => num(b.registered) },
+              { label: 'By', value: (b) => b.created_by_name ?? '—' },
+            ],
+            mine,
+            'No batches yet. Load a delivery above.',
+          ),
+        );
+      })
+      .catch((error) => slot.replaceChildren(banner('error', error.message)));
+
+    return slot;
   }
 
   function receiveLegacy() {

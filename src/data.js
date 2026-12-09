@@ -473,3 +473,28 @@ export async function linkScansToStock(identifiers) {
   if (error) throw new Error(error.message);
   return data ?? { linked: 0, already: 0, unmatched: 0 };
 }
+
+/** Batches, newest first, with how many cards each still holds. */
+export async function fetchBatches(limit = 50) {
+  return (
+    unwrap(
+      await supabase()
+        .from('v_stock_batches')
+        .select('id,code,iccid_from,iccid_to,quantity,received_at,created_by,created_by_name,units,remaining,registered')
+        .order('received_at', { ascending: false })
+        .limit(limit),
+    ) ?? []
+  );
+}
+
+/** One page of a batch's cards. */
+export async function fetchBatchUnits(batchId, page = 0, pageSize = 25) {
+  const { data, error, count } = await supabase()
+    .from('stock_units')
+    .select('iccid,imsi,status', { count: 'exact' })
+    .eq('batch_id', batchId)
+    .order('iccid', { ascending: true })
+    .range(page * pageSize, page * pageSize + pageSize - 1);
+  if (error) throw new Error(error.message);
+  return { rows: data ?? [], total: count ?? 0 };
+}
