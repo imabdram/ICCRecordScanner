@@ -1,4 +1,5 @@
 import { banner, card, h, mount, roleName, skeletonPanel, table } from '../ui.js';
+import { requestsPanel } from './inventory-requests.js';
 import {
   fetchStockByOutlet,
   fetchStockByRep,
@@ -281,6 +282,7 @@ export async function renderInventory(root, { profile }) {
   ];
   if (canIssue) entries.push(['issue', 'Issue cards', issueView]);
   if (isAdmin) entries.push(['receive', 'Receive', receiveView]);
+  if (canIssue) entries.push(['requests', 'Requests', () => requestsPanel({ profile, onChanged: load })]);
 
   function draw() {
     statusSlot.replaceChildren();

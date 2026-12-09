@@ -234,3 +234,62 @@ export async function receiveStock(code, from, to, quantity, note = null, kind =
   if (error) throw new Error(error.message);
   return Number(data ?? 0);
 }
+// ------------------------------------------------------ stock requests -----
+
+/** Requests visible to the caller: their own for a leader, all for an admin. */
+export async function fetchStockRequests() {
+  return (
+    unwrap(
+      await supabase()
+        .from('stock_requests')
+        .select('id,ref,requested_by,status,item_count,note,reject_reason,created_at,reviewed_at')
+        .order('created_at', { ascending: false })
+        .limit(200),
+    ) ?? []
+  );
+}
+
+/** The records inside one request. */
+export async function fetchStockRequestItems(requestId) {
+  return (
+    unwrap(
+      await supabase()
+        .from('stock_request_items')
+        .select('id,imsi,iccid,status,reason')
+        .eq('request_id', requestId)
+        .order('id', { ascending: true })
+        .limit(5000),
+    ) ?? []
+  );
+}
+
+/** Submit a request (team leader only). Returns the request reference. */
+export async function submitStockRequest(note, items) {
+  const { data, error } = await supabase().rpc('submit_stock_request', {
+    p_note: note,
+    p_items: items,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Approve the given item ids; everything else in the request is rejected. */
+export async function reviewStockRequest(requestId, approveIds, reason = null) {
+  const { data, error } = await supabase().rpc('review_stock_request', {
+    p_request: requestId,
+    p_approve: approveIds,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Attach an ICCID to a card received by IMSI. */
+export async function pairStockUnit(imsi, iccid) {
+  const { data, error } = await supabase().rpc('pair_stock_unit', {
+    p_imsi: imsi,
+    p_iccid: iccid,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}

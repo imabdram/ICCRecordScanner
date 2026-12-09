@@ -1156,3 +1156,24 @@ svg.ico > * {
 .day-step { display: flex; align-items: center; gap: 6px; }
 .day-step input { width: 150px; }
 .day-step .btn { padding-left: 9px; padding-right: 9px; }
+/* --------------------------------------------------- inventory requests --- */
+.req-head,
+.req-item {
+  display: grid;
+  grid-template-columns: 28px 1fr 1fr 110px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.req-head {
+  font-size: 10px;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  font-weight: 700;
+  color: var(--muted);
+}
+.req-item { cursor: pointer; }
+.req-item:hover { background: #fafbfc; }
+.req-id { font-variant-numeric: tabular-nums; }

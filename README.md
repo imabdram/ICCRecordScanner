@@ -195,6 +195,23 @@ A supervisor manages a whole **region**, not an outlet.
   by the supervisor for their region
 
 `scripts/schema_v15_region_management.sql` must be applied.
+### Inventory requests (team leader -> admin)
+
+The request starts with the **team leader**, not the admin:
+
+1. **Request** — Inventory → Requests. Enter records by auto series
+   (`63790001057985` → `63790001058184`), manual list, or CSV/Excel paste. The
+   form previews the count and the first/last record before submitting.
+2. **Review** — the request appears in the admin's Requests list. The admin can
+   approve any selection of records, or reject the whole request with a reason.
+3. **Receipt** — approved records become cards held by the requester
+   automatically. Pending and rejected records never enter stock.
+4. **Allocation** — the team leader issues cards to reps in his own team.
+5. **Scanning** — the rep registers the card; an IMSI-only card can be paired with
+   its ICCID (`pair_stock_unit`) so an ICCID scan still matches.
+
+Every request, review and allocation is recorded, and a reviewed request cannot be
+reviewed again. `scripts/schema_v20_stock_requests.sql` must be applied.
 ## Inventory (SIM cards, website only)
 
 One row per ICCID, so a card's location is always knowable.
