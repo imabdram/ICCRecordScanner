@@ -316,12 +316,7 @@ export function identifierPicker({
               },
               h('span', { class: 'mono' }, row.iccid ?? row.imsi ?? '—'),
               h('span', { class: 'pick-imsi mono' }, row.imsi ?? '—'),
-              h(
-                'span',
-                { class: 'pick-action' },
-                box,
-                h('span', { class: 'pick-arrow' }, '›'),
-              ),
+              h('span', { class: 'pick-action' }, box),
             );
             return line;
           })
