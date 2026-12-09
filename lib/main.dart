@@ -37,6 +37,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'db_schema.dart';
 
@@ -962,6 +963,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               profile: widget.profile,
               onMenu: () => _scaffoldKey.currentState?.openDrawer(),
               onSaved: _refreshPending,
+              onShowRecords: () => setState(() => _index = 1),
             )
           : RecordsTab(
               profile: widget.profile,
@@ -1133,17 +1135,108 @@ class _AppDrawer extends StatelessWidget {
 // scanner tab
 // =============================================================================
 
+/// Counts shown on the scanner: what this rep holds, what is left, and what he
+/// scanned that belongs to someone else.
+class StockSummary {
+  const StockSummary({
+    required this.assigned,
+    required this.remaining,
+    required this.notMine,
+  });
+
+  final int assigned;
+  final int remaining;
+  final int notMine;
+
+  static const empty = StockSummary(assigned: 0, remaining: 0, notMine: 0);
+}
+
+class StockService {
+  StockService._();
+  static final StockService instance = StockService._();
+
+  /// The rep's own numbers, read from the inventory views.
+  Future<StockSummary> summary() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return StockSummary.empty;
+
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return StockSummary.empty;
+
+    try {
+      final row = await client
+          .from('v_rep_stock_stats')
+          .select('given,remaining')
+          .eq('user_id', userId)
+          .maybeSingle();
+
+      final mismatches = await client
+          .from('v_scan_mismatch')
+          .select('scan_id')
+          .eq('scanned_by_id', userId)
+          .count();
+
+      return StockSummary(
+        assigned: (row?['given'] as num?)?.toInt() ?? 0,
+        remaining: (row?['remaining'] as num?)?.toInt() ?? 0,
+        notMine: mismatches.count,
+      );
+    } catch (_) {
+      // Offline or an unapplied view: the strip simply stays hidden.
+      return StockSummary.empty;
+    }
+  }
+
+  /// Who holds a card, when it is someone else. Null means "yours or unknown".
+  Future<({String name, String id})?> heldByOther(String iccid) async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return null;
+    final me = client.auth.currentUser?.id;
+    if (me == null) return null;
+
+    try {
+      final unit = await client
+          .from('stock_units')
+          .select('holder_user_id,status')
+          .eq('iccid', iccid)
+          .maybeSingle();
+
+      final holder = unit?['holder_user_id'] as String?;
+      if (unit == null || holder == null || holder == me) return null;
+      if ((unit['status'] as String?) != 'issued') return null;
+
+      final person = await client
+          .from('users')
+          .select('full_name,username')
+          .eq('id', holder)
+          .maybeSingle();
+
+      final name = (person?['full_name'] as String?)?.trim();
+      return (
+        name: (name == null || name.isEmpty)
+            ? (person?['username'] as String?) ?? 'another rep'
+            : name,
+        id: holder,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
 class ScannerTab extends StatefulWidget {
   const ScannerTab({
     super.key,
     required this.profile,
     required this.onMenu,
     required this.onSaved,
+    required this.onShowRecords,
   });
 
   final Profile profile;
   final VoidCallback onMenu;
   final Future<void> Function() onSaved;
+  final VoidCallback onShowRecords;
 
   @override
   State<ScannerTab> createState() => _ScannerTabState();
@@ -1158,6 +1251,18 @@ class _ScannerTabState extends State<ScannerTab> {
   bool _torch = false;
   bool _busy = false;
   DateTime _lastHit = DateTime.fromMillisecondsSinceEpoch(0);
+  StockSummary _summary = StockSummary.empty;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshSummary();
+  }
+
+  Future<void> _refreshSummary() async {
+    final summary = await StockService.instance.summary();
+    if (mounted) setState(() => _summary = summary);
+  }
 
   @override
   void dispose() {
@@ -1190,9 +1295,66 @@ class _ScannerTabState extends State<ScannerTab> {
           ));
       }
 
-      _openForm(digits);
+      _checkAndOpen(digits);
       return;
     }
+  }
+
+  /// A card may belong to another rep. Say so before the form opens.
+  Future<void> _checkAndOpen(String iccid) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+
+    final other = await StockService.instance.heldByOther(iccid);
+    if (!mounted) return;
+
+    if (other != null) {
+      await _camera.stop();
+      if (!mounted) return;
+
+      final proceed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('This card is not yours'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(iccid, style: const TextStyle(fontFamily: 'monospace')),
+              const SizedBox(height: 10),
+              Text('It is assigned to ${other.name}.'),
+              const SizedBox(height: 10),
+              const Text(
+                'If you continue, the card leaves their inventory and counts as your scan.',
+                style: TextStyle(fontSize: 12.5, color: AppConfig.muted),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Stop and scan another'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: FilledButton.styleFrom(backgroundColor: AppConfig.brandRed),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+
+      if (!mounted) return;
+      if (proceed != true) {
+        setState(() => _busy = false);
+        await _camera.start();
+        return;
+      }
+    }
+
+    setState(() => _busy = false);
+    await _openForm(iccid);
   }
 
   Future<void> _openForm([String? iccid]) async {
@@ -1201,7 +1363,9 @@ class _ScannerTabState extends State<ScannerTab> {
     await _camera.stop();
     if (!mounted) return;
 
-    final saved = await Navigator.push<bool>(
+    // The form reports where the rep wants to go: 'records' after Save,
+    // 'scan' after Save and scan another.
+    final result = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => NewRecordPage(initialIccid: iccid)),
     );
@@ -1209,9 +1373,15 @@ class _ScannerTabState extends State<ScannerTab> {
     if (mounted) {
       setState(() => _busy = false);
       await _camera.start();
-      if (saved == true) {
+      if (result == 'records') {
         await widget.onSaved();
         SyncService.instance.pushSoon();
+        await _refreshSummary();
+        widget.onShowRecords();
+      } else if (result == 'scan') {
+        await widget.onSaved();
+        SyncService.instance.pushSoon();
+        await _refreshSummary();
       }
     }
   }
@@ -1253,6 +1423,26 @@ class _ScannerTabState extends State<ScannerTab> {
                     const Spacer(),
                   ],
                 ),
+                if (_summary.assigned > 0 || _summary.notMine > 0)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: .45),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          _ScanStat(label: 'Assigned', value: _summary.assigned),
+                          _ScanStat(label: 'Remaining', value: _summary.remaining),
+                          _ScanStat(label: 'Not yours', value: _summary.notMine),
+                        ],
+                      ),
+                    ),
+                  ),
                 const Spacer(),
                 Text(
                   'Align the ICCID inside the frame',
@@ -1304,6 +1494,35 @@ class _ScannerTabState extends State<ScannerTab> {
       ),
     );
   }
+}
+
+class _ScanStat extends StatelessWidget {
+  const _ScanStat({required this.label, required this.value});
+
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '$value',
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: .75),
+              fontSize: 10.5,
+            ),
+          ),
+        ],
+      );
 }
 
 class _DarkIconButton extends StatelessWidget {
@@ -1489,18 +1708,9 @@ class _NewRecordPageState extends State<NewRecordPage> {
       await RecordStore.instance.insert(rec);
 
       if (!mounted) return;
-      if (again) {
-        setState(() {
-          _iccid.clear();
-          _name.clear();
-          _primary.clear();
-          _secondary.clear();
-          _saving = false;
-        });
-        SyncService.instance.pushSoon();
-        return;
-      }
-      Navigator.pop(context, true);
+      SyncService.instance.pushSoon();
+      // Save -> the records list. Save and scan -> back to the camera.
+      Navigator.pop(context, again ? 'scan' : 'records');
     } catch (e) {
       setState(() {
         _saving = false;
@@ -1562,14 +1772,14 @@ class _NewRecordPageState extends State<NewRecordPage> {
               label: 'PRIMARY NUMBER',
               controller: _primary,
               keyboard: TextInputType.phone,
-              hint: '71xxxxxxx',
+              hint: '071xxxxxxx',
               validator: (v) => Validators.primary(v ?? ''),
             ),
             _LabeledField(
               label: 'BACKUP NUMBER',
               controller: _secondary,
               keyboard: TextInputType.phone,
-              hint: '7-12 digits',
+              hint: 'Start with 090, 061 or 063',
               validator: (v) => Validators.secondary(v ?? ''),
             ),
             const SizedBox(height: 8),
@@ -2301,6 +2511,24 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     if (value != null && mounted) setState(() => _iccid.text = value);
   }
 
+  /// Call button for a phone number, shown beside the copy button.
+  Widget _callField(String label, String Function() read) => IconButton(
+        tooltip: 'Call $label',
+        icon: const Icon(Icons.call, size: 18, color: AppConfig.brandRed),
+        onPressed: () async {
+          final number = read();
+          if (number.isEmpty) return;
+          final uri = Uri(scheme: 'tel', path: number);
+          if (!await launchUrl(uri)) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Could not open the dialer')),
+              );
+            }
+          }
+        },
+      );
+
   /// Copy button beside a field in the detail screen.
   Widget _copyField(String label, String Function() read) => IconButton(
         tooltip: 'Copy $label',
@@ -2453,14 +2681,26 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               label: 'PRIMARY NUMBER',
               controller: _primary,
               keyboard: TextInputType.phone,
-              trailing: _copyField('Primary number', () => Validators.digits(_primary.text)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _callField('primary number', () => Validators.digits(_primary.text)),
+                  _copyField('Primary number', () => Validators.digits(_primary.text)),
+                ],
+              ),
               validator: (v) => Validators.primary(v ?? ''),
             ),
             _LabeledField(
               label: 'BACKUP NUMBER',
               controller: _secondary,
               keyboard: TextInputType.phone,
-              trailing: _copyField('Backup number', () => Validators.digits(_secondary.text)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _callField('backup number', () => Validators.digits(_secondary.text)),
+                  _copyField('Backup number', () => Validators.digits(_secondary.text)),
+                ],
+              ),
               validator: (v) => Validators.secondary(v ?? ''),
             ),
             const SizedBox(height: 4),
