@@ -498,40 +498,55 @@ export async function renderInventory(root, { profile }) {
     bodySlot.replaceChildren(entries.find(([k]) => k === tab)?.[2]() ?? balancesView());
   }
 
-  await load();
-  drawCards();
+  try {
+    await load();
+    drawCards();
 
-  mount(
-    root,
-    h(
-      'div',
-      {},
+    mount(
+      root,
       h(
         'div',
-        { class: 'page-head' },
-        h('div', {}, h('h1', {}, 'Inventory'),           h(
-            'p',
-            { class: 'sub' },
-            canRequest
-              ? 'Request stock, then hand cards to your team.'
-              : 'SIM cards per rep and outlet.',
-          ),),
-      ),
-      tabs(entries.map(([k, label]) => [k, label]), tab, (value) => {
-        tab = value;
-        draw();
-        const strip = root.querySelector('.segment');
-        if (strip) {
-          for (const button of strip.children) {
-            button.classList.toggle('active', button.textContent === entries.find(([k]) => k === value)?.[1]);
+        {},
+        h(
+          'div',
+          { class: 'page-head' },
+          h('div', {}, h('h1', {}, 'Inventory'),           h(
+              'p',
+              { class: 'sub' },
+              canRequest
+                ? 'Request stock, then hand cards to your team.'
+                : 'SIM cards per rep and outlet.',
+            ),),
+        ),
+        tabs(entries.map(([k, label]) => [k, label]), tab, (value) => {
+          tab = value;
+          draw();
+          const strip = root.querySelector('.segment');
+          if (strip) {
+            for (const button of strip.children) {
+              button.classList.toggle('active', button.textContent === entries.find(([k]) => k === value)?.[1]);
+            }
           }
-        }
-      }),
-      cardsSlot,
-      h('div', { class: 'panel' }, statusSlot, bodySlot),
-    ),
-  );
+        }),
+        cardsSlot,
+        h('div', { class: 'panel' }, statusSlot, bodySlot),
+      ),
+    );
 
-  if (loadError) statusSlot.replaceChildren(banner('error', loadError.message));
-  draw();
+    if (loadError) statusSlot.replaceChildren(banner('error', loadError.message));
+    draw();
+  } catch (error) {
+    // A thrown render used to leave the skeleton up forever, which looks like a
+    // dead page. Show the failure with enough detail to act on.
+    mount(
+      root,
+      h(
+        'div',
+        { class: 'panel' },
+        h('h1', {}, 'Inventory'),
+        banner('error', error?.message ?? String(error)),
+        h('p', { class: 'hint' }, 'Open the browser console for the full stack.'),
+      ),
+    );
+  }
 }
