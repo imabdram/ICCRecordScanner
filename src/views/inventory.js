@@ -164,9 +164,18 @@ export async function renderInventory(root, { profile }) {
       ),
     );
 
+    // The first nine digits are the same on every card, so they are typed once
+    // here and a line only needs the rest.
+    const prefix = h('input', {
+      type: 'text',
+      value: '892526379',
+      inputmode: 'numeric',
+      style: { maxWidth: '200px', fontFamily: 'ui-monospace, Menlo, Consolas, monospace' },
+    });
+
     const text = h('textarea', {
       rows: '8',
-      placeholder: 'One ICCID per line, e.g.\n89252637990000001234\n89252637990000001235\n\nIMSI works too.',
+      placeholder: 'Only the rest of each ICCID, e.g.\n90000001234\n90000001235\n\nA full ICCID or an IMSI works too.',
       style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace' },
     });
     const reason = h('input', { type: 'text', placeholder: 'optional' });
@@ -174,20 +183,24 @@ export async function renderInventory(root, { profile }) {
     const result = h('div', {});
     const preview = h('div', { class: 'hint', style: { marginTop: '6px' } }, 'Nothing entered yet.');
 
-    const entries = () =>
-      text.value
+    const entries = () => {
+      const head = prefix.value.replace(/\D/g, '');
+      return text.value
         .split(/[\s,;]+/)
         .map((v) => v.replace(/\D/g, ''))
-        .filter(Boolean);
+        .filter(Boolean)
+        .map((digits) => (digits.length >= 18 ? digits : head + digits));
+    };
 
     const updatePreview = () => {
       const ids = entries();
       const unique = new Set(ids);
       preview.textContent = ids.length
-        ? `${ids.length} identifier(s)${ids.length !== unique.size ? `, ${ids.length - unique.size} duplicate(s) will be ignored` : ''}`
+        ? `${ids.length} identifier(s) · e.g. ${ids[0]}${ids.length !== unique.size ? ` · ${ids.length - unique.size} duplicate(s) ignored` : ''}`
         : 'Nothing entered yet.';
     };
     text.addEventListener('input', updatePreview);
+    prefix.addEventListener('input', updatePreview);
 
     const form = h(
       'form',
@@ -229,7 +242,13 @@ export async function renderInventory(root, { profile }) {
         },
       },
       h('label', { class: 'field' }, h('span', {}, 'Issue to'), person),
-      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'ICCIDs (or IMSIs)'), text),
+      h(
+        'label',
+        { class: 'field', style: { marginTop: '12px' } },
+        h('span', {}, 'ICCID start (added to short lines)'),
+        prefix,
+      ),
+      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'ICCID tails (one per line)'), text),
       preview,
       h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'Reason (optional)'), reason),
       h('div', { style: { marginTop: '16px' } }, submit),
