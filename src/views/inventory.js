@@ -44,6 +44,9 @@ export async function renderInventory(root, { profile }) {
   const isAdmin = profile.role === 'admin';
   const canIssue = ['admin', 'supervisor', 'team_leader'].includes(profile.role);
   const canRequest = profile.role === 'team_leader';
+  // Requests are paused: a team leader receives stock himself for now. Flip this
+  // back to true to restore the approve-before-stock workflow.
+  const STOCK_REQUESTS_ENABLED = false;
 
   let tab = 'balances';
   let reps = [];
@@ -357,7 +360,9 @@ export async function renderInventory(root, { profile }) {
       h(
         'p',
         { class: 'sub', style: { margin: '0 0 14px' } },
-        'One row is created per card, so every card can be traced. A range of 200 numbers is 200 cards.',
+        profile.role === 'team_leader'
+          ? 'Your delivery goes straight into your own stock-in. One row is created per card.'
+          : 'One row is created per card, so every card can be traced. A range of 200 numbers is 200 cards.',
       ),
       form,
     );
@@ -381,15 +386,15 @@ export async function renderInventory(root, { profile }) {
   const requestsEntry = ['requests', 'Requests', () => requestsPanel({ profile, onChanged: load })];
 
   const entries = [];
-  // A team leader's first job is asking for stock, so that tab leads.
-  if (canRequest) entries.push(requestsEntry);
+  if (STOCK_REQUESTS_ENABLED && canRequest) entries.push(requestsEntry);
   entries.push(['balances', 'Rep balances', balancesView]);
   entries.push(['outlets', 'By outlet', outletsView]);
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
   entries.push(['assignments', 'Assignments', assignmentsView]);
   if (canIssue) entries.push(['issue', 'Issue cards', issueView]);
-  if (isAdmin) entries.push(['receive', 'Receive', receiveView]);
-  if (canIssue && !canRequest) entries.push(requestsEntry);
+  // Receiving is open to the team leader too while requests are paused.
+  if (canIssue) entries.push(['receive', 'Receive', receiveView]);
+  if (STOCK_REQUESTS_ENABLED && canIssue && !canRequest) entries.push(requestsEntry);
   if (canIssue) entries.push(['pair', 'Pair IMSI', () => pairPanel({ onChanged: load })]);
   if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
   entries.push(['history', 'Card history', historyPanel]);
