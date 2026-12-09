@@ -136,23 +136,29 @@ export function openRepDetail({ rep }) {
       historySlot.replaceChildren(
         table(
           [
-            { label: 'When', value: (r) => new Date(r.created_at).toLocaleString() },
-            { label: 'ICCID', value: (r) => r.iccid ?? '—' },
-            { label: 'IMSI', value: (r) => r.imsi ?? '—' },
+            { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid ?? '—') },
+            { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
+            { label: 'When', value: (r) => new Date(r.occurred_at).toLocaleString() },
             {
               label: 'Action',
               value: (r) =>
-                r.to_status === 'registered'
-                  ? 'scanned'
-                  : r.to_status === 'damaged'
-                    ? 'damaged'
-                    : r.to_status === 'returned'
-                      ? 'returned'
-                      : r.from_user_id === rep.user_id
-                        ? 'assigned out'
-                        : 'assigned',
+                r.action === 'scanned by another rep'
+                  ? h('span', { class: 'flag' }, 'scanned by another rep')
+                  : r.action === 'scanned (card not in stock)'
+                    ? h('span', { class: 'flag' }, 'scanned · not in stock')
+                    : r.action,
             },
-            { label: 'By', value: (r) => r.actor_name ?? '—' },
+            {
+              // Who the card belonged to, when that is not this rep.
+              label: 'By / other rep',
+              value: (r) =>
+                h(
+                  'span',
+                  {},
+                  r.by_name ?? '—',
+                  r.other_name ? h('span', { class: 'cell-sub' }, ` · ${r.other_name}`) : null,
+                ),
+            },
           ],
           rows,
           'No movements yet.',
