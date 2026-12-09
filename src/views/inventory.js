@@ -420,7 +420,10 @@ export async function renderInventory(root, { profile }) {
   const entries = [];
   if (STOCK_REQUESTS_ENABLED && canRequest) entries.push(requestsEntry);
   entries.push(['balances', 'Rep balances', balancesView]);
-  entries.push(['outlets', 'By outlet', outletsView]);
+  // A branch roll-up only means something above a single outlet.
+  if (profile.role === 'admin' || profile.role === 'supervisor') {
+    entries.push(['outlets', 'By outlet', outletsView]);
+  }
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
   entries.push(['assignments', 'Assignments', assignmentsView]);
   if (canIssue) entries.push(['issue', 'Issue cards', issueView]);
