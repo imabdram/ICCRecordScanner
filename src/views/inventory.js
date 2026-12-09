@@ -567,14 +567,18 @@ export async function renderInventory(root, { profile }) {
             }
 
             if (made === 0) {
-              // Nothing inserted: every card was already in stock.
+              // Nothing inserted: every card was already in stock. Still reconcile,
+              // because an older scan may be waiting for exactly these cards.
+              const already = await linkScansToStock(null).catch(() => null);
               result.replaceChildren(
                 banner(
-                  'error',
-                  'Nothing was loaded — those cards are already in inventory. ' +
-                    'Check the Batches list below, or the file for repeated numbers.',
+                  already?.linked
+                    ? `Nothing new to load — ${already.linked} earlier scan(s) matched existing cards.`
+                    : 'Nothing was loaded — those cards are already in inventory. Check the file for repeated numbers.',
                 ),
               );
+              await load();
+              drawCards();
               return;
             }
 
@@ -636,7 +640,50 @@ export async function renderInventory(root, { profile }) {
           const mine =
             profile.role === 'admin' ? rows : rows.filter((b) => b.created_by === profile.user_id);
           slot.replaceChildren(
-            h('h3', { style: { margin: '22px 0 10px', fontSize: '14px' } }, 'Batches'),
+            h(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  margin: '22px 0 10px',
+                },
+              },
+              h('h3', { style: { margin: '0', fontSize: '14px' } }, 'Batches'),
+              h(
+                'button',
+                {
+                  class: 'btn secondary sm',
+                  type: 'button',
+                  onclick: async (event) => {
+                    const button = event.currentTarget;
+                    button.disabled = true;
+                    const label = button.textContent;
+                    button.textContent = 'Matching…';
+                    try {
+                      const out = await linkScansToStock(null);
+                      await load();
+                      drawCards();
+                      refresh();
+                      statusSlot.replaceChildren(
+                        banner(
+                          'ok',
+                          `${out.linked} scan(s) matched · ${out.already} already settled · ${out.unmatched} unmatched`,
+                        ),
+                      );
+                    } catch (error) {
+                      statusSlot.replaceChildren(banner('error', error.message));
+                    } finally {
+                      button.textContent = label;
+                      button.disabled = false;
+                    }
+                  },
+                },
+                'Reconcile scans',
+              ),
+            ),
             table(
               [
                 {
