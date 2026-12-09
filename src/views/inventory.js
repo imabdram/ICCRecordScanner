@@ -1,4 +1,5 @@
 import { banner, card, h, mount, roleName, rolePill, skeletonPanel, table } from '../ui.js';
+import { assignPanel } from './inventory-assign.js';
 import { requestsPanel } from './inventory-requests.js';
 import { deriveIccid } from '../iccid.js';
 import { historyPanel, writeOffPanel } from './inventory-tools.js';
@@ -52,7 +53,7 @@ export async function renderInventory(root, { profile }) {
   // back to true to restore the approve-before-stock workflow.
   const STOCK_REQUESTS_ENABLED = false;
 
-  let tab = 'balances';
+  let tab = 'load';
   let reps = [];
   let outlets = [];
   let unassigned = [];
@@ -497,7 +498,7 @@ export async function renderInventory(root, { profile }) {
     return h(
       'div',
       { class: 'panel', style: { maxWidth: '560px' } },
-      h('h2', { style: { margin: '0 0 4px', fontSize: '16px' } }, 'Load a batch'),
+      h('h2', { style: { margin: '0 0 4px', fontSize: '16px' } }, 'Load cards'),
       h(
         'p',
         { class: 'sub', style: { margin: '0 0 14px' } },
@@ -509,20 +510,31 @@ export async function renderInventory(root, { profile }) {
 
   const requestsEntry = ['requests', 'Requests', () => requestsPanel({ profile, onChanged: load })];
 
+  // Two steps for the daily job, then the tools nobody touches every day.
   const entries = [];
-  if (STOCK_REQUESTS_ENABLED && canRequest) entries.push(requestsEntry);
-  entries.push(['balances', 'Rep balances', balancesView]);
-  // A branch roll-up only means something above a single outlet.
+  if (canIssue) entries.push(['load', 'Load', receiveView]);
+  if (canIssue) {
+    entries.push([
+      'assign',
+      'Assign',
+      () =>
+        assignPanel({
+          profile,
+          onChanged: async () => {
+            await load();
+            drawCards();
+          },
+        }),
+    ]);
+  }
+  entries.push(['unassigned', 'Reconciliation', unassignedView]);
+  if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
+  entries.push(['history', 'Card history', historyPanel]);
   if (profile.role === 'admin' || profile.role === 'supervisor') {
     entries.push(['outlets', 'By outlet', outletsView]);
   }
-  entries.push(['unassigned', 'Reconciliation', unassignedView]);
-  entries.push(['assignments', 'Assignments', assignmentsView]);
-  // Receiving is open to the team leader too while requests are paused.
-  if (canIssue) entries.push(['receive', 'Receive', receiveView]);
+  if (STOCK_REQUESTS_ENABLED && canRequest) entries.unshift(requestsEntry);
   if (STOCK_REQUESTS_ENABLED && canIssue && !canRequest) entries.push(requestsEntry);
-  if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
-  entries.push(['history', 'Card history', historyPanel]);
 
   function draw() {
     statusSlot.replaceChildren();

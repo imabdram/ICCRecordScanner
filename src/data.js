@@ -389,3 +389,30 @@ export async function receiveStockList(code, kind, ids) {
   if (error) throw new Error(error.message);
   return Number(data ?? 0);
 }
+
+
+/** Per-rep totals: held, remaining, scanned, damaged, returned. */
+export async function fetchRepStockStats() {
+  return (
+    unwrap(
+      await supabase()
+        .from('v_rep_stock_stats')
+        .select('user_id,full_name,username,outlet_name,region_name,team_leader_id,given,held,remaining,registered,damaged,returned')
+        .order('full_name', { ascending: true }),
+    ) ?? []
+  );
+}
+
+/** One rep's stock movements, newest first. */
+export async function fetchRepStockHistory(repId, limit = 100) {
+  return (
+    unwrap(
+      await supabase()
+        .from('v_rep_stock_history')
+        .select('movement_id,iccid,imsi,from_user_id,to_user_id,rep_id,from_status,to_status,actor_name,reason,created_at')
+        .eq('rep_id', repId)
+        .order('created_at', { ascending: false })
+        .limit(limit),
+    ) ?? []
+  );
+}
