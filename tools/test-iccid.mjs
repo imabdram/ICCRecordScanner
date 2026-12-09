@@ -31,6 +31,19 @@ ok('derivePair returns both sides', JSON.stringify(derivePair(KNOWN[1][0])) ===
 // A tampered ICCID must fail validation.
 ok('a tampered ICCID fails Luhn', isIccidValid('89252637900008241608') === false);
 
+// Three more real pairs, given by the operator (2026-12-09).
+const EXTRA = [
+  ['637900001119519', '89252637900011195198'],
+  ['637900001106106', '89252637900011061069'],
+  ['637900001058119', '89252637900010581190'],
+];
+
+for (const [imsi, iccid] of EXTRA) {
+  ok(`derives ${iccid} from ${imsi}`, deriveIccid(imsi) === iccid, String(deriveIccid(imsi)));
+  ok(`reverse maps ${iccid} to ${imsi}`, '63790' + iccid.slice(9, 19) === imsi, '63790' + iccid.slice(9, 19));
+  ok(`the ICCID passes Luhn (${iccid})`, isIccidValid(iccid));
+}
+
 console.log('');
 let pass = 0;
 for (const c of checks) {
@@ -39,3 +52,4 @@ for (const c of checks) {
 }
 console.log(`\n${pass}/${checks.length} iccid checks passed`);
 process.exit(pass === checks.length ? 0 : 1);
+
