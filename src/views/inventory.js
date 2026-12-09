@@ -1,5 +1,6 @@
 import { banner, card, h, mount, roleName, rolePill, skeletonPanel, table } from '../ui.js';
 import { requestsPanel } from './inventory-requests.js';
+import { historyPanel, pairPanel, writeOffPanel } from './inventory-tools.js';
 import {
   fetchStockAssignments,
   fetchStockByOutlet,
@@ -389,6 +390,9 @@ export async function renderInventory(root, { profile }) {
   if (canIssue) entries.push(['issue', 'Issue cards', issueView]);
   if (isAdmin) entries.push(['receive', 'Receive', receiveView]);
   if (canIssue && !canRequest) entries.push(requestsEntry);
+  if (canIssue) entries.push(['pair', 'Pair IMSI', () => pairPanel({ onChanged: load })]);
+  if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
+  entries.push(['history', 'Card history', historyPanel]);
 
   function draw() {
     statusSlot.replaceChildren();

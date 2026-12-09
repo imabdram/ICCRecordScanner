@@ -420,14 +420,37 @@ export function requestsPanel({ profile, onChanged }) {
     [from, to, text].forEach((el) => el.addEventListener('input', compute));
 
     // Reading a .csv/.txt client-side avoids needing storage uploads.
-    const file = h('input', { type: 'file', accept: '.csv,.txt' });
+    const file = h('input', { type: 'file', accept: '.csv,.txt,.xlsx,.xls' });
     file.addEventListener('change', async () => {
       const picked = file.files?.[0];
       if (!picked) return;
-      text.value = await picked.text();
-      mode.value = 'csv';
-      syncMode();
-      compute();
+
+      try {
+        if (/\.xlsx$/i.test(picked.name)) {
+          // Read the first sheet and keep the numeric cells: a header row simply
+          // produces no digits and is skipped.
+          const ExcelJS = (await import('exceljs')).default;
+          const wb = new ExcelJS.Workbook();
+          await wb.xlsx.load(await picked.arrayBuffer());
+          const sheet = wb.worksheets[0];
+          const lines = [];
+          sheet.eachRow((row) => {
+            const cells = row.values
+              .slice(1)
+              .map((v) => String(v ?? '').replace(/\D/g, ''))
+              .filter(Boolean);
+            if (cells.length) lines.push(cells.join(','));
+          });
+          text.value = lines.join('\n');
+        } else {
+          text.value = await picked.text();
+        }
+        mode.value = 'csv';
+        syncMode();
+        compute();
+      } catch (error) {
+        statusSlot.replaceChildren(banner('error', 'Could not read that file: ' + error.message));
+      }
     });
 
     const submit = h(

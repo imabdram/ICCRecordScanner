@@ -344,3 +344,37 @@ export async function fetchPendingRequestCount() {
   if (error) return 0;
   return count ?? 0;
 }
+
+// ----------------------------------------------------------- tools ---------
+
+/** Pair many IMSIs with their ICCIDs at once. */
+export async function pairStockUnits(pairs) {
+  const { data, error } = await supabase().rpc('pair_stock_units', { p_pairs: pairs });
+  if (error) throw new Error(error.message);
+  return data ?? { paired: 0, missing: [], conflict: [], invalid: [] };
+}
+
+/** Take cards out of circulation as damaged or returned. */
+export async function writeOffStock(identifiers, status, reason) {
+  const { data, error } = await supabase().rpc('write_off_stock', {
+    p_identifiers: identifiers,
+    p_status: status,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? { written_off: 0, missing: [], not_yours: [], not_allowed: [] };
+}
+
+/** Every movement for one card, newest last. */
+export async function fetchUnitHistory(term, limit = 200) {
+  return (
+    unwrap(
+      await supabase()
+        .from('v_stock_unit_history')
+        .select('movement_id,iccid,imsi,from_status,to_status,from_name,to_name,actor_name,reason,created_at')
+        .or(`iccid.ilike.%${term}%,imsi.ilike.%${term}%`)
+        .order('created_at', { ascending: true })
+        .limit(limit),
+    ) ?? []
+  );
+}
