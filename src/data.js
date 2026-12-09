@@ -378,3 +378,14 @@ export async function fetchUnitHistory(term, limit = 200) {
     ) ?? []
   );
 }
+
+/** Receive an arbitrary list of identifiers (no range maths). */
+export async function receiveStockList(code, kind, ids) {
+  const { data, error } = await supabase().rpc('receive_stock_list', {
+    p_code: code,
+    p_kind: kind,
+    p_ids: ids,
+  });
+  if (error) throw new Error(error.message);
+  return Number(data ?? 0);
+}

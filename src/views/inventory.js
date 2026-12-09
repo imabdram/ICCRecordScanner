@@ -8,9 +8,11 @@ import {
   fetchStockByRep,
   fetchStockUnassigned,
   fetchUsers,
+  issueStock,
   issueStockByIdentifiers,
   pairStockUnits,
   receiveStock,
+  receiveStockList,
 } from '../data.js';
 
 const num = (v) => (v === undefined || v === null ? '—' : String(v));
@@ -134,7 +136,59 @@ export async function renderInventory(root, { profile }) {
               num(r.remaining),
             ),
         },
-      ],
+        canIssue
+          ? {
+              label: 'Assign',
+              value: (r) => {
+                if (r.user_id === profile.user_id) return h('span', { class: 'hint' }, 'you');
+                if (r.role !== 'sales_rep') return h('span', { class: 'hint' }, '—');
+
+                const qty = h('input', {
+                  type: 'number',
+                  min: '1',
+                  step: '1',
+                  value: '10',
+                  style: { width: '68px', height: '32px', padding: '0 6px' },
+                });
+                const feedback = h('span', { class: 'hint' });
+                const button = h(
+                  'button',
+                  {
+                    class: 'btn secondary sm',
+                    type: 'button',
+                    onclick: async () => {
+                      const n = Number(qty.value);
+                      if (!Number.isFinite(n) || n < 1) {
+                        feedback.textContent = 'qty?';
+                        return;
+                      }
+                      button.disabled = true;
+                      try {
+                        const issued = await issueStock(r.user_id, n, null);
+                        feedback.textContent = '+' + issued;
+                        await load();
+                        drawCards();
+                      } catch (error) {
+                        feedback.textContent = error.message;
+                      } finally {
+                        button.disabled = false;
+                      }
+                    },
+                  },
+                  'Give',
+                );
+
+                return h(
+                  'div',
+                  { style: { display: 'flex', gap: '6px', alignItems: 'center' } },
+                  qty,
+                  button,
+                  feedback,
+                );
+              },
+            }
+          : null,
+      ].filter(Boolean),
       reps,
       'No cards issued yet. Receive a delivery, then issue to a supervisor or team leader.',
     );
@@ -309,15 +363,46 @@ export async function renderInventory(root, { profile }) {
       'select',
       {},
       h('option', { value: 'iccid' }, 'ICCID (starts 89…)'),
-      h('option', { value: 'imsi' }, 'IMSI (e.g. 63790001057985)'),
+      h('option', { value: 'imsi' }, 'IMSI (e.g. 637900000824160)'),
     );
-    const code = h('input', { type: 'text', placeholder: 'AMT-2026-12-001' });
-    const from = h('input', { type: 'text', placeholder: '89252637990000001000' });
-    const to = h('input', { type: 'text', placeholder: '89252637990000001999' });
-    const qty = h('input', { type: 'number', min: '1', step: '1', value: '1000' });
-    const note = h('input', { type: 'text', placeholder: 'optional' });
-    const submit = h('button', { class: 'btn', type: 'submit' }, 'Receive delivery');
-    const result = h('div', {});
+    // The day-to-day case: "here is the first card, I have 200 of them".
+    const first = h('input', {
+      type: 'text',
+      placeholder: '89252637900008241609',
+      inputmode: 'numeric',
+      style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace' },
+    });
+    const count = h('input', { type: 'number', min: '1', step: '1', value: '50' });
+    const computed = h('div', { class: 'hint', style: { marginTop: '6px' } }, 'Enter the first card and the quantity.');
+    const list = h('textarea', {
+      rows: '6',
+      placeholder: '…or paste any identifiers, one per line',
+      style: { display: 'none', fontFamily: 'ui-monospace, Menlo, Consolas, monospace' },
+    });
+
+    const submit = h('button', { class: 'btn', type: 'submit' }, 'Load cards');
+    const result = h('div', { style: { marginTop: '12px' } });
+
+    const numeric = (v) => String(v ?? '').replace(/\D/g, '');
+
+    const range = () => {
+      const a = numeric(first.value);
+      const n = Number(count.value) || 0;
+      if (!/^\d+$/.test(a) || a.length < 6 || n < 1) return null;
+      const startN = BigInt(a);
+      const endN = startN + BigInt(n - 1);
+      const end = endN.toString().padStart(a.length, '0');
+      return { from: a, to: end, count: n };
+    };
+
+    const updateHint = () => {
+      const r = range();
+      computed.textContent = r
+        ? `${r.count} card(s) · ${r.from} → ${r.to}`
+        : 'Enter the first card and the quantity.';
+    };
+    first.addEventListener('input', updateHint);
+    count.addEventListener('input', updateHint);
 
     const form = h(
       'form',
@@ -326,46 +411,40 @@ export async function renderInventory(root, { profile }) {
           event.preventDefault();
           result.replaceChildren();
           submit.disabled = true;
+          const code = 'B-' + new Date().toISOString().slice(0, 19).replace(/[:T-]/g, '');
+
           try {
-            const made = await receiveStock(
-              code.value.trim(),
-              from.value.trim(),
-              to.value.trim(),
-              Number(qty.value),
-              note.value.trim() || null,
-              kind.value,
-            );
-            let paired = 0;
-            if (kind.value === 'imsi' && made > 0) {
-              // The operator rule gives each ICCID from its IMSI, so the cards are
-              // usable immediately instead of sitting unpaired.
-              const a = String(from.value).trim();
-              const b = String(to.value).trim();
-              if (/^\d+$/.test(a) && /^\d+$/.test(b) && a.length === b.length) {
-                const pairs = [];
-                const start = BigInt(a);
-                const end = BigInt(b);
-                for (let v = start; v <= end && pairs.length < 2000; v += 1n) {
-                  const imsi = v.toString().padStart(a.length, '0');
-                  const iccid = deriveIccid(imsi);
-                  if (iccid) pairs.push({ imsi, iccid });
-                }
-                if (pairs.length) {
-                  const out = await pairStockUnits(pairs).catch(() => null);
-                  paired = Number(out?.paired ?? 0);
-                }
+            let made = 0;
+            const pasted = list.value
+              .split(/[\s,;]+/)
+              .map(numeric)
+              .filter(Boolean);
+
+            if (pasted.length) {
+              made = await receiveStockList(code, kind.value, pasted);
+              if (kind.value === 'imsi') {
+                const pairs = pasted
+                  .map((imsi) => {
+                    const iccid = deriveIccid(imsi);
+                    return iccid ? { imsi, iccid } : null;
+                  })
+                  .filter(Boolean);
+                if (pairs.length) await pairStockUnits(pairs).catch(() => null);
               }
+            } else {
+              const r = range();
+              if (!r) {
+                result.replaceChildren(banner('error', 'Enter the first card and how many.'));
+                submit.disabled = false;
+                return;
+              }
+              made = await receiveStock(code, r.from, r.to, r.count, null, kind.value);
             }
 
-            result.replaceChildren(
-              banner(
-                'ok',
-                `${made} card(s) added to stock.` +
-                  (kind.value === 'imsi'
-                    ? ` ${paired} ICCID(s) derived and attached.`
-                    : ''),
-              ),
-            );
+            result.replaceChildren(banner('ok', `${made} card(s) loaded into your stock.`));
+            first.value = '';
+            list.value = '';
+            updateHint();
             await load();
             drawCards();
           } catch (error) {
@@ -376,42 +455,24 @@ export async function renderInventory(root, { profile }) {
         },
       },
       h('label', { class: 'field' }, h('span', {}, 'Identifier'), kind),
-      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'Batch code'), code),
-      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'From'), from),
-      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'To'), to),
-      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'Quantity'), qty),
-      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'Note (optional)'), note),
-      h('div', { style: { marginTop: '16px' } }, submit),
-      h('div', { style: { marginTop: '12px' } }, result),
+      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'First card'), first),
+      h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'How many'), count),
+      computed,
+      h('div', { style: { marginTop: '14px' } }, list),
+      h('div', { style: { marginTop: '14px' } }, submit),
+      result,
     );
 
     return h(
       'div',
-      { class: 'panel', style: { maxWidth: '520px' } },
-      h('h2', { style: { margin: '0 0 4px', fontSize: '16px' } }, 'Receive a delivery'),
+      { class: 'panel', style: { maxWidth: '560px' } },
+      h('h2', { style: { margin: '0 0 4px', fontSize: '16px' } }, 'Load a batch'),
       h(
         'p',
         { class: 'sub', style: { margin: '0 0 14px' } },
-        profile.role === 'team_leader'
-          ? 'Your delivery goes straight into your own stock-in. IMSI ranges also get their ICCID derived automatically.'
-          : 'One row is created per card, so every card can be traced. A range of 200 numbers is 200 cards.',
+        'Give the first card and how many, or paste a list. IMSI batches get their ICCID derived automatically.',
       ),
       form,
-    );
-  }
-
-  function assignmentsView() {
-    return table(
-      [
-        { label: 'When', value: (r) => new Date(r.created_at).toLocaleString() },
-        { label: 'Team leader', value: (r) => r.team_leader_name ?? '—' },
-        { label: 'Employee', value: (r) => h('span', { class: 'cell-strong' }, r.employee_name ?? '—') },
-        { label: 'ICCID', value: (r) => r.iccid ?? '—' },
-        { label: 'IMSI', value: (r) => r.imsi ?? '—' },
-        { label: 'Qty', value: (r) => String(r.quantity ?? 1) },
-      ],
-      assignments,
-      'No assignments yet. Approve a request, then issue cards to a rep.',
     );
   }
 
@@ -426,7 +487,6 @@ export async function renderInventory(root, { profile }) {
   }
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
   entries.push(['assignments', 'Assignments', assignmentsView]);
-  if (canIssue) entries.push(['issue', 'Issue cards', issueView]);
   // Receiving is open to the team leader too while requests are paused.
   if (canIssue) entries.push(['receive', 'Receive', receiveView]);
   if (STOCK_REQUESTS_ENABLED && canIssue && !canRequest) entries.push(requestsEntry);
