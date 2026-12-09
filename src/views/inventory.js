@@ -1,4 +1,4 @@
-import { banner, card, h, mount, roleName, skeletonPanel, table } from '../ui.js';
+import { banner, card, h, mount, roleName, rolePill, skeletonPanel, table } from '../ui.js';
 import { requestsPanel } from './inventory-requests.js';
 import {
   fetchStockAssignments,
@@ -78,7 +78,18 @@ export async function renderInventory(root, { profile }) {
     const registered = reps.reduce((s, r) => s + Number(r.registered ?? 0), 0);
     const remaining = reps.reduce((s, r) => s + Number(r.remaining ?? 0), 0);
 
+    // A team leader cares first about what he still holds: cards approved to him
+    // that no rep has been given yet.
+    const mine = reps.find((r) => r.user_id === profile.user_id);
+    const myBalance = Number(mine?.remaining ?? 0);
+
     cardsSlot.replaceChildren(
+      profile.role === 'team_leader'
+        ? card('Your unassigned cards', num(myBalance), {
+            accent: 'accent-red',
+            foot: 'held by you, not given to a rep yet',
+          })
+        : null,
       card('Issued to reps', num(issued), { accent: 'accent-red' }),
       card('Registered', num(registered), { accent: 'accent-green' }),
       card('Remaining', num(remaining)),
@@ -91,7 +102,16 @@ export async function renderInventory(root, { profile }) {
   function balancesView() {
     return table(
       [
-        { label: 'Sales rep', value: (r) => h('span', { class: 'cell-strong' }, r.full_name || r.username) },
+        {
+          label: 'Person',
+          value: (r) =>
+            h(
+              'span',
+              { class: 'cell-strong' },
+              (r.full_name || r.username) + (r.user_id === profile.user_id ? ' (you)' : ''),
+            ),
+        },
+        { label: 'Role', value: (r) => rolePill(r.role) },
         { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
         { label: 'Region', value: (r) => r.region_name ?? '—' },
         { label: 'Issued', value: (r) => num(r.issued) },
