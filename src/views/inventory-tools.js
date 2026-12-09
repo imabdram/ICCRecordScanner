@@ -1,5 +1,6 @@
 import { banner, h, icon, table } from '../ui.js';
 import { fetchUnitHistory, pairStockUnits, writeOffStock } from '../data.js';
+import { deriveIccid } from '../iccid.js';
 
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
 
@@ -18,24 +19,69 @@ export function parsePairs(text) {
   return out;
 }
 
-/** Pair IMSIs with their printed ICCIDs in bulk. */
+/**
+ * Pair IMSIs with their printed ICCIDs.
+ *
+ * Two ways in: paste both columns, or paste the IMSIs and let the operator's
+ * rule derive the ICCID. The second is only offered because the rule was
+ * verified on real cards; a value it cannot derive is reported, never guessed.
+ */
 export function pairPanel({ onChanged }) {
+  const mode = h(
+    'select',
+    {},
+    h('option', { value: 'manual' }, 'IMSI + ICCID (two columns)'),
+    h('option', { value: 'auto' }, 'IMSI only — derive the ICCID'),
+  );
+
   const text = h('textarea', {
     rows: '10',
-    placeholder: 'One pair per line: IMSI, ICCID\n63790001057985,89252637990000001234\n63790001057986,89252637990000001235',
+    placeholder: 'One per line…',
     style: { fontFamily: 'ui-monospace, Menlo, Consolas, monospace' },
   });
   const preview = h('div', { class: 'hint', style: { marginTop: '6px' } }, 'Nothing entered yet.');
   const submit = h('button', { class: 'btn', type: 'submit' }, 'Pair these cards');
   const result = h('div', { style: { marginTop: '12px' } });
 
-  const update = () => {
-    const pairs = parsePairs(text.value);
-    preview.textContent = pairs.length
-      ? `${pairs.length} pair(s) · first ${pairs[0].imsi} → ${pairs[0].iccid}`
-      : 'Nothing entered yet.';
+  const build = () => {
+    if (mode.value === 'auto') {
+      const lines = String(text.value ?? '')
+        .split(/\r?\n/)
+        .map((l) => l.replace(/\D/g, ''))
+        .filter(Boolean);
+      const pairs = [];
+      const rejected = [];
+      for (const imsi of lines) {
+        const iccid = deriveIccid(imsi);
+        if (iccid) pairs.push({ imsi, iccid });
+        else rejected.push(imsi);
+      }
+      return { pairs, rejected };
+    }
+    return { pairs: parsePairs(text.value), rejected: [] };
   };
+
+  const syncMode = () => {
+    text.placeholder =
+      mode.value === 'auto'
+        ? 'One IMSI per line, e.g.\n637900000824160\n637900001141004'
+        : 'One pair per line: IMSI, ICCID\n63790001057985,89252637990000001234';
+    update();
+  };
+
+  const update = () => {
+    const { pairs, rejected } = build();
+    if (!pairs.length) {
+      preview.textContent = 'Nothing entered yet.';
+      return;
+    }
+    preview.textContent =
+      `${pairs.length} pair(s) · first ${pairs[0].imsi} → ${pairs[0].iccid}` +
+      (rejected.length ? ` · ${rejected.length} IMSI could not be derived and will be skipped` : '');
+  };
+
   text.addEventListener('input', update);
+  mode.addEventListener('change', syncMode);
 
   const form = h(
     'form',
@@ -43,9 +89,9 @@ export function pairPanel({ onChanged }) {
       onsubmit: async (event) => {
         event.preventDefault();
         result.replaceChildren();
-        const pairs = parsePairs(text.value);
+        const { pairs, rejected } = build();
         if (!pairs.length) {
-          result.replaceChildren(banner('error', 'Add at least one "IMSI, ICCID" line.'));
+          result.replaceChildren(banner('error', 'Nothing to pair.'));
           return;
         }
         submit.disabled = true;
@@ -54,9 +100,12 @@ export function pairPanel({ onChanged }) {
           const lines = [`${out.paired} card(s) paired.`];
           if (out.missing?.length) lines.push(`${out.missing.length} IMSI not found.`);
           if (out.conflict?.length) lines.push(`${out.conflict.length} refused (already used).`);
-          if (out.invalid?.length) lines.push(`${out.invalid.length} invalid line(s).`);
+          if (rejected.length) lines.push(`${rejected.length} IMSI not derivable.`);
           result.replaceChildren(
-            banner(out.paired && !out.missing?.length && !out.conflict?.length && !out.invalid?.length ? 'ok' : 'error', lines.join(' ')),
+            banner(
+              out.paired && !out.missing?.length && !out.conflict?.length && !rejected.length ? 'ok' : 'error',
+              lines.join(' '),
+            ),
           );
           if (out.paired) {
             text.value = '';
@@ -70,11 +119,14 @@ export function pairPanel({ onChanged }) {
         }
       },
     },
-    h('label', { class: 'field' }, h('span', {}, 'IMSI → ICCID pairs'), text),
+    h('label', { class: 'field' }, h('span', {}, 'Input'), mode),
+    h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'Records'), text),
     preview,
     h('div', { style: { marginTop: '14px' } }, submit),
     result,
   );
+
+  syncMode();
 
   return h(
     'div',
@@ -83,7 +135,8 @@ export function pairPanel({ onChanged }) {
     h(
       'p',
       { class: 'sub', style: { margin: '0 0 14px' } },
-      'Cards received by IMSI need their printed ICCID so a rep can scan them. Paste the whole list at once.',
+      'Paste both columns, or paste only the IMSIs and the ICCID is derived by the operator rule ' +
+        '(892526379 + IMSI digits 6-15 + Luhn check). Derivation is refused when the rule does not fit.',
     ),
     form,
   );
