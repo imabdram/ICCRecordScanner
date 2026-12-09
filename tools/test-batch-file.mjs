@@ -17,7 +17,10 @@ sheet.eachRow((row) => rows.push(row.values.slice(1)));
 const parsed = parseBatchRows(rows);
 
 ok('the header is recognised', parsed.source === 'header', parsed.source);
-ok('200 cards are read', parsed.ids.length === 200, String(parsed.ids.length));
+// This copy of the sample repeats a single IMSI in every row, so dedupe keeps one.
+ok('identical IMSIs collapse to one card', parsed.ids.length === 1, String(parsed.ids.length));
+ok('the duplicate rows are counted', parsed.duplicates === 199, String(parsed.duplicates));
+ok('every row is still read', parsed.rows === 200, String(parsed.rows));
 ok('the identifiers are IMSIs', parsed.ids.every((v) => /^\d{15}$/.test(v)), parsed.ids[0]);
 ok('no phone number slipped in', parsed.ids.every((v) => !v.startsWith('717')), parsed.ids[0]);
 // The sample file differs between downloads, so the expectation comes from it.
@@ -55,7 +58,7 @@ const fakeFile = {
   arrayBuffer: async () => buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength),
 };
 const viaFile = await readBatchFile(fakeFile);
-ok('readBatchFile returns the same 200', viaFile.ids.length === 200, String(viaFile.ids.length));
+ok('readBatchFile dedupes the same way', viaFile.ids.length === parsed.ids.length, String(viaFile.ids.length));
 
 console.log('');
 let pass = 0;

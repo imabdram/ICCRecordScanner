@@ -566,6 +566,18 @@ export async function renderInventory(root, { profile }) {
               unmatched = Number(out?.unmatched ?? 0);
             }
 
+            if (made === 0) {
+              // Nothing inserted: every card was already in stock.
+              result.replaceChildren(
+                banner(
+                  'error',
+                  'Nothing was loaded — those cards are already in inventory. ' +
+                    'Check the Batches list below, or the file for repeated numbers.',
+                ),
+              );
+              return;
+            }
+
             result.replaceChildren(
               banner(
                 'ok',

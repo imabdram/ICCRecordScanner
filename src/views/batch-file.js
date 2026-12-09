@@ -40,7 +40,9 @@ export function parseBatchRows(rows) {
 
   const hasHeaders = cols.imsi >= 0 || cols.iccid >= 0;
   const ids = [];
+  const seen = new Set();
   const pairs = [];
+  let duplicates = 0;
 
   for (const row of body) {
     const cells = row.map(clean);
@@ -64,12 +66,20 @@ export function parseBatchRows(rows) {
 
     if (imsi && iccid) pairs.push({ imsi, iccid });
     const preferred = iccid || imsi;
-    if (preferred) ids.push(preferred);
+    if (!preferred) continue;
+    if (seen.has(preferred)) {
+      duplicates += 1;
+      continue;
+    }
+    seen.add(preferred);
+    ids.push(preferred);
   }
 
   return {
     ids,
     pairs,
+    duplicates,
+    rows: body.length,
     source: hasHeaders ? 'header' : 'shape',
   };
 }

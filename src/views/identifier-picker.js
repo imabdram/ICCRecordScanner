@@ -246,9 +246,12 @@ export function identifierPicker({
       const parsed = await readBatchFile(picked);
       fileIds = parsed.ids;
       filePairs = parsed.pairs;
+      const dupNote = parsed.duplicates
+        ? ` · ${parsed.duplicates} duplicate row(s) ignored`
+        : '';
       fileNote.textContent = parsed.pairs.length
-        ? `${parsed.ids.length} card(s) · ${parsed.pairs.length} with IMSI and ICCID`
-        : `${parsed.ids.length} card(s) read`;
+        ? `${parsed.ids.length} card(s) · ${parsed.pairs.length} with IMSI and ICCID${dupNote}`
+        : `${parsed.ids.length} card(s) read${dupNote}`;
       notify();
     } catch (error) {
       fileNote.textContent = 'Could not read that file: ' + error.message;
