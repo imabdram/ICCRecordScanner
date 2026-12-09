@@ -24,6 +24,13 @@ import {
 const num = (v) => (v === undefined || v === null ? '—' : String(v));
 
 /** Tab strip reused from the other reports. */
+/** Batch names read as words: Batch-2026-12-09-09-52-57 (local time). */
+function batchCode(when = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  const date = `${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}`;
+  const time = `${pad(when.getHours())}-${pad(when.getMinutes())}-${pad(when.getSeconds())}`;
+  return `Batch-${date}-${time}`;
+}
 function tabs(items, active, onPick) {
   return h(
     'div',
@@ -520,7 +527,7 @@ export async function renderInventory(root, { profile }) {
           }
           submit.disabled = true;
           try {
-            const code = 'B-' + new Date().toISOString().slice(0, 19).replace(/[:T-]/g, '');
+            const code = batchCode();
 
             // The file decides, not the dropdown: a 15-digit value is an IMSI even
             // if ICCID was selected, and a 20-digit value is an ICCID.
@@ -763,7 +770,7 @@ export async function renderInventory(root, { profile }) {
           }
           submit.disabled = true;
           try {
-            const code = 'B-' + new Date().toISOString().slice(0, 19).replace(/[:T-]/g, '');
+            const code = batchCode();
             const made = await receiveStockList(code, kind.value, ids);
 
             let paired = 0;
