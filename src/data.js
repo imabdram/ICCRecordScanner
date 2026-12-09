@@ -293,3 +293,18 @@ export async function pairStockUnit(imsi, iccid) {
   if (error) throw new Error(error.message);
   return data;
 }
+/** Cards currently held by one person: used to preview an issue. */
+export async function fetchHeldStock(userId, limit = 2000) {
+  if (!userId) return [];
+  return (
+    unwrap(
+      await supabase()
+        .from('stock_units')
+        .select('id,iccid,imsi,status')
+        .eq('holder_user_id', userId)
+        .eq('status', 'issued')
+        .order('iccid', { ascending: true, nullsFirst: false })
+        .limit(limit),
+    ) ?? []
+  );
+}

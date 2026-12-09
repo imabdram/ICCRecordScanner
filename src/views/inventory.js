@@ -4,6 +4,7 @@ import {
   fetchStockByOutlet,
   fetchStockByRep,
   fetchStockUnassigned,
+  fetchHeldStock,
   fetchUsers,
   issueStock,
   receiveStock,
@@ -142,19 +143,65 @@ export async function renderInventory(root, { profile }) {
   }
 
   function issueView() {
-    const candidates = users.filter((u) => u.role === 'sales_rep' || u.role === 'team_leader');
+    // Only people this caller may actually issue to, so the list cannot lead to
+    // a refusal: a team leader sees his own reps, a supervisor their leaders and
+    // reps, an admin everyone active.
+    const candidates = users.filter((u) => {
+      if (!u.active) return false;
+      if (profile.role === 'admin') return u.role === 'sales_rep' || u.role === 'team_leader';
+      if (profile.role === 'supervisor') return u.role === 'sales_rep' || u.role === 'team_leader';
+      return u.role === 'sales_rep' && u.team_leader_id === profile.user_id;
+    });
+
     const person = h(
       'select',
       {},
       h('option', { value: '' }, 'Choose a person…'),
       ...candidates.map((u) =>
-        h('option', { value: u.id }, `${u.full_name || u.username} · ${u.role === 'sales_rep' ? 'rep' : 'team leader'}`),
+        h(
+          'option',
+          { value: u.id },
+          `${u.full_name || u.username} · ${u.role === 'sales_rep' ? 'rep' : 'team leader'}`,
+        ),
       ),
     );
+
     const qty = h('input', { type: 'number', min: '1', step: '1', value: '10' });
     const reason = h('input', { type: 'text', placeholder: 'e.g. weekly allocation' });
     const submit = h('button', { class: 'btn', type: 'submit' }, 'Issue cards');
     const result = h('div', {});
+    const preview = h('div', { class: 'hint', style: { marginTop: '8px' } }, 'Checking your stock…');
+
+    let held = [];
+    const refreshHeld = async () => {
+      if (!profile.user_id) return;
+      held = await fetchHeldStock(profile.user_id).catch(() => []);
+      qty.max = String(Math.max(held.length, 1));
+      preview.textContent = held.length
+        ? `You hold ${held.length} card(s) · first ${ident(held[0])} · last ${ident(held[held.length - 1])}`
+        : 'You hold no cards yet — request stock first.';
+      updatePreview();
+    };
+
+    const ident = (unit) => unit.iccid ?? unit.imsi ?? '—';
+
+    const updatePreview = () => {
+      window.clearTimeout(updatePreview.timer);
+      updatePreview.timer = window.setTimeout(() => {
+        const n = Math.min(Number(qty.value) || 0, held.length);
+        if (!n) {
+          preview.textContent = held.length
+            ? `You hold ${held.length} card(s). Pick how many to issue.`
+            : 'You hold no cards yet — request stock first.';
+          return;
+        }
+        preview.textContent =
+          `Will issue ${n} card(s): ${ident(held[0])} → ${ident(held[n - 1])}` +
+          (n < held.length ? ` (of ${held.length} held)` : '');
+      }, 120);
+    };
+
+    qty.addEventListener('input', updatePreview);
 
     const form = h(
       'form',
@@ -184,6 +231,7 @@ export async function renderInventory(root, { profile }) {
             );
             await load();
             drawCards();
+            await refreshHeld();
           } catch (error) {
             result.replaceChildren(banner('error', error.message));
           } finally {
@@ -194,18 +242,23 @@ export async function renderInventory(root, { profile }) {
       h('label', { class: 'field' }, h('span', {}, 'Issue to'), person),
       h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'How many'), qty),
       h('label', { class: 'field', style: { marginTop: '12px' } }, h('span', {}, 'Reason (optional)'), reason),
+      preview,
       h('div', { style: { marginTop: '16px' } }, submit),
       h('div', { style: { marginTop: '12px' } }, result),
     );
 
+    refreshHeld();
+
     return h(
       'div',
-      { class: 'panel', style: { maxWidth: '520px' } },
+      { class: 'panel', style: { maxWidth: '560px' } },
       h('h2', { style: { margin: '0 0 4px', fontSize: '16px' } }, 'Issue cards'),
       h(
         'p',
         { class: 'sub', style: { margin: '0 0 14px' } },
-        'Cards come from your own holding. An administrator draws from the warehouse.',
+        profile.role === 'team_leader'
+          ? 'Cards come from your own holding and go only to reps in your team.'
+          : 'Cards come from your own holding; an administrator draws from the warehouse.',
       ),
       form,
     );
