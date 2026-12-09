@@ -397,7 +397,7 @@ export async function fetchRepStockStats() {
     unwrap(
       await supabase()
         .from('v_rep_stock_stats')
-        .select('user_id,full_name,username,outlet_name,region_name,team_leader_id,given,held,remaining,registered,damaged,returned')
+        .select('user_id,full_name,username,active,outlet_name,region_name,team_leader_id,given,held,remaining,registered,damaged,returned')
         .order('full_name', { ascending: true }),
     ) ?? []
   );

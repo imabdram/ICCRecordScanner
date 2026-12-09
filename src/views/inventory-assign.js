@@ -177,7 +177,9 @@ export async function assignPanel({ profile, onChanged }) {
   const load = async () => {
     status.replaceChildren();
     try {
-      reps = await fetchRepStockStats();
+      // The view filters inactive reps; this keeps the page right even if an
+      // older view is still deployed.
+      reps = (await fetchRepStockStats()).filter((r) => r.active !== false);
     } catch (error) {
       status.replaceChildren(banner('error', error.message));
       reps = [];
