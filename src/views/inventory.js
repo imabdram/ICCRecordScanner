@@ -64,20 +64,37 @@ export async function renderInventory(root, { profile }) {
   const cardsSlot = h('div', { class: 'cards' });
   const statusSlot = h('div', {});
 
+  /** Fail fast: a request that never settles used to leave the page blank. */
+  const withDeadline = (label, promise, ms = 12000) =>
+    Promise.race([
+      promise,
+      new Promise((_, reject) =>
+        window.setTimeout(() => reject(new Error(`${label} did not answer within ${ms / 1000}s`)), ms),
+      ),
+    ]);
+
   async function load() {
     statusSlot.replaceChildren();
     loadError = null;
+    const started = Date.now();
     try {
       [reps, outlets, unassigned, assignments, users] = await Promise.all([
-        fetchStockByRep().catch(() => []),
-        fetchStockByOutlet().catch(() => []),
-        fetchStockUnassigned().catch(() => []),
-        fetchStockAssignments().catch(() => []),
-        fetchUsers().catch(() => []),
+        withDeadline('stock by rep', fetchStockByRep()).catch(() => []),
+        withDeadline('stock by outlet', fetchStockByOutlet()).catch(() => []),
+        withDeadline('reconciliation', fetchStockUnassigned()).catch(() => []),
+        withDeadline('assignments', fetchStockAssignments()).catch(() => []),
+        withDeadline('users', fetchUsers()).catch(() => []),
       ]);
     } catch (error) {
       loadError = error;
       statusSlot.replaceChildren(banner('error', error.message));
+    } finally {
+      // A quiet note when the data arrives late, so "empty" is never a mystery.
+      if (Date.now() - started > 4000 && !loadError) {
+        statusSlot.replaceChildren(
+          banner('ok', `Loaded in ${Math.round((Date.now() - started) / 1000)}s — the queries are slow.`),
+        );
+      }
     }
   }
 
