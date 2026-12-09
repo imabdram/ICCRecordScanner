@@ -658,14 +658,38 @@ export async function renderInventory(root, { profile }) {
   if (STOCK_REQUESTS_ENABLED && canRequest) entries.unshift(requestsEntry);
   if (STOCK_REQUESTS_ENABLED && canIssue && !canRequest) entries.push(requestsEntry);
 
+  // The strip is rebuilt on every change, so the active tab cannot drift out of
+  // step with the content.
+  const stripSlot = h('div', {});
+  const renderTabs = () => {
+    stripSlot.replaceChildren(
+      tabs(entries.map(([k, label]) => [k, label]), tab, (value) => {
+        if (tab === value) return;
+        tab = value;
+        renderTabs();
+        draw();
+      }),
+    );
+  };
+
   let drawToken = 0;
   async function draw() {
     const token = ++drawToken;
     statusSlot.replaceChildren();
-    const factory = entries.find(([k]) => k === tab)?.[2] ?? balancesView;
-    const view = await factory();
-    if (token !== drawToken) return; // a newer tab was picked meanwhile
-    bodySlot.replaceChildren(view ?? h('p', { class: 'sub' }, 'Nothing to show.'));
+    const entry = entries.find(([k]) => k === tab);
+    const factory = entry?.[2] ?? balancesView;
+    try {
+      const view = await factory();
+      if (token !== drawToken) return; // a newer tab was picked meanwhile
+      bodySlot.replaceChildren(view ?? h('p', { class: 'sub' }, 'Nothing to show.'));
+    } catch (error) {
+      // A tab that throws must say so instead of leaving an empty panel.
+      console.error('Inventory tab failed:', entry?.[0], error);
+      if (token !== drawToken) return;
+      bodySlot.replaceChildren(
+        banner('error', `${entry?.[1] ?? 'This tab'} failed: ${error?.message ?? String(error)}`),
+      );
+    }
   }
 
   try {
@@ -688,21 +712,13 @@ export async function renderInventory(root, { profile }) {
                 : 'Cards, assignment and reconciliation.',
             ),),
         ),
-        tabs(entries.map(([k, label]) => [k, label]), tab, (value) => {
-          tab = value;
-          draw();
-          const strip = root.querySelector('.segment');
-          if (strip) {
-            for (const button of strip.children) {
-              button.classList.toggle('active', button.textContent === entries.find(([k]) => k === value)?.[1]);
-            }
-          }
-        }),
+        stripSlot,
         cardsSlot,
         h('div', { class: 'panel' }, statusSlot, bodySlot),
       ),
     );
 
+    renderTabs();
     if (loadError) statusSlot.replaceChildren(banner('error', loadError.message));
     draw();
   } catch (error) {
