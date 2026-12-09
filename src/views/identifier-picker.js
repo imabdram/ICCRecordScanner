@@ -78,6 +78,13 @@ export function identifierPicker({
     class: 'mono-input',
     style: { borderRadius: '10px 0 0 10px' },
   });
+  query.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      runSearch();
+    }
+  });
+
   const searchButton = h(
     'button',
     {
@@ -298,7 +305,7 @@ export function identifierPicker({
               onchange: (event) => {
                 if (event.target.checked) chosen.add(key);
                 else chosen.delete(key);
-                line.style.background = chosen.has(key) ? '#fef2f2' : '';
+                line.classList.toggle('selected', chosen.has(key));
                 pickHint.textContent = `${total} card(s) · ${chosen.size} selected`;
                 notify();
               },
@@ -312,7 +319,7 @@ export function identifierPicker({
                   if (event.target !== box) box.checked = !box.checked;
                   box.dispatchEvent(new Event('change'));
                 },
-                style: { background: chosen.has(key) ? '#fef2f2' : '' },
+
               },
               h('span', { class: 'mono' }, row.iccid ?? row.imsi ?? '—'),
               h('span', { class: 'pick-imsi mono' }, row.imsi ?? '—'),

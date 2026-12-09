@@ -1457,3 +1457,23 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
   font-size: 12.5px;
   background: #fff;
 }
+/* Assign dialog: a clear footer with the count and one primary action. */
+.assign-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.assign-count { color: var(--muted); font-size: 13px; }
+.assign-count.on { color: var(--ink); font-weight: 600; }
+.assign-actions .btn { min-width: 160px; }
+.assign-actions .btn:disabled { opacity: .5; cursor: default; }
+
+/* Stock rows: a red edge marks the selection. */
+.pick-row.selected { background: #fef2f2; box-shadow: inset 3px 0 0 var(--red); }
+.pick-row { transition: background-color .12s ease; }
+.pick-row .mono { letter-spacing: .01em; }
+.modal.wide .pick-list { max-height: 340px; }

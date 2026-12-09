@@ -56,18 +56,25 @@ export function openAssignDialog({ rep, holderId, onDone }) {
     // Searching real stock, so a leader only picks cards he actually holds.
     search: { fetch: (term, page, size) => fetchMyAvailableStock(holderId, term, page, size) },
   });
-  const preview = h('div', { class: 'hint', style: { marginTop: '8px' } }, '');
-  const feedback = h('div', { style: { marginTop: '10px' } });
-  const submit = h('button', { class: 'btn', type: 'submit' }, 'Assign');
 
-  const update = () => {
+  const feedback = h('div', { style: { marginTop: '10px' } });
+  const summary = h('span', { class: 'assign-count' }, 'No cards selected');
+  const submit = h('button', { class: 'btn', type: 'submit', disabled: true }, 'Assign');
+
+  const sync = () => {
     const ids = picker.collect();
-    preview.textContent = ids.length
-      ? `${ids.length} card(s) · first ${ids[0]}`
-      : 'Nothing selected yet.';
+    summary.textContent = ids.length
+      ? `${ids.length} card(s) selected`
+      : 'No cards selected';
+    summary.classList.toggle('on', ids.length > 0);
+    submit.disabled = ids.length === 0;
+    submit.textContent = ids.length ? `Assign ${ids.length} card(s)` : 'Assign';
   };
-  picker.el.addEventListener('input', update);
-  picker.el.addEventListener('change', update);
+
+  picker.el.addEventListener('input', sync);
+  picker.el.addEventListener('change', sync);
+  picker.el.addEventListener('click', sync);
+  sync();
 
   const form = h(
     'form',
@@ -90,28 +97,32 @@ export function openAssignDialog({ rep, holderId, onDone }) {
           feedback.replaceChildren(banner(out.issued ? 'ok' : 'error', lines.join(' ')));
           if (out.issued) {
             picker.reset();
-            update();
+            sync();
             await onDone?.();
           }
         } catch (error) {
           feedback.replaceChildren(banner('error', error.message));
         } finally {
-          submit.disabled = false;
+          submit.disabled = picker.collect().length === 0;
         }
       },
     },
     picker.el,
-    preview,
-    h('div', { style: { marginTop: '14px' } }, submit),
+    h(
+      'div',
+      { class: 'assign-foot' },
+      summary,
+      h('div', { class: 'assign-actions' }, submit),
+    ),
     feedback,
   );
 
-  const modal = openModal({
+  return openModal({
+    size: 'wide',
     title: `Assign cards to ${rep.full_name || rep.username}`,
     subtitle: `Holds ${num(rep.remaining)} · scanned ${num(rep.registered)}`,
     body: form,
   });
-  return modal;
 }
 
 /** Rep detail: the numbers and the history behind them. */
