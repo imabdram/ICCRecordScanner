@@ -1,4 +1,4 @@
-import { banner, card, h, mount, roleName, rolePill, skeletonPanel, table } from '../ui.js';
+import { banner, card, h, icon, mount, roleName, rolePill, skeletonPanel, table } from '../ui.js';
 import { assignPanel } from './inventory-assign.js';
 import { identifierPicker } from './identifier-picker.js';
 import { requestsPanel } from './inventory-requests.js';
