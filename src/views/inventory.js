@@ -483,12 +483,9 @@ export async function renderInventory(root, { profile }) {
   }
 
   function receiveView() {
-    const kind = h(
-      'select',
-      {},
-      h('option', { value: 'iccid' }, 'ICCID'),
-      h('option', { value: 'imsi' }, 'IMSI'),
-    );
+    /** 14–16 digits is an IMSI, 18+ an ICCID. */
+    const looksImsi = (value) => /^\d{14,16}$/.test(value);
+    const kindOf = (ids) => (ids.length && ids.every(looksImsi) ? 'imsi' : 'iccid');
 
     const empty = h('p', { class: 'sub' }, 'Nothing selected yet.');
     const summary = h('div', { class: 'load-summary-body' }, empty);
@@ -502,14 +499,17 @@ export async function renderInventory(root, { profile }) {
         h('div', { class: 'load-row' }, h('span', {}, 'Cards'), h('b', {}, String(ids.length))),
         h('div', { class: 'load-row' }, h('span', {}, 'First'), h('code', {}, ids[0])),
         h('div', { class: 'load-row' }, h('span', {}, 'Last'), h('code', {}, ids[ids.length - 1])),
-        kind.value === 'imsi'
-          ? h('p', { class: 'hint', style: { marginTop: '10px' } }, 'ICCIDs will be derived and attached.')
+        kindOf(ids) === 'imsi'
+          ? h(
+              'p',
+              { class: 'hint', style: { marginTop: '10px' } },
+              'These are IMSIs — the ICCIDs will be derived and attached.',
+            )
           : null,
       );
     };
 
-    const picker = identifierPicker({ rangeLabel: 'How many', onChange: renderSummary });
-    kind.addEventListener('change', () => renderSummary(picker.collect()));
+    const picker = identifierPicker({ onChange: renderSummary });
 
     const submit = h('button', { class: 'btn', type: 'submit' }, 'Load cards');
     const result = h('div', { style: { marginTop: '12px' } });
@@ -529,12 +529,7 @@ export async function renderInventory(root, { profile }) {
           try {
             const code = batchCode();
 
-            // The file decides, not the dropdown: a 15-digit value is an IMSI even
-            // if ICCID was selected, and a 20-digit value is an ICCID.
-            const allImsi = ids.every((v) => v.length >= 14 && v.length <= 16);
-            const allIccid = ids.every((v) => v.length >= 18);
-            const actualKind = allImsi && !allIccid ? 'imsi' : allIccid ? 'iccid' : kind.value;
-            if (actualKind !== kind.value) kind.value = actualKind;
+            const actualKind = kindOf(ids);
 
             const made = await receiveStockList(code, actualKind, ids);
 
@@ -589,7 +584,6 @@ export async function renderInventory(root, { profile }) {
           }
         },
       },
-      h('label', { class: 'field' }, h('span', {}, 'Identifier'), kind),
       h('div', { style: { marginTop: '12px' } }, picker.el),
       h('div', { class: 'load-actions' }, submit),
       result,
@@ -821,8 +815,7 @@ export async function renderInventory(root, { profile }) {
           }
         },
       },
-      h('label', { class: 'field' }, h('span', {}, 'Identifier'), kind),
-      h('div', { style: { marginTop: '12px' } }, picker.el),
+      h('div', {}, picker.el),
       h('div', { class: 'load-actions' }, submit),
       result,
     );
