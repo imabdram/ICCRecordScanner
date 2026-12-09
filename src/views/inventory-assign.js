@@ -245,6 +245,15 @@ export async function assignPanel({ profile, onChanged }) {
                 h(
                   'button',
                   {
+                    class: 'btn ghost sm',
+                    type: 'button',
+                    onclick: () => openRepDetail({ rep: r }),
+                  },
+                  'History',
+                ),
+                h(
+                  'button',
+                  {
                     class: 'btn secondary sm',
                     type: 'button',
                     onclick: () =>
@@ -257,15 +266,6 @@ export async function assignPanel({ profile, onChanged }) {
                       }),
                   },
                   'Assign',
-                ),
-                h(
-                  'button',
-                  {
-                    class: 'btn ghost sm',
-                    type: 'button',
-                    onclick: () => openRepDetail({ rep: r }),
-                  },
-                  'History',
                 ),
               ),
           },
