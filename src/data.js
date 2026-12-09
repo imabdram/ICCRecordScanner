@@ -444,20 +444,25 @@ export async function fetchScanAssignments(limit = 2000) {
   );
 }
 
-/** Cards a person still holds (not scanned yet), for the assign search box. */
-export async function fetchMyAvailableStock(holderId, term, limit = 40) {
+/**
+ * Cards a person still holds, one page at a time. An empty term lists the first
+ * page, so the dialog is never blank.
+ */
+export async function fetchMyAvailableStock(holderId, term, page = 0, pageSize = 10) {
   let query = supabase()
     .from('stock_units')
-    .select('iccid,imsi')
+    .select('iccid,imsi', { count: 'exact' })
     .eq('holder_user_id', holderId)
     .eq('status', 'issued')
     .order('iccid', { ascending: true })
-    .limit(limit);
+    .range(page * pageSize, page * pageSize + pageSize - 1);
 
   const q = String(term ?? '').replace(/\D/g, '');
   if (q) query = query.or('iccid.ilike.%' + q + '%,imsi.ilike.%' + q + '%');
 
-  return unwrap(await query) ?? [];
+  const { data, error, count } = await query;
+  if (error) throw new Error(error.message);
+  return { rows: data ?? [], total: count ?? 0 };
 }
 
 /** Attach existing scans to cards that were just loaded. */

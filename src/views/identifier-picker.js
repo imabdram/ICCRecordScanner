@@ -73,7 +73,14 @@ export function identifierPicker({
   const results = h('div', { class: 'pick-list' });
   const pickHint = h('div', { class: 'hint', style: { marginTop: '8px' } }, 'Type to find a card you hold.');
   const chosen = new Set();
-  const pickBox = h('div', {}, h('div', { class: 'search' }, icon('search', 15, 'ico', true), query), pickHint, results);
+  const pickBox = h(
+    'div',
+    {},
+    h('div', { class: 'search' }, icon('search', 15, 'ico', true), query),
+    pickHint,
+    results,
+    pager,
+  );
 
   // ----------------------------------------------------------------- file --
   const file = h('input', { type: 'file', accept: '.csv,.txt,.xlsx' });
@@ -93,6 +100,8 @@ export function identifierPicker({
     for (const chip of chips.children) {
       chip.classList.toggle('active', chip.dataset.mode === next);
     }
+    // Opening the stock list shows the first page immediately.
+    if (next === 'pick') runSearch();
     notify();
   }
 
@@ -132,21 +141,67 @@ export function identifierPicker({
   from.addEventListener('input', notify);
   to.addEventListener('input', notify);
 
-  // search as you type
+  // The list opens with the first page, so nothing has to be typed to start.
+  const PAGE_SIZE = 10;
   let timer = 0;
+  let page = 0;
+  let total = 0;
+  let lastTerm = '';
+
+  const pager = h('div', { class: 'pick-pager' });
+
+  const drawPager = () => {
+    const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    pager.replaceChildren(
+      h(
+        'button',
+        {
+          class: 'btn secondary sm',
+          type: 'button',
+          disabled: page === 0,
+          onclick: () => {
+            page -= 1;
+            runSearch();
+          },
+        },
+        '‹ Prev',
+      ),
+      h('span', { class: 'hint' }, `page ${page + 1} of ${pages} · ${total} card(s)`),
+      h(
+        'button',
+        {
+          class: 'btn secondary sm',
+          type: 'button',
+          disabled: page >= pages - 1,
+          onclick: () => {
+            page += 1;
+            runSearch();
+          },
+        },
+        'Next ›',
+      ),
+    );
+  };
+
   const runSearch = async () => {
+    if (!search) return;
     const term = digits(query.value);
-    if (!search || term.length < 3) {
-      results.replaceChildren();
-      pickHint.textContent = 'Type at least 3 digits to search.';
-      return;
+    if (term !== lastTerm) {
+      lastTerm = term;
+      page = 0;
     }
-    pickHint.textContent = 'Searching…';
+    pickHint.textContent = 'Loading…';
     try {
-      const rows = await search.fetch(term);
-      pickHint.textContent = rows.length
-        ? `${rows.length} match(es) · ${chosen.size} selected`
-        : 'No card in your stock matches that.';
+      const result = await search.fetch(term, page, PAGE_SIZE);
+      const rows = result.rows ?? [];
+      total = Number(result.total ?? rows.length);
+
+      pickHint.textContent = total
+        ? `${total} card(s) in your stock${term ? ' matching ' + term : ''} · ${chosen.size} selected`
+        : term
+          ? 'No card in your stock matches that.'
+          : 'You are not holding any cards yet.';
+
       results.replaceChildren(
         ...rows.map((row) =>
           h(
@@ -159,7 +214,7 @@ export function identifierPicker({
                 const key = row.iccid || row.imsi;
                 if (event.target.checked) chosen.add(key);
                 else chosen.delete(key);
-                pickHint.textContent = `${rows.length} match(es) · ${chosen.size} selected`;
+                pickHint.textContent = `${total} card(s) · ${chosen.size} selected`;
                 notify();
               },
             }),
@@ -168,6 +223,9 @@ export function identifierPicker({
           ),
         ),
       );
+
+      drawPager();
+      pager.style.display = total > PAGE_SIZE ? '' : 'none';
     } catch (error) {
       pickHint.textContent = error.message;
     }

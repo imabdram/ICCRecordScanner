@@ -1358,3 +1358,13 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
 }
 .pick-row:last-child { border-bottom: 0; }
 .pick-row:hover { background: #f8fafc; }
+/* Stock search pager. */
+.pick-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}

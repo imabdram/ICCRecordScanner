@@ -53,7 +53,7 @@ function openModal({ title, subtitle, body, size = 'normal' }) {
 export function openAssignDialog({ rep, holderId, onDone }) {
   const picker = identifierPicker({
     // Searching real stock, so a leader only picks cards he actually holds.
-    search: { fetch: (term) => fetchMyAvailableStock(holderId, term) },
+    search: { fetch: (term, page, size) => fetchMyAvailableStock(holderId, term, page, size) },
   });
   const preview = h('div', { class: 'hint', style: { marginTop: '8px' } }, '');
   const feedback = h('div', { style: { marginTop: '10px' } });
