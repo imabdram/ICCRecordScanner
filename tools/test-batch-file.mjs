@@ -20,7 +20,9 @@ ok('the header is recognised', parsed.source === 'header', parsed.source);
 ok('200 cards are read', parsed.ids.length === 200, String(parsed.ids.length));
 ok('the identifiers are IMSIs', parsed.ids.every((v) => /^\d{15}$/.test(v)), parsed.ids[0]);
 ok('no phone number slipped in', parsed.ids.every((v) => !v.startsWith('717')), parsed.ids[0]);
-ok('the first IMSI is the sheet value', parsed.ids[0] === '637900001057585', parsed.ids[0]);
+// The sample file differs between downloads, so the expectation comes from it.
+const sheetFirst = String(rows[1]?.[0] ?? '').replace(/\D/g, '');
+ok('the first IMSI is the sheet value', parsed.ids[0] === sheetFirst, parsed.ids[0] + ' vs ' + sheetFirst);
 ok('no pairs, since the sheet has no ICCID column', parsed.pairs.length === 0, String(parsed.pairs.length));
 
 // 2. a file with IMSI and ICCID

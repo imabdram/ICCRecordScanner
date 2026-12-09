@@ -1204,7 +1204,7 @@ svg.ico > * {
 .req-tools .search { max-width: 320px; }
 .modal .req-item,
 .modal .req-head { grid-template-columns: 28px 1fr 1fr 100px; }
-`.modal .req-item { border-bottom: 1px solid #f1f4f7; }
+.modal .req-item { border-bottom: 1px solid #f1f4f7; }
 .modal .req-item:hover { background: #f8fafc; }
 
 /* Admin badge: unread inventory requests waiting for review. */

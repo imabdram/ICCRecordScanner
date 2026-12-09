@@ -513,3 +513,13 @@ export async function fetchBatchUnitsAll(batchId, limit = 5000) {
     ) ?? []
   );
 }
+
+/** Remove a batch and its cards. Fails if scanned cards exist unless forced. */
+export async function deleteStockBatch(batchId, force = false) {
+  const { data, error } = await supabase().rpc('delete_stock_batch', {
+    p_batch: batchId,
+    p_force: force,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? { deleted: 0, scanned: 0 };
+}

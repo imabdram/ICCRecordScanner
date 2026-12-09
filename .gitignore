@@ -97,3 +97,4 @@ android/.kotlin/
 
 # Headless-browser scratch
 .edge-profile/
+.tmp/

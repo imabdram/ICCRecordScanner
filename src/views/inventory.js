@@ -12,6 +12,7 @@ import {
   fetchUsers,
   issueStock,
   issueStockByIdentifiers,
+  deleteStockBatch,
   fetchBatchUnitsAll,
   fetchBatches,
   linkScansToStock,
@@ -472,6 +473,249 @@ export async function renderInventory(root, { profile }) {
       .catch((error) => {
         info.textContent = error.message;
       });
+  }
+
+  function receiveView() {
+    const kind = h(
+      'select',
+      {},
+      h('option', { value: 'iccid' }, 'ICCID'),
+      h('option', { value: 'imsi' }, 'IMSI'),
+    );
+
+    const empty = h('p', { class: 'sub' }, 'Nothing selected yet.');
+    const summary = h('div', { class: 'load-summary-body' }, empty);
+
+    const renderSummary = (ids) => {
+      if (!ids.length) {
+        summary.replaceChildren(h('p', { class: 'sub' }, 'Nothing selected yet.'));
+        return;
+      }
+      summary.replaceChildren(
+        h('div', { class: 'load-row' }, h('span', {}, 'Cards'), h('b', {}, String(ids.length))),
+        h('div', { class: 'load-row' }, h('span', {}, 'First'), h('code', {}, ids[0])),
+        h('div', { class: 'load-row' }, h('span', {}, 'Last'), h('code', {}, ids[ids.length - 1])),
+        kind.value === 'imsi'
+          ? h('p', { class: 'hint', style: { marginTop: '10px' } }, 'ICCIDs will be derived and attached.')
+          : null,
+      );
+    };
+
+    const picker = identifierPicker({ rangeLabel: 'How many', onChange: renderSummary });
+    kind.addEventListener('change', () => renderSummary(picker.collect()));
+
+    const submit = h('button', { class: 'btn', type: 'submit' }, 'Load cards');
+    const result = h('div', { style: { marginTop: '12px' } });
+
+    const form = h(
+      'form',
+      {
+        onsubmit: async (event) => {
+          event.preventDefault();
+          result.replaceChildren();
+          const ids = picker.collect();
+          if (!ids.length) {
+            result.replaceChildren(banner('error', 'Nothing to load — check the first card or the list.'));
+            return;
+          }
+          submit.disabled = true;
+          try {
+            const code = 'B-' + new Date().toISOString().slice(0, 19).replace(/[:T-]/g, '');
+
+            // The file decides, not the dropdown: a 15-digit value is an IMSI even
+            // if ICCID was selected, and a 20-digit value is an ICCID.
+            const allImsi = ids.every((v) => v.length >= 14 && v.length <= 16);
+            const allIccid = ids.every((v) => v.length >= 18);
+            const actualKind = allImsi && !allIccid ? 'imsi' : allIccid ? 'iccid' : kind.value;
+            if (actualKind !== kind.value) kind.value = actualKind;
+
+            const made = await receiveStockList(code, actualKind, ids);
+
+            let paired = 0;
+            const iccids = [];
+            if (made > 0) {
+              // A file with both columns wins; otherwise derive ICCID from IMSI.
+              const fromFile = picker.collectPairs();
+              const pairs = fromFile.length
+                ? fromFile
+                : actualKind === 'imsi'
+                  ? ids
+                      .map((imsi) => {
+                        const iccid = deriveIccid(imsi);
+                        return iccid ? { imsi, iccid } : null;
+                      })
+                      .filter(Boolean)
+                  : [];
+              if (pairs.length) {
+                const out = await pairStockUnits(pairs).catch(() => null);
+                paired = Number(out?.paired ?? 0);
+                for (const pair of pairs) iccids.push(pair.iccid);
+              } else if (actualKind === 'iccid') {
+                iccids.push(...ids);
+              }
+            }
+
+            // Scans made before these cards existed claim them now, by ICCID.
+            let linked = 0;
+            let unmatched = 0;
+            if (made > 0 && iccids.length) {
+              const out = await linkScansToStock(iccids).catch(() => null);
+              linked = Number(out?.linked ?? 0);
+              unmatched = Number(out?.unmatched ?? 0);
+            }
+
+            result.replaceChildren(
+              banner(
+                'ok',
+                `${made} card(s) loaded.` +
+                  (paired ? ` ${paired} ICCID(s) derived and attached.` : '') +
+                  (linked ? ` ${linked} already scanned — matched.` : '') +
+                  (!linked && unmatched ? ' None of them were scanned before.' : ''),
+              ),
+            );
+            await load();
+            drawCards();
+          } catch (error) {
+            result.replaceChildren(banner('error', error.message));
+          } finally {
+            submit.disabled = false;
+          }
+        },
+      },
+      h('label', { class: 'field' }, h('span', {}, 'Identifier'), kind),
+      h('div', { style: { marginTop: '12px' } }, picker.el),
+      h('div', { class: 'load-actions' }, submit),
+      result,
+    );
+
+    return h(
+      'div',
+      { class: 'panel' },
+      h('h2', { style: { margin: '0 0 4px', fontSize: '16px' } }, 'Load cards'),
+      h(
+        'p',
+        { class: 'sub', style: { margin: '0 0 18px' } },
+        'Load the batch you received — by range, by list, or from a file.',
+      ),
+      h(
+        'div',
+        { class: 'load-grid' },
+        form,
+        h(
+          'aside',
+          { class: 'load-summary' },
+          h('h3', {}, 'This delivery'),
+          summary,
+        ),
+      ),
+      batchListSection(),
+    );
+  }
+
+  /** Every batch loaded before, so a delivery can be reopened later. */
+  /** Every batch loaded before, refreshable, with a delete action. */
+  function batchListSection() {
+    const slot = h('div', { class: 'batch-list' }, h('p', { class: 'sub' }, 'Loading batches…'));
+
+    const refresh = () => {
+      fetchBatches()
+        .then((rows) => {
+          const mine =
+            profile.role === 'admin' ? rows : rows.filter((b) => b.created_by === profile.user_id);
+          slot.replaceChildren(
+            h('h3', { style: { margin: '22px 0 10px', fontSize: '14px' } }, 'Batches'),
+            table(
+              [
+                {
+                  label: 'Batch',
+                  value: (b) =>
+                    h(
+                      'button',
+                      { class: 'link-btn', type: 'button', onclick: () => openBatch(b) },
+                      h('span', { class: 'cell-strong' }, b.code),
+                    ),
+                },
+                { label: 'Loaded', value: (b) => new Date(b.received_at ?? b.created_at).toLocaleDateString() },
+                { label: 'Cards', value: (b) => num(b.units) },
+                { label: 'In stock', value: (b) => num(b.remaining) },
+                { label: 'Registered', value: (b) => num(b.registered) },
+                { label: 'By', value: (b) => b.created_by_name ?? '—' },
+                {
+                  label: '',
+                  value: (b) =>
+                    h(
+                      'div',
+                      { class: 'row-actions' },
+                      h(
+                        'button',
+                        {
+                          class: 'btn ghost sm',
+                          type: 'button',
+                          onclick: async (event) => {
+                            const button = event.currentTarget;
+                            if (!window.confirm(`Delete ${b.code}? Its ${b.units} card(s) leave inventory.`)) {
+                              return;
+                            }
+                            button.disabled = true;
+                            try {
+                              const out = await deleteStockBatch(b.id, false);
+                              await load();
+                              drawCards();
+                              refresh();
+                              statusSlot.replaceChildren(
+                                banner('ok', `${b.code} deleted (${out.deleted} card(s)).`),
+                              );
+                            } catch (error) {
+                              if (/already scanned or written off/i.test(error.message)) {
+                                const forced = window.confirm(
+                                  error.message + '\n\nDelete anyway? The registrations keep their scan records.',
+                                );
+                                if (forced) {
+                                  try {
+                                    const out = await deleteStockBatch(b.id, true);
+                                    await load();
+                                    drawCards();
+                                    refresh();
+                                    statusSlot.replaceChildren(
+                                      banner('ok', `${b.code} deleted (${out.deleted} card(s)).`),
+                                    );
+                                  } catch (inner) {
+                                    window.alert(inner.message);
+                                  }
+                                }
+                              } else {
+                                window.alert(error.message);
+                              }
+                            } finally {
+                              button.disabled = false;
+                            }
+                          },
+                        },
+                        'Delete',
+                      ),
+                    ),
+                },
+              ],
+              mine,
+              'No batches yet. Load a delivery above.',
+            ),
+          );
+        })
+        .catch((error) => {
+          const missing = /schema cache|does not exist|Could not find the table/i.test(error.message ?? '');
+          slot.replaceChildren(
+            banner(
+              'error',
+              missing
+                ? 'Batches need the v35 script: run scripts/schema_v35_batches.sql, then reload the schema cache.'
+                : error.message,
+            ),
+          );
+        });
+    };
+
+    refresh();
+    return slot;
   }
 
   function receiveView() {
