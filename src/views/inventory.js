@@ -135,16 +135,18 @@ export async function renderInventory(root, { profile }) {
     const registered = reps.reduce((s, r) => s + Number(r.registered ?? 0), 0);
     const remaining = reps.reduce((s, r) => s + Number(r.remaining ?? 0), 0);
 
-    // A team leader cares first about what he still holds: cards approved to him
-    // that no rep has been given yet.
-    const mine = reps.find((r) => r.user_id === profile.user_id);
-    const myBalance = Number(mine?.remaining ?? 0);
+    // A team leader's pool is the outlet's: any leader there may assign it, so the
+    // number shown is the pool, not one person's holding.
+    const leaders = reps.filter(
+      (r) => r.role === 'team_leader' && r.outlet_name === profile.outlet_name,
+    );
+    const pool = leaders.reduce((sum, r) => sum + Number(r.remaining ?? 0), 0);
 
     cardsSlot.replaceChildren(
       profile.role === 'team_leader'
-        ? card('Your unassigned cards', num(myBalance), {
+        ? card('Outlet cards', num(pool), {
             accent: 'accent-red',
-            foot: 'held by you, not given to a rep yet',
+            foot: `held by ${leaders.length} leader(s) in your outlet`,
           })
         : null,
       card('Issued to reps', num(issued), { accent: 'accent-red' }),
