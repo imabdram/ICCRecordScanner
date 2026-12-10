@@ -956,6 +956,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           );
           await _refreshPending();
         },
+        onScan: () {
+          Navigator.of(context).pop();
+          setState(() => _index = 0);
+        },
+        onMe: () {
+          Navigator.of(context).pop();
+          setState(() => _index = 2);
+        },
+        onRecords: () {
+          Navigator.of(context).pop();
+          setState(() => _index = 1);
+        },
         onSignOut: _signOut,
       ),
       body: _index == 0
@@ -965,7 +977,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               onSaved: _refreshPending,
               onShowRecords: () => setState(() => _index = 1),
             )
-          : RecordsTab(
+          : _index == 2
+              ? MeTab(
+                  profile: widget.profile,
+                  onMenu: () => _scaffoldKey.currentState?.openDrawer(),
+                  onScan: () => setState(() => _index = 0),
+                )
+              : RecordsTab(
               profile: widget.profile,
               onMenu: () => _scaffoldKey.currentState?.openDrawer(),
               pending: _pending,
@@ -987,6 +1005,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             selectedIcon: Icon(Icons.format_list_bulleted),
             label: 'Records',
           ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Me',
+          ),
         ],
       ),
     );
@@ -999,6 +1022,9 @@ class _AppDrawer extends StatelessWidget {
     required this.pending,
     required this.onSync,
     required this.onSettings,
+    required this.onScan,
+    required this.onRecords,
+    required this.onMe,
     required this.onSignOut,
   });
 
@@ -1006,6 +1032,9 @@ class _AppDrawer extends StatelessWidget {
   final int pending;
   final Future<void> Function() onSync;
   final Future<void> Function() onSettings;
+  final VoidCallback onScan;
+  final VoidCallback onRecords;
+  final VoidCallback onMe;
   final Future<void> Function() onSignOut;
 
   @override
@@ -1091,12 +1120,17 @@ class _AppDrawer extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.qr_code_scanner_outlined),
               title: const Text('Scan'),
-              onTap: () => Navigator.of(context).pop(),
+              onTap: onScan,
             ),
             ListTile(
               leading: const Icon(Icons.format_list_bulleted),
               title: const Text('Records'),
-              onTap: () => Navigator.of(context).pop(),
+              onTap: onRecords,
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('Me'),
+              onTap: onMe,
             ),
             ListTile(
               leading: const Icon(Icons.settings_outlined),
@@ -1140,15 +1174,22 @@ class _AppDrawer extends StatelessWidget {
 class StockSummary {
   const StockSummary({
     required this.assigned,
+    required this.registered,
     required this.remaining,
     required this.notMine,
   });
 
   final int assigned;
+  final int registered;
   final int remaining;
   final int notMine;
 
-  static const empty = StockSummary(assigned: 0, remaining: 0, notMine: 0);
+  static const empty = StockSummary(
+    assigned: 0,
+    registered: 0,
+    remaining: 0,
+    notMine: 0,
+  );
 }
 
 class StockService {
@@ -1166,24 +1207,82 @@ class StockService {
     try {
       final row = await client
           .from('v_rep_stock_stats')
-          .select('given,remaining')
+          .select('given,registered,remaining')
           .eq('user_id', userId)
           .maybeSingle();
 
-      final mismatches = await client
-          .from('v_scan_mismatch')
-          .select('scan_id')
-          .eq('scanned_by_id', userId)
-          .count();
+      // Counted on the server: RLS hides other reps' cards from the app.
+      final notMine = await client.rpc('my_not_mine_count');
 
       return StockSummary(
         assigned: (row?['given'] as num?)?.toInt() ?? 0,
+        registered: (row?['registered'] as num?)?.toInt() ?? 0,
         remaining: (row?['remaining'] as num?)?.toInt() ?? 0,
-        notMine: mismatches.count,
+        notMine: (notMine as num?)?.toInt() ?? 0,
       );
     } catch (_) {
       // Offline or an unapplied view: the strip simply stays hidden.
       return StockSummary.empty;
+    }
+  }
+
+  /// The rep reports his own card as damaged or returned.
+  Future<void> reportCard(String identifier, String status, String reason) async {
+    await Supabase.instance.client.rpc('report_card', params: {
+      'p_identifier': identifier,
+      'p_status': status,
+      'p_reason': reason,
+    });
+  }
+
+  /// Asks his team leader for cards. kind = 'wait' or 'scan'.
+  Future<void> requestCards(String kind, int quantity,
+      {List<String> identifiers = const [], String? note}) async {
+    await Supabase.instance.client.rpc('request_cards', params: {
+      'p_kind': kind,
+      'p_quantity': quantity,
+      'p_identifiers': identifiers,
+      'p_note': note,
+    });
+  }
+
+  /// Asks the team leader to delete a scan (24 hour window, server enforced).
+  Future<void> requestScanDelete(String scanId) async {
+    await Supabase.instance.client
+        .rpc('request_scan_delete', params: {'p_scan_id': scanId});
+  }
+
+  /// Anything waiting for this leader's decision.
+  Future<List<Map<String, dynamic>>> pendingItems() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return const [];
+    try {
+      final rows = await client.rpc('my_pending_items');
+      return (rows as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> reviewDelete(String id, bool approve) async {
+    await Supabase.instance.client.rpc('review_scan_delete',
+        params: {'p_request': id, 'p_approve': approve});
+  }
+
+  Future<void> reviewCardRequest(String id, bool approve) async {
+    await Supabase.instance.client.rpc('review_card_request',
+        params: {'p_request': id, 'p_approve': approve});
+  }
+
+  /// The rep's own requests, newest first.
+  Future<List<Map<String, dynamic>>> myRequests() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return const [];
+    try {
+      final rows = await client.rpc('my_card_requests');
+      return (rows as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
     }
   }
 
@@ -1195,28 +1294,17 @@ class StockService {
     if (me == null) return null;
 
     try {
-      final unit = await client
-          .from('stock_units')
-          .select('holder_user_id,status')
-          .eq('iccid', iccid)
-          .maybeSingle();
+      // A security-definer function answers this: RLS hides other reps' rows.
+      final result = await client.rpc('card_owner', params: {'p_iccid': iccid});
+      final map = (result as Map?)?.cast<String, dynamic>();
+      if (map == null || map['found'] != true) return null;
+      if (map['yours'] == true) return null;
+      if ((map['status'] as String?) != 'issued') return null;
 
-      final holder = unit?['holder_user_id'] as String?;
-      if (unit == null || holder == null || holder == me) return null;
-      if ((unit['status'] as String?) != 'issued') return null;
-
-      final person = await client
-          .from('users')
-          .select('full_name,username')
-          .eq('id', holder)
-          .maybeSingle();
-
-      final name = (person?['full_name'] as String?)?.trim();
+      final name = (map['assigned_to'] as String?)?.trim();
       return (
-        name: (name == null || name.isEmpty)
-            ? (person?['username'] as String?) ?? 'another rep'
-            : name,
-        id: holder,
+        name: (name == null || name.isEmpty) ? 'another rep' : name,
+        id: '',
       );
     } catch (_) {
       return null;
@@ -1960,6 +2048,407 @@ class _LabeledField extends StatelessWidget {
 // records tab (timeline)
 // =============================================================================
 
+class MeTab extends StatefulWidget {
+  const MeTab({
+    super.key,
+    required this.profile,
+    required this.onMenu,
+    required this.onScan,
+  });
+
+  final Profile profile;
+  final VoidCallback onMenu;
+  final VoidCallback onScan;
+
+  @override
+  State<MeTab> createState() => _MeTabState();
+}
+
+class _MeTabState extends State<MeTab> {
+  StockSummary _summary = StockSummary.empty;
+  List<Map<String, dynamic>> _requests = const [];
+  List<Map<String, dynamic>> _pending = const [];
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final summary = await StockService.instance.summary();
+    final requests = await StockService.instance.myRequests();
+    final pending = await StockService.instance.pendingItems();
+    if (mounted) {
+      setState(() {
+        _summary = summary;
+        _requests = requests;
+        _pending = pending;
+      });
+    }
+  }
+
+  Future<void> _report(String status) async {
+    final identifier = TextEditingController();
+    final reason = TextEditingController();
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(status == 'damaged' ? 'Report a damaged card' : 'Return a card'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: identifier,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'ICCID or IMSI',
+                hintText: '8925…',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: reason,
+              decoration: const InputDecoration(
+                labelText: 'Reason',
+                hintText: 'e.g. cracked screen',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: AppConfig.brandRed),
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      await StockService.instance.reportCard(
+        Validators.digits(identifier.text),
+        status,
+        reason.text.trim().isEmpty ? status : reason.text.trim(),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(status == 'damaged' ? 'Card marked damaged' : 'Card returned')),
+        );
+      }
+      await _load();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _requestCards() async {
+    final note = TextEditingController();
+    final quantity = TextEditingController(text: '10');
+    String kind = 'wait';
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Request cards'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: const Text('Ask and wait'),
+                    selected: kind == 'wait',
+                    onSelected: (_) => setDialogState(() => kind = 'wait'),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Approve scanned'),
+                    selected: kind == 'scan',
+                    onSelected: (_) => setDialogState(() => kind = 'scan'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (kind == 'wait')
+                TextField(
+                  controller: quantity,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'How many cards'),
+                ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: note,
+                decoration: const InputDecoration(labelText: 'Note (optional)'),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: FilledButton.styleFrom(backgroundColor: AppConfig.brandRed),
+              child: const Text('Send to team leader'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      await StockService.instance.requestCards(
+        kind,
+        int.tryParse(quantity.text) ?? 1,
+        note: note.text.trim().isEmpty ? null : note.text.trim(),
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Request sent to your team leader')),
+        );
+      }
+      await _load();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _review(Map<String, dynamic> item, {required bool approve}) async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final id = item['id'] as String;
+      if (item['kind'] == 'delete') {
+        await StockService.instance.reviewDelete(id, approve);
+      } else {
+        await StockService.instance.reviewCardRequest(id, approve);
+      }
+      messenger.showSnackBar(
+        SnackBar(content: Text(approve ? 'Approved' : 'Rejected')),
+      );
+      await _load();
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.profile;
+
+    Widget stat(String label, int value) => Expanded(
+          child: Container(
+            margin: const EdgeInsets.all(4),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE3E8EE)),
+            ),
+            child: Column(
+              children: [
+                Text('$value',
+                    style: const TextStyle(
+                        fontSize: 20, fontWeight: FontWeight.w700)),
+                Text(label,
+                    style: const TextStyle(
+                        fontSize: 11, color: AppConfig.muted)),
+              ],
+            ),
+          ),
+        );
+
+    Widget action(IconData icon, String label, VoidCallback onTap) => ListTile(
+          leading: Icon(icon, color: AppConfig.brandRed),
+          title: Text(label),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _busy ? null : onTap,
+        );
+
+    return Scaffold(
+      backgroundColor: AppConfig.pageBg,
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.menu),
+          onPressed: widget.onMenu,
+        ),
+        title: const Text('Me', style: TextStyle(fontSize: 18)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE3E8EE)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(p.display,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.w700)),
+                Text('${p.roleLabel} | ${p.username}',
+                    style: const TextStyle(
+                        fontSize: 12, color: AppConfig.muted)),
+                const SizedBox(height: 10),
+                _MetaLine(label: 'Zone', value: p.zoneName ?? '-'),
+                _MetaLine(label: 'Region', value: p.regionName ?? '-'),
+                _MetaLine(label: 'Outlet', value: p.outletName ?? '-'),
+                _MetaLine(label: 'Team leader', value: p.teamLeaderName ?? '-'),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text('Inventory',
+              style: TextStyle(fontSize: 12, color: AppConfig.muted)),
+          Row(children: [
+            stat('Assigned', _summary.assigned),
+            stat('Registered', _summary.registered),
+          ]),
+          Row(children: [
+            stat('Remaining', _summary.remaining),
+            stat('Not mine', _summary.notMine),
+          ]),
+          const SizedBox(height: 10),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE3E8EE)),
+            ),
+            child: Column(
+              children: [
+                action(Icons.qr_code_scanner, 'Scan a card', widget.onScan),
+                action(Icons.close, 'Report a damaged card', () => _report('damaged')),
+                action(Icons.undo, 'Return a card', () => _report('returned')),
+                action(Icons.add_card, 'Request cards', _requestCards),
+              ],
+            ),
+          ),
+          if (_pending.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text('Waiting for my decision',
+                style: TextStyle(fontSize: 12, color: AppConfig.muted)),
+            const SizedBox(height: 6),
+            ..._pending.map((item) => Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE3E8EE)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text((item['label'] as String?) ?? '',
+                          style: const TextStyle(fontSize: 13.5)),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                                backgroundColor: AppConfig.brandRed),
+                            onPressed: _busy
+                                ? null
+                                : () => _review(item, approve: true),
+                            child: const Text('Approve'),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: _busy
+                                ? null
+                                : () => _review(item, approve: false),
+                            child: const Text('Reject'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                )),
+          ],
+          if (_requests.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text('My requests',
+                style: TextStyle(fontSize: 12, color: AppConfig.muted)),
+            const SizedBox(height: 6),
+            ..._requests.map((r) => Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE3E8EE)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          r['kind'] == 'scan'
+                              ? 'Approve scanned cards'
+                              : 'Ask for ${r['quantity']} cards',
+                          style: const TextStyle(fontSize: 13.5),
+                        ),
+                      ),
+                      Text(
+                        (r['status'] as String?) ?? 'pending',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: r['status'] == 'approved'
+                              ? const Color(0xFF15803D)
+                              : r['status'] == 'rejected'
+                                  ? AppConfig.brandRed
+                                  : AppConfig.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class RecordsTab extends StatefulWidget {
   const RecordsTab({
     super.key,
@@ -2684,8 +3173,8 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _callField('primary number', () => Validators.digits(_primary.text)),
                   _copyField('Primary number', () => Validators.digits(_primary.text)),
+                  _callField('primary number', () => Validators.digits(_primary.text)),
                 ],
               ),
               validator: (v) => Validators.primary(v ?? ''),
@@ -2697,8 +3186,8 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _callField('backup number', () => Validators.digits(_secondary.text)),
                   _copyField('Backup number', () => Validators.digits(_secondary.text)),
+                  _callField('backup number', () => Validators.digits(_secondary.text)),
                 ],
               ),
               validator: (v) => Validators.secondary(v ?? ''),
@@ -2707,6 +3196,60 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
             _MetaLine(
                 label: 'Recorded',
                 value: DateFormat('d MMM yyyy, HH:mm').format(rec.createdAt)),
+            if (rec.serverId != null &&
+                DateTime.now().difference(rec.createdAt) < const Duration(hours: 24))
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppConfig.brandRed,
+                    side: const BorderSide(color: Color(0xFFE3E8EE)),
+                  ),
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: const Text('Request delete (24h, needs approval)'),
+                  onPressed: _busy
+                      ? null
+                      : () async {
+                          // Captured before any await.
+                          final messenger = ScaffoldMessenger.of(context);
+                          final ok = await showDialog<bool>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: const Text('Request deletion'),
+                              content: const Text(
+                                  'Your team leader must approve. The card returns to your stock.'),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dialogContext, false),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  onPressed: () => Navigator.pop(dialogContext, true),
+                                  style: FilledButton.styleFrom(
+                                      backgroundColor: AppConfig.brandRed),
+                                  child: const Text('Send request'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (ok != true) return;
+
+                          try {
+                            await StockService.instance.requestScanDelete(rec.serverId!);
+                            messenger.showSnackBar(
+                              const SnackBar(content: Text('Request sent to your team leader')),
+                            );
+                          } catch (error) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                  content: Text(error
+                                      .toString()
+                                      .replaceFirst('Exception: ', ''))),
+                            );
+                          }
+                        },
+                ),
+              ),
             const SizedBox(height: 18),
             SizedBox(
               height: 54,
