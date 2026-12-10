@@ -1235,14 +1235,46 @@ class StockService {
     });
   }
 
-  /// Asks his team leader for cards. kind = 'wait' or 'scan'.
+  /// Cards this rep still holds, for pickers. RLS already limits this to his own.
+  Future<List<Map<String, dynamic>>> myHeldCards() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return const [];
+    try {
+      final rows = await client
+          .from('stock_units')
+          .select('iccid,imsi')
+          .eq('status', 'issued')
+          .order('iccid', ascending: true)
+          .limit(300);
+      return (rows as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Asks his team leader for cards. kind = 'wait' (order) or 'scan' (approve).
   Future<void> requestCards(String kind, int quantity,
-      {List<String> identifiers = const [], String? note}) async {
+      {List<String> identifiers = const [], String? note, String? purpose}) async {
     await Supabase.instance.client.rpc('request_cards', params: {
       'p_kind': kind,
       'p_quantity': quantity,
       'p_identifiers': identifiers,
       'p_note': note,
+      'p_purpose': purpose,
+    });
+  }
+
+  /// Withdraws a request that is still pending.
+  Future<void> cancelRequest(String id) async {
+    await Supabase.instance.client.rpc('cancel_card_request', params: {'p_request': id});
+  }
+
+  /// Reports several cards at once.
+  Future<void> reportCards(List<String> identifiers, String status, String reason) async {
+    await Supabase.instance.client.rpc('report_cards', params: {
+      'p_identifiers': identifiers,
+      'p_status': status,
+      'p_reason': reason,
     });
   }
 
@@ -2088,114 +2120,272 @@ class _MeTabState extends State<MeTab> {
     }
   }
 
-  Future<void> _report(String status) async {
-    final identifier = TextEditingController();
-    final reason = TextEditingController();
+  // ---------------------------------------------------------------- pick --
+  /// Pick cards from what he holds, with an option to scan one in.
+  Future<List<String>> _pickMyCards(String title) async {
+    final cards = await StockService.instance.myHeldCards();
+    if (!mounted) return const [];
+    final selected = <String>{};
+    final search = TextEditingController();
 
-    final ok = await showDialog<bool>(
+    final result = await showDialog<List<String>>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(status == 'damaged' ? 'Report a damaged card' : 'Return a card'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: identifier,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'ICCID or IMSI',
-                hintText: '8925…',
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final term = search.text.trim();
+          final visible = term.isEmpty
+              ? cards
+              : cards
+                  .where((c) =>
+                      '${c['iccid'] ?? ''}${c['imsi'] ?? ''}'.contains(term))
+                  .toList();
+
+          return AlertDialog(
+            title: Text(title),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: search,
+                    decoration: const InputDecoration(
+                      labelText: 'Search my cards',
+                      prefixIcon: Icon(Icons.search),
+                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 240,
+                    child: visible.isEmpty
+                        ? const Center(child: Text('You hold no cards'))
+                        : ListView.builder(
+                            itemCount: visible.length,
+                            itemBuilder: (_, i) {
+                              final c = visible[i];
+                              final id = (c['iccid'] ?? c['imsi']) as String;
+                              return CheckboxListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                value: selected.contains(id),
+                                title: Text(id,
+                                    style:
+                                        const TextStyle(fontFamily: 'monospace')),
+                                subtitle: Text((c['imsi'] ?? '') as String),
+                                onChanged: (on) => setDialogState(() {
+                                  if (on == true) {
+                                    selected.add(id);
+                                  } else {
+                                    selected.remove(id);
+                                  }
+                                }),
+                              );
+                            },
+                          ),
+                  ),
+                  TextButton.icon(
+                    icon: const Icon(Icons.qr_code_scanner, size: 18),
+                    label: const Text('Scan a card'),
+                    onPressed: () async {
+                      final scanned = await Navigator.push<String>(
+                        context,
+                        MaterialPageRoute(builder: (_) => const _RescanPage()),
+                      );
+                      if (scanned == null) return;
+                      setDialogState(() => selected.add(scanned));
+                    },
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: reason,
-              decoration: const InputDecoration(
-                labelText: 'Reason',
-                hintText: 'e.g. cracked screen',
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel'),
               ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: FilledButton.styleFrom(backgroundColor: AppConfig.brandRed),
-            child: const Text('Send'),
-          ),
-        ],
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: AppConfig.brandRed),
+                onPressed: selected.isEmpty
+                    ? null
+                    : () => Navigator.pop(dialogContext, selected.toList()),
+                child: Text('Use ${selected.length}'),
+              ),
+            ],
+          );
+        },
       ),
     );
 
-    if (ok != true) return;
+    search.dispose();
+    return result ?? const [];
+  }
+
+  Future<String?> _pickReason() async {
+    const reasons = [
+      'Cracked or broken',
+      'Lost',
+      'Not working',
+      'Wrong card',
+      'Other',
+    ];
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Reason'),
+        children: reasons
+            .map((r) => SimpleDialogOption(
+                  onPressed: () => Navigator.pop(dialogContext, r),
+                  child: Text(r),
+                ))
+            .toList(),
+      ),
+    );
+  }
+
+  /// Report damaged / return cards: pick or scan, then a reason from a list.
+  Future<void> _report(String status) async {
+    final ids = await _pickMyCards(
+        status == 'damaged' ? 'Which cards are damaged?' : 'Which cards are coming back?');
+    if (ids.isEmpty) return;
+    if (!mounted) return;
+
+    final reason = await _pickReason();
+    if (reason == null) return;
+    if (!mounted) return;
+
     setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await StockService.instance.reportCard(
-        Validators.digits(identifier.text),
-        status,
-        reason.text.trim().isEmpty ? status : reason.text.trim(),
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(status == 'damaged' ? 'Card marked damaged' : 'Card returned')),
-        );
-      }
+      await StockService.instance.reportCards(ids, status, reason);
+      messenger.showSnackBar(SnackBar(
+        content: Text('${ids.length} card(s) marked $status'),
+      ));
       await _load();
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
-        );
-      }
+      messenger.showSnackBar(SnackBar(
+        content: Text(error.toString().replaceFirst('Exception: ', '')),
+      ));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
+  // ------------------------------------------------------------- requests --
   Future<void> _requestCards() async {
-    final note = TextEditingController();
-    final quantity = TextEditingController(text: '10');
-    String kind = 'wait';
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Request cards'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'order'),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Order a new batch',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  SizedBox(height: 2),
+                  Text('Your team leader assigns the cards',
+                      style: TextStyle(fontSize: 12, color: AppConfig.muted)),
+                ],
+              ),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(dialogContext, 'ask'),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Approve cards I have scanned',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  SizedBox(height: 2),
+                  Text('Scan or pick the cards, ask for approval',
+                      style: TextStyle(fontSize: 12, color: AppConfig.muted)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (choice == 'order') {
+      await _orderBatch();
+    } else if (choice == 'ask') {
+      await _askApproval();
+    }
+  }
+
+  Future<String?> _pickPurpose() async {
+    const purposes = ['Out of cards', 'New batch', 'New customers', 'Other'];
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Why do you need them?'),
+        children: purposes
+            .map((r) => SimpleDialogOption(
+                  onPressed: () => Navigator.pop(dialogContext, r),
+                  child: Text(r),
+                ))
+            .toList(),
+      ),
+    );
+  }
+
+  Future<void> _orderBatch() async {
+    int quantity = 10;
+    final purpose = await _pickPurpose();
+    if (!mounted) return;
+    if (purpose == null) return;
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Request cards'),
+          title: const Text('Order a new batch'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Wrap(
-                spacing: 8,
+              Text('Purpose: $purpose',
+                  style: const TextStyle(fontSize: 12, color: AppConfig.muted)),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  ChoiceChip(
-                    label: const Text('Ask and wait'),
-                    selected: kind == 'wait',
-                    onSelected: (_) => setDialogState(() => kind = 'wait'),
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle_outline),
+                    onPressed: quantity > 1
+                        ? () => setDialogState(() => quantity -= 1)
+                        : null,
                   ),
-                  ChoiceChip(
-                    label: const Text('Approve scanned'),
-                    selected: kind == 'scan',
-                    onSelected: (_) => setDialogState(() => kind = 'scan'),
+                  SizedBox(
+                    width: 64,
+                    child: Text('$quantity',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                            fontSize: 24, fontWeight: FontWeight.w700)),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add_circle_outline),
+                    onPressed: () => setDialogState(() => quantity += 1),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              if (kind == 'wait')
-                TextField(
-                  controller: quantity,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'How many cards'),
-                ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: note,
-                decoration: const InputDecoration(labelText: 'Note (optional)'),
+              Wrap(
+                spacing: 8,
+                children: [10, 25, 50]
+                    .map((n) => ActionChip(
+                          label: Text('$n'),
+                          onPressed: () => setDialogState(() => quantity = n),
+                        ))
+                    .toList(),
               ),
             ],
           ),
@@ -2205,9 +2395,9 @@ class _MeTabState extends State<MeTab> {
               child: const Text('Cancel'),
             ),
             FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
               style: FilledButton.styleFrom(backgroundColor: AppConfig.brandRed),
-              child: const Text('Send to team leader'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Send request'),
             ),
           ],
         ),
@@ -2215,25 +2405,71 @@ class _MeTabState extends State<MeTab> {
     );
 
     if (ok != true) return;
+    await _sendRequest(
+      kind: 'wait',
+      quantity: quantity,
+      purpose: purpose,
+      done: '$quantity card(s) requested',
+    );
+  }
+
+  Future<void> _askApproval() async {
+    final ids = await _pickMyCards('Cards I scanned');
+    if (ids.isEmpty) return;
+    if (!mounted) return;
+
+    final purpose = await _pickPurpose();
+    if (purpose == null) return;
+
+    await _sendRequest(
+      kind: 'scan',
+      quantity: ids.length,
+      identifiers: ids,
+      purpose: purpose,
+      done: '${ids.length} card(s) sent for approval',
+    );
+  }
+
+  Future<void> _sendRequest({
+    required String kind,
+    required int quantity,
+    required String purpose,
+    required String done,
+    List<String> identifiers = const [],
+  }) async {
     setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await StockService.instance.requestCards(
         kind,
-        int.tryParse(quantity.text) ?? 1,
-        note: note.text.trim().isEmpty ? null : note.text.trim(),
+        quantity,
+        identifiers: identifiers,
+        purpose: purpose,
       );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Request sent to your team leader')),
-        );
-      }
+      messenger.showSnackBar(SnackBar(content: Text(done)));
       await _load();
     } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
-        );
+      final message = error.toString().replaceFirst('Exception: ', '');
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+      if (message.contains('already have a request')) {
+        await _load();
       }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _cancel(Map<String, dynamic> item) async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await StockService.instance.cancelRequest(item['id'] as String);
+      messenger.showSnackBar(const SnackBar(content: Text('Request withdrawn')));
+      await _load();
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(error.toString().replaceFirst('Exception: ', '')),
+      ));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -2408,39 +2644,70 @@ class _MeTabState extends State<MeTab> {
             const Text('My requests',
                 style: TextStyle(fontSize: 12, color: AppConfig.muted)),
             const SizedBox(height: 6),
-            ..._requests.map((r) => Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE3E8EE)),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          r['kind'] == 'scan'
-                              ? 'Approve scanned cards'
-                              : 'Ask for ${r['quantity']} cards',
-                          style: const TextStyle(fontSize: 13.5),
+            ..._requests.map((r) {
+              final status = (r['status'] as String?) ?? 'pending';
+              final pending = status == 'pending';
+              final colour = status == 'approved'
+                  ? const Color(0xFF15803D)
+                  : status == 'rejected'
+                      ? AppConfig.brandRed
+                      : AppConfig.muted;
+              final when = r['reviewed_at'] != null
+                  ? DateFormat('d MMM, HH:mm')
+                      .format(DateTime.parse(r['reviewed_at'] as String).toLocal())
+                  : '';
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE3E8EE)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            r['kind'] == 'scan'
+                                ? 'Approve  scanned card(s)'
+                                : 'Order  card(s)',
+                            style: const TextStyle(fontSize: 13.5),
+                          ),
+                        ),
+                        Text(status,
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: colour)),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      [
+                        if (r['purpose'] != null) r['purpose'] as String,
+                        if (r['reviewer_name'] != null)
+                          'by ',
+                        if (when.isNotEmpty) when,
+                        if (r['reject_reason'] != null) r['reject_reason'] as String,
+                      ].join(' · '),
+                      style: const TextStyle(fontSize: 11.5, color: AppConfig.muted),
+                    ),
+                    if (pending)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _busy ? null : () => _cancel(r),
+                          child: const Text('Withdraw'),
                         ),
                       ),
-                      Text(
-                        (r['status'] as String?) ?? 'pending',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: r['status'] == 'approved'
-                              ? const Color(0xFF15803D)
-                              : r['status'] == 'rejected'
-                                  ? AppConfig.brandRed
-                                  : AppConfig.muted,
-                        ),
-                      ),
-                    ],
-                  ),
-                )),
+                  ],
+                ),
+              );
+            }),
           ],
         ],
       ),

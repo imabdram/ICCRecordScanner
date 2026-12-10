@@ -1,7 +1,7 @@
 import { $, avatar, banner, h, icon, mount, roleName } from './ui.js';
 import { SUPABASE_URL } from './config.supabase.js';
 import { getSession, isConfigured, signOut, usernameFrom } from './supabase.js';
-import { fetchPendingRequestCount, fetchProfile } from './data.js';
+import { fetchPendingCardRequests, fetchPendingRequestCount, fetchProfile } from './data.js';
 import { renderLogin } from './views/login.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderRecords } from './views/records.js';
@@ -9,6 +9,7 @@ import { renderUsers } from './views/users.js';
 import { renderAudit } from './views/audit.js';
 import { renderOutlets } from './views/outlets.js';
 import { renderInventory } from './views/inventory.js';
+import { renderRequests } from './views/requests.js';
 import { renderSettings } from './views/settings.js';
 
 const root = $('#app');
@@ -36,6 +37,14 @@ const NAV = [
     hidden: true,
   },
 
+  {
+    id: 'requests',
+    label: 'Requests',
+    icon: 'records',
+    render: renderRequests,
+    // A rep asks his own leader; only leaders and admins answer.
+    roles: ['admin', 'team_leader'],
+  },
   { id: 'inventory', label: 'Inventory', icon: 'records', render: renderInventory },
   { id: 'users', label: 'Users & Team', icon: 'users', render: renderUsers },
   { id: 'settings', label: 'Settings', icon: 'key', render: renderSettings },
@@ -149,9 +158,14 @@ async function boot() {
 
   // Admin badge: how many requests are waiting for review.
   async function refreshPendingRequests() {
-    if (profile.role !== 'admin') return;
-    pendingRequests = await fetchPendingRequestCount().catch(() => 0);
-    const button = sidebar.querySelector('[data-view="inventory"]');
+    if (profile.role !== 'admin' && profile.role !== 'team_leader') return;
+    const [stockPending, cardPending] = await Promise.all([
+      fetchPendingRequestCount().catch(() => 0),
+      fetchPendingCardRequests().catch(() => 0),
+    ]);
+    pendingRequests = stockPending + cardPending;
+    const target = profile.role === 'team_leader' ? 'requests' : 'inventory';
+    const button = sidebar.querySelector(`[data-view="${target}"]`);
     if (!button) return;
     const existing = button.querySelector('.nav-badge');
     if (pendingRequests) {

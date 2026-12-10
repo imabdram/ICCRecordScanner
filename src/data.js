@@ -533,3 +533,38 @@ export async function returnAllFrom(userId, reason = null) {
   if (error) throw new Error(error.message);
   return data ?? { returned: 0, missing: [], not_yours: [], already_scanned: [] };
 }
+
+// ------------------------------------------------------ card requests -----
+
+/** Card requests, newest first. Empty status returns all. */
+export async function fetchCardRequests(status = 'pending') {
+  let query = supabase()
+    .from('v_card_requests')
+    .select('id,kind,quantity,identifiers,note,purpose,status,created_at,reviewed_at,reject_reason,requester_name,requester_username,outlet_name,reviewer_name')
+    .order('created_at', { ascending: false })
+    .limit(200);
+
+  if (status) query = query.eq('status', status);
+  return unwrap(await query) ?? [];
+}
+
+/** Approve or reject a card request. */
+export async function reviewCardRequest(id, approve, reason = null) {
+  const { data, error } = await supabase().rpc('review_card_request', {
+    p_request: id,
+    p_approve: approve,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? {};
+}
+
+/** How many card requests are waiting for this viewer. */
+export async function fetchPendingCardRequests() {
+  const { count, error } = await supabase()
+    .from('v_card_requests')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'pending');
+  if (error) return 0;
+  return count ?? 0;
+}
