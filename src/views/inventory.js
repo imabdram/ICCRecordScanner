@@ -113,6 +113,22 @@ export async function renderInventory(root, { profile }) {
     }
   }
 
+  /** Re-reads only the numbers that change after an action. */
+  async function refreshLive() {
+    const [r, u, a, w] = await Promise.all([
+      fetchStockByRep().catch(() => reps),
+      fetchStockUnassigned().catch(() => unassigned),
+      fetchStockAssignments().catch(() => assignments),
+      fetchWrittenOff().catch(() => writtenOff),
+    ]);
+    reps = r;
+    unassigned = u;
+    assignments = a;
+    writtenOff = w;
+    drawCards();
+    await draw();
+  }
+
   function drawCards() {
     const issued = reps.reduce((s, r) => s + Number(r.issued ?? 0), 0);
     const registered = reps.reduce((s, r) => s + Number(r.registered ?? 0), 0);
@@ -817,8 +833,7 @@ export async function renderInventory(root, { profile }) {
         assignPanel({
           profile,
           onChanged: async () => {
-            await load();
-            drawCards();
+            await refreshLive();
           },
         }),
     ]);
@@ -916,8 +931,7 @@ export async function renderInventory(root, { profile }) {
             rep,
             holderId: profile.user_id,
             onDone: async () => {
-              await load();
-              drawCards();
+              await refreshLive();
             },
           });
         }

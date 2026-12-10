@@ -23,10 +23,11 @@ export async function renderRequests(root, { profile, go }) {
     status.replaceChildren();
     slot.replaceChildren(h('p', { class: 'sub' }, 'Loading requests…'));
     try {
-      const [rows, all] = await Promise.all([
-        fetchCardRequests(filter.value),
-        fetchCardRequests(''),
-      ]);
+      // One request, filtered in memory: two round trips felt like a hang.
+      const all = await fetchCardRequests('');
+      const rows = filter.value
+        ? all.filter((r) => r.status === filter.value)
+        : all;
 
       const tally = (state) => all.filter((r) => r.status === state).length;
       countsLine.textContent =
