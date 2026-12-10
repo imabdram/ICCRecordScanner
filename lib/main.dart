@@ -2129,7 +2129,10 @@ class _MeTabState extends State<MeTab> {
       setState(() {
         _summary = summary;
         _requests = requests;
-        _pendingCards = pendingCards;
+        // Orders are just a notification for the leader: he fills them from the
+        // website. Only approvals and deletions need a decision in the app.
+        _pendingCards =
+            pendingCards.where((r) => r['kind'] == 'scan').toList();
         _pendingDeletes = pendingDeletes;
       });
     }
@@ -2927,6 +2930,14 @@ class _MeTabState extends State<MeTab> {
                       Text(
                         'Note: ${r['note']}',
                         style: const TextStyle(fontSize: 11.5),
+                      ),
+                    if (pending && r['kind'] != 'scan')
+                      const Padding(
+                        padding: EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Your team leader assigns these from the website',
+                          style: TextStyle(fontSize: 11.5, color: AppConfig.muted),
+                        ),
                       ),
                     if (pending)
                       Align(
