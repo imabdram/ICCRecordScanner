@@ -6,6 +6,7 @@ const STATUS_TONE = { pending: 'neutral', approved: 'ok', rejected: 'off' };
 /** Requests a rep sent his team leader: card orders and scanned-card approvals. */
 export async function renderRequests(root, { profile }) {
   const status = h('div', {});
+  const countsLine = h('p', { class: 'hint', style: { margin: '0 0 10px' } }, '');
   const filter = h(
     'select',
     { 'aria-label': 'Status' },
@@ -21,7 +22,19 @@ export async function renderRequests(root, { profile }) {
     status.replaceChildren();
     slot.replaceChildren(h('p', { class: 'sub' }, 'Loading requests…'));
     try {
-      const rows = await fetchCardRequests(filter.value);
+      const [rows, all] = await Promise.all([
+        fetchCardRequests(filter.value),
+        fetchCardRequests(''),
+      ]);
+
+      const tally = (state) => all.filter((r) => r.status === state).length;
+      countsLine.textContent =
+        all.length === 0
+          ? 'No requests yet.'
+          : `All ${all.length} · pending ${tally('pending')} · approved ${tally(
+              'approved',
+            )} · rejected ${tally('rejected')}`;
+
       slot.replaceChildren(
         table(
           [
@@ -59,7 +72,28 @@ export async function renderRequests(root, { profile }) {
             { label: 'Submitted', value: (r) => new Date(r.created_at).toLocaleString() },
             {
               label: 'Status',
-              value: (r) => pill(r.status, STATUS_TONE[r.status] ?? ''),
+              value: (r) =>
+                h(
+                  'div',
+                  {},
+                  pill(r.status, STATUS_TONE[r.status] ?? ''),
+                  r.reject_reason
+                    ? h('div', { class: 'cell-sub' }, r.reject_reason)
+                    : null,
+                ),
+            },
+            {
+              // Who decided, and when: the history of the request.
+              label: 'Reviewed',
+              value: (r) =>
+                r.reviewed_at
+                  ? h(
+                      'div',
+                      {},
+                      h('div', {}, new Date(r.reviewed_at).toLocaleString()),
+                      h('div', { class: 'cell-sub' }, r.reviewer_name ?? '—'),
+                    )
+                  : h('span', { class: 'cell-sub' }, '—'),
             },
             {
               label: '',
@@ -147,6 +181,7 @@ export async function renderRequests(root, { profile }) {
       'div',
       { class: 'panel' },
       h('div', { class: 'toolbar' }, h('span', { class: 'hint' }, 'Status'), filter),
+      countsLine,
       status,
       slot,
     ),
