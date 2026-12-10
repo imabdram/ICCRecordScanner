@@ -146,7 +146,7 @@ export async function renderRequests(root, { profile }) {
         banner(
           'ok',
           approve
-            ? `Approved · ${out.assigned ?? 0} card(s) assigned`
+            ? `Approved · ${out.assigned ?? 0} of ${out.requested ?? 0} card(s) assigned`
             : 'Request rejected',
         ),
       );
