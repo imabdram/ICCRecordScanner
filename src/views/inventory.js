@@ -1,5 +1,5 @@
 import { banner, card, h, icon, mount, pill, roleName, rolePill, skeletonPanel, table } from '../ui.js';
-import { assignPanel } from './inventory-assign.js';
+import { assignPanel, openAssignDialog } from './inventory-assign.js';
 import { identifierPicker } from './identifier-picker.js';
 import { requestsPanel } from './inventory-requests.js';
 import { deriveIccid } from '../iccid.js';
@@ -897,6 +897,34 @@ export async function renderInventory(root, { profile }) {
     renderTabs();
     if (loadError) statusSlot.replaceChildren(banner('error', loadError.message));
     draw();
+
+    // Arriving from Requests: the approved rep's dialog opens by itself.
+    try {
+      const raw = sessionStorage.getItem('assignAfterApproval');
+      if (raw) {
+        sessionStorage.removeItem('assignAfterApproval');
+        const pending = JSON.parse(raw);
+        const rep = reps.find((r) => r.user_id === pending.userId);
+        if (rep) {
+          statusSlot.replaceChildren(
+            banner(
+              'ok',
+              `${pending.quantity} card(s) went to ${pending.name ?? 'the rep'}. Assign more below if needed.`,
+            ),
+          );
+          openAssignDialog({
+            rep,
+            holderId: profile.user_id,
+            onDone: async () => {
+              await load();
+              drawCards();
+            },
+          });
+        }
+      }
+    } catch (_) {
+      // Nothing stored, nothing to open.
+    }
   } catch (error) {
     // A thrown render used to leave the skeleton up forever, which looks like a
     // dead page. Show the failure with enough detail to act on.

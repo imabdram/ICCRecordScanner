@@ -4,7 +4,7 @@ import { fetchCardRequests, reviewCardRequest } from '../data.js';
 const STATUS_TONE = { pending: 'neutral', approved: 'ok', rejected: 'off' };
 
 /** Requests a rep sent his team leader: card orders and scanned-card approvals. */
-export async function renderRequests(root, { profile }) {
+export async function renderRequests(root, { profile, go }) {
   const status = h('div', {});
   const countsLine = h('p', { class: 'hint', style: { margin: '0 0 10px' } }, '');
   const filter = h(
@@ -142,13 +142,35 @@ export async function renderRequests(root, { profile }) {
     }
     try {
       const out = await reviewCardRequest(request.id, approve, reason);
+
+      if (approve && out.status === 'approved') {
+        // Send the leader straight to the assign dialog for that rep: the cards
+        // are already his, this is where a top-up happens.
+        try {
+          sessionStorage.setItem(
+            'assignAfterApproval',
+            JSON.stringify({
+              userId: request.requested_by,
+              quantity: out.assigned ?? request.quantity,
+              name: request.requester_name,
+            }),
+          );
+        } catch (_) {
+          // Private mode: the dialog just won't pre-open.
+        }
+        status.replaceChildren(
+          banner(
+            'ok',
+            `Approved · ${out.assigned ?? 0} of ${out.requested ?? 0} card(s) assigned`,
+          ),
+        );
+        await load();
+        go?.('inventory');
+        return;
+      }
+
       status.replaceChildren(
-        banner(
-          'ok',
-          approve
-            ? `Approved · ${out.assigned ?? 0} of ${out.requested ?? 0} card(s) assigned`
-            : 'Request rejected',
-        ),
+        banner('ok', approve ? 'Approved' : 'Request rejected'),
       );
       await load();
     } catch (error) {
