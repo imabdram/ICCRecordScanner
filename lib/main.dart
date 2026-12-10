@@ -981,7 +981,6 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               ? MeTab(
                   profile: widget.profile,
                   onMenu: () => _scaffoldKey.currentState?.openDrawer(),
-                  onScan: () => setState(() => _index = 0),
                 )
               : RecordsTab(
               profile: widget.profile,
@@ -1235,17 +1234,20 @@ class StockService {
     });
   }
 
-  /// Cards this rep still holds, for pickers. RLS already limits this to his own.
-  Future<List<Map<String, dynamic>>> myHeldCards() async {
+  /// The three card lists the pickers use:
+  ///   'damage'     cards assigned to me, scanned or not
+  ///   'return'     cards assigned to me that are not scanned yet
+  ///   'unassigned' cards I scanned that are not assigned to me
+  Future<List<Map<String, dynamic>>> cardsFor(String mode) async {
     final client = Supabase.instance.client;
     if (client.auth.currentSession == null) return const [];
+    final fn = switch (mode) {
+      'damage' => 'my_damage_cards',
+      'return' => 'my_return_cards',
+      _ => 'my_scanned_unassigned',
+    };
     try {
-      final rows = await client
-          .from('stock_units')
-          .select('iccid,imsi')
-          .eq('status', 'issued')
-          .order('iccid', ascending: true)
-          .limit(300);
+      final rows = await client.rpc(fn);
       return (rows as List).cast<Map<String, dynamic>>();
     } catch (_) {
       return const [];
@@ -2084,12 +2086,10 @@ class MeTab extends StatefulWidget {
     super.key,
     required this.profile,
     required this.onMenu,
-    required this.onScan,
   });
 
   final Profile profile;
   final VoidCallback onMenu;
-  final VoidCallback onScan;
 
   @override
   State<MeTab> createState() => _MeTabState();
@@ -2121,83 +2121,161 @@ class _MeTabState extends State<MeTab> {
   }
 
   // ---------------------------------------------------------------- pick --
-  /// Pick cards from what he holds, with an option to scan one in.
-  Future<List<String>> _pickMyCards(String title) async {
-    final cards = await StockService.instance.myHeldCards();
+  /// A full-height picker: scan, search, tick. The list is what the server says
+  /// this rep may act on, so a wrong card cannot be chosen.
+  Future<List<String>> _pickMyCards(String title, String mode) async {
+    final cards = await StockService.instance.cardsFor(mode);
     if (!mounted) return const [];
+    if (cards.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('There is nothing to choose here yet')),
+      );
+      return const [];
+    }
+
     final selected = <String>{};
     final search = TextEditingController();
 
+    String statusLabel(Map<String, dynamic> c) {
+      final status = (c['status'] as String?) ?? '';
+      final holder = (c['holder_name'] as String?) ?? '';
+      if (holder.isNotEmpty) {
+        return 'with $holder';
+      }
+      if (status == 'registered') return 'scanned';
+      if (status == 'issued') return 'assigned';
+      return status.isEmpty ? 'not assigned' : status;
+    }
+
     final result = await showDialog<List<String>>(
       context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) {
-          final term = search.text.trim();
-          final visible = term.isEmpty
-              ? cards
-              : cards
-                  .where((c) =>
-                      '${c['iccid'] ?? ''}${c['imsi'] ?? ''}'.contains(term))
-                  .toList();
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 30),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460, maxHeight: 640),
+          child: StatefulBuilder(
+            builder: (dialogContext, setDialogState) {
+              final term = search.text.trim();
+              final visible = term.isEmpty
+                  ? cards
+                  : cards
+                      .where((c) =>
+                          '${c['iccid'] ?? ''}${c['imsi'] ?? ''}'.contains(term))
+                      .toList();
 
-          return AlertDialog(
-            title: Text(title),
-            content: SizedBox(
-              width: 420,
-              child: Column(
+              return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppConfig.brandRed,
-                        side: const BorderSide(color: AppConfig.brandRed),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      icon: const Icon(Icons.qr_code_scanner, size: 20),
-                      label: Text(selected.isEmpty
-                          ? 'Scan a card'
-                          : 'Scan a card · ${selected.length} picked'),
-                      onPressed: () async {
-                        final scanned = await Navigator.push<String>(
-                          context,
-                          MaterialPageRoute(builder: (_) => const _RescanPage()),
-                        );
-                        if (scanned == null) return;
-                        setDialogState(() => selected.add(scanned));
-                      },
+                  // header
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 12, 6),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title,
+                                  style: const TextStyle(
+                                      fontSize: 17, fontWeight: FontWeight.w700)),
+                              Text('${cards.length} card(s) to choose from',
+                                  style: const TextStyle(
+                                      fontSize: 12, color: AppConfig.muted)),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.pop(dialogContext),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: search,
-                    decoration: const InputDecoration(
-                      labelText: 'Search my cards',
-                      prefixIcon: Icon(Icons.search),
+                  // scan + search
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppConfig.brandRed,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                            ),
+                            icon: const Icon(Icons.qr_code_scanner, size: 20),
+                            label: Text(
+                              selected.isEmpty
+                                  ? 'Scan a card'
+                                  : 'Scan a card · ${selected.length} picked',
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            onPressed: () async {
+                              final scanned = await Navigator.push<String>(
+                                context,
+                                MaterialPageRoute(builder: (_) => const _RescanPage()),
+                              );
+                              if (scanned == null) return;
+                              setDialogState(() => selected.add(scanned));
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: search,
+                          decoration: InputDecoration(
+                            hintText: 'Search ICCID or IMSI',
+                            prefixIcon: const Icon(Icons.search),
+                            isDense: true,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onChanged: (_) => setDialogState(() {}),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                     ),
-                    onChanged: (_) => setDialogState(() {}),
                   ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 240,
+                  // list
+                  Flexible(
                     child: visible.isEmpty
-                        ? const Center(child: Text('You hold no cards'))
-                        : ListView.builder(
+                        ? const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Text('No card matches that'),
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
                             itemCount: visible.length,
+                            separatorBuilder: (_, __) => const Divider(height: 1),
                             itemBuilder: (_, i) {
                               final c = visible[i];
                               final id = (c['iccid'] ?? c['imsi']) as String;
+                              final on = selected.contains(id);
                               return CheckboxListTile(
+                                value: on,
                                 dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                value: selected.contains(id),
+                                controlAffinity: ListTileControlAffinity.leading,
                                 title: Text(id,
-                                    style:
-                                        const TextStyle(fontFamily: 'monospace')),
-                                subtitle: Text((c['imsi'] ?? '') as String),
-                                onChanged: (on) => setDialogState(() {
-                                  if (on == true) {
+                                    style: const TextStyle(
+                                      fontFamily: 'monospace',
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                    )),
+                                subtitle: Row(
+                                  children: [
+                                    Text((c['imsi'] ?? '') as String,
+                                        style: const TextStyle(
+                                            fontFamily: 'monospace', fontSize: 11.5)),
+                                    const SizedBox(width: 8),
+                                    Text(statusLabel(c),
+                                        style: const TextStyle(
+                                            fontSize: 11.5, color: AppConfig.muted)),
+                                  ],
+                                ),
+                                onChanged: (v) => setDialogState(() {
+                                  if (v == true) {
                                     selected.add(id);
                                   } else {
                                     selected.remove(id);
@@ -2207,24 +2285,40 @@ class _MeTabState extends State<MeTab> {
                             },
                           ),
                   ),
+                  // footer
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${selected.length} selected',
+                            style: const TextStyle(color: AppConfig.muted),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => Navigator.pop(dialogContext),
+                          child: const Text('Cancel'),
+                        ),
+                        const SizedBox(width: 6),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                              backgroundColor: AppConfig.brandRed),
+                          onPressed: selected.isEmpty
+                              ? null
+                              : () => Navigator.pop(dialogContext, selected.toList()),
+                          child: Text(selected.length <= 1
+                              ? 'Use card'
+                              : 'Use ${selected.length}'),
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: AppConfig.brandRed),
-                onPressed: selected.isEmpty
-                    ? null
-                    : () => Navigator.pop(dialogContext, selected.toList()),
-                child: Text('Use ${selected.length}'),
-              ),
-            ],
-          );
-        },
+              );
+            },
+          ),
+        ),
       ),
     );
 
@@ -2257,7 +2351,9 @@ class _MeTabState extends State<MeTab> {
   /// Report damaged / return cards: pick or scan, then a reason from a list.
   Future<void> _report(String status) async {
     final ids = await _pickMyCards(
-        status == 'damaged' ? 'Which cards are damaged?' : 'Which cards are coming back?');
+      status == 'damaged' ? 'Which cards are damaged?' : 'Which cards are coming back?',
+      status == 'damaged' ? 'damage' : 'return',
+    );
     if (ids.isEmpty) return;
     if (!mounted) return;
 
@@ -2461,7 +2557,7 @@ class _MeTabState extends State<MeTab> {
   }
 
   Future<void> _askApproval() async {
-    final ids = await _pickMyCards('Cards I scanned');
+    final ids = await _pickMyCards('Cards I scanned but do not own', 'unassigned');
     if (ids.isEmpty) return;
     if (!mounted) return;
 
@@ -2637,7 +2733,6 @@ class _MeTabState extends State<MeTab> {
             ),
             child: Column(
               children: [
-                action(Icons.qr_code_scanner, 'Scan a card', widget.onScan),
                 action(Icons.close, 'Report a damaged card', () => _report('damaged')),
                 action(Icons.undo, 'Return a card', () => _report('returned')),
                 action(Icons.add_card, 'Request cards', _requestCards),
