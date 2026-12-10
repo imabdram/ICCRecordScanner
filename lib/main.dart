@@ -1355,13 +1355,13 @@ class StockService {
       final map = (result as Map?)?.cast<String, dynamic>();
       if (map == null || map['found'] != true) return null;
       if (map['yours'] == true) return null;
-      if ((map['status'] as String?) != 'issued') return null;
 
-      final name = (map['assigned_to'] as String?)?.trim();
-      return (
-        name: (name == null || name.isEmpty) ? 'another rep' : name,
-        id: '',
-      );
+      final status = map['status'] as String?;
+      if (status != 'issued' && status != 'in_stock') return null;
+
+      // Empty name = no holder: the card is in stock and nobody's yet.
+      final name = (map['assigned_to'] as String?)?.trim() ?? '';
+      return (name: name, id: '');
     } catch (_) {
       return null;
     }
@@ -1467,11 +1467,17 @@ class _ScannerTabState extends State<ScannerTab> {
             children: [
               Text(iccid, style: const TextStyle(fontFamily: 'monospace')),
               const SizedBox(height: 10),
-              Text('It is assigned to ${other.name}.'),
+              Text(
+                other.name.isEmpty
+                    ? 'It is not assigned to anyone yet.'
+                    : 'It is assigned to ${other.name}.',
+              ),
               const SizedBox(height: 10),
-              const Text(
-                'If you continue, the card leaves their inventory and counts as your scan.',
-                style: TextStyle(fontSize: 12.5, color: AppConfig.muted),
+              Text(
+                other.name.isEmpty
+                    ? 'If you continue, the card is assigned to you and counts as your scan.'
+                    : 'If you continue, the card leaves their inventory and counts as your scan.',
+                style: const TextStyle(fontSize: 12.5, color: AppConfig.muted),
               ),
             ],
           ),

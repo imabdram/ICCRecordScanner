@@ -183,7 +183,10 @@ export async function renderRecords(root, { profile, go }) {
               label: 'Assigned to',
               value: (s) => {
                 const assigned = assignments.get(s.id)?.assigned_to_name;
-                if (!assigned) return h('span', { class: 'cell-sub' }, '—');
+                if (!assigned) {
+                  // In inventory but never given to a rep: say so plainly.
+                  return h('span', { class: 'cell-sub' }, 'never assigned');
+                }
                 const foreign = assigned !== s.sales_rep_name;
                 return h('span', { class: foreign ? 'flag' : '' }, assigned);
               },
