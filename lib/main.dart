@@ -1197,18 +1197,18 @@ class StockService {
   static final StockService instance = StockService._();
 
   /// The rep's own numbers, read from the inventory views.
-  Future<StockSummary> summary() async {
+  /// [profileId] is public.users.id from v_my_profile — NOT the auth user id.
+  /// The two differ, and comparing the wrong one silently returned zeros.
+  Future<StockSummary> summary(String profileId) async {
     final client = Supabase.instance.client;
     if (client.auth.currentSession == null) return StockSummary.empty;
-
-    final userId = client.auth.currentUser?.id;
-    if (userId == null) return StockSummary.empty;
+    if (profileId.isEmpty) return StockSummary.empty;
 
     try {
       final row = await client
           .from('v_rep_stock_stats')
           .select('given,registered,remaining')
-          .eq('user_id', userId)
+          .eq('user_id', profileId)
           .maybeSingle();
 
       // Counted on the server: RLS hides other reps' cards from the app.
@@ -1290,8 +1290,7 @@ class StockService {
   Future<({String name, String id})?> heldByOther(String iccid) async {
     final client = Supabase.instance.client;
     if (client.auth.currentSession == null) return null;
-    final me = client.auth.currentUser?.id;
-    if (me == null) return null;
+
 
     try {
       // A security-definer function answers this: RLS hides other reps' rows.
@@ -1348,7 +1347,7 @@ class _ScannerTabState extends State<ScannerTab> {
   }
 
   Future<void> _refreshSummary() async {
-    final summary = await StockService.instance.summary();
+    final summary = await StockService.instance.summary(widget.profile.userId);
     if (mounted) setState(() => _summary = summary);
   }
 
@@ -2077,7 +2076,7 @@ class _MeTabState extends State<MeTab> {
   }
 
   Future<void> _load() async {
-    final summary = await StockService.instance.summary();
+    final summary = await StockService.instance.summary(widget.profile.userId);
     final requests = await StockService.instance.myRequests();
     final pending = await StockService.instance.pendingItems();
     if (mounted) {
