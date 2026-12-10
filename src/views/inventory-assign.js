@@ -459,8 +459,18 @@ export async function assignPanel({ profile, onChanged }) {
       table(
         [
           {
-            label: 'Sales rep',
-            value: (r) => h('span', { class: 'cell-strong' }, r.full_name || r.username),
+            label: 'Person',
+            value: (r) =>
+              h(
+                'div',
+                {},
+                h('span', { class: 'cell-strong' }, r.full_name || r.username),
+                h(
+                  'div',
+                  { class: 'cell-sub' },
+                  r.role === 'team_leader' ? 'team leader' : 'sales rep',
+                ),
+              ),
           },
           { label: 'Outlet', value: (r) => h('span', { class: 'cell-sub' }, r.outlet_name ?? '—') },
           { label: 'Given', value: (r) => count(r.given) },
@@ -488,23 +498,25 @@ export async function assignPanel({ profile, onChanged }) {
                   },
                   'History',
                 ),
-                h(
-                  'button',
-                  {
-                    class: 'btn secondary sm',
-                    type: 'button',
-                    onclick: () =>
-                      openAssignDialog({
-                        rep: r,
-                        holderId: profile.user_id,
-                        onDone: async () => {
-                          await load();
-                          onChanged?.();
-                        },
-                      }),
-                  },
-                  'Assign',
-                ),
+                profile.role === 'team_leader' && r.role === 'team_leader'
+                  ? h('span', { class: 'hint' }, 'admin only')
+                  : h(
+                      'button',
+                      {
+                        class: 'btn secondary sm',
+                        type: 'button',
+                        onclick: () =>
+                          openAssignDialog({
+                            rep: r,
+                            holderId: profile.user_id,
+                            onDone: async () => {
+                              await load();
+                              onChanged?.();
+                            },
+                          }),
+                      },
+                      'Assign',
+                    ),
               ),
           },
         ],
