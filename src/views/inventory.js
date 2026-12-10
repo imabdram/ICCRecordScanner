@@ -1,4 +1,4 @@
-import { banner, card, h, icon, mount, roleName, rolePill, skeletonPanel, table } from '../ui.js';
+import { banner, card, h, icon, mount, pill, roleName, rolePill, skeletonPanel, table } from '../ui.js';
 import { assignPanel } from './inventory-assign.js';
 import { identifierPicker } from './identifier-picker.js';
 import { requestsPanel } from './inventory-requests.js';
@@ -240,7 +240,7 @@ export async function renderInventory(root, { profile }) {
         {
           label: 'Outcome',
           value: (r) =>
-            pill(r.status === 'damaged' ? 'damaged' : 'returned', r.status === 'damaged' ? 'bad' : ''),
+            pill(r.status === 'damaged' ? 'damaged' : 'returned', r.status === 'damaged' ? 'off' : 'neutral'),
         },
         { label: 'Reason', value: (r) => r.reason ?? '—' },
         { label: 'By', value: (r) => r.actor_name ?? '—' },

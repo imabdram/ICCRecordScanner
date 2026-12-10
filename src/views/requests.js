@@ -1,7 +1,7 @@
 import { banner, h, pill, table } from '../ui.js';
 import { fetchCardRequests, reviewCardRequest } from '../data.js';
 
-const STATUS_TONE = { pending: 'warn', approved: 'ok', rejected: 'bad' };
+const STATUS_TONE = { pending: 'neutral', approved: 'ok', rejected: 'off' };
 
 /** Requests a rep sent his team leader: card orders and scanned-card approvals. */
 export async function renderRequests(root, { profile }) {
