@@ -1286,12 +1286,24 @@ class StockService {
         .rpc('request_scan_delete', params: {'p_scan_id': scanId});
   }
 
-  /// Anything waiting for this leader's decision.
-  Future<List<Map<String, dynamic>>> pendingItems() async {
+  /// Card requests waiting for this leader, with the rep and the cards.
+  Future<List<Map<String, dynamic>>> pendingCardRequests() async {
     final client = Supabase.instance.client;
     if (client.auth.currentSession == null) return const [];
     try {
-      final rows = await client.rpc('my_pending_items');
+      final rows = await client.rpc('tl_pending_card_requests');
+      return (rows as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Delete requests waiting for this leader.
+  Future<List<Map<String, dynamic>>> pendingDeleteRequests() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return const [];
+    try {
+      final rows = await client.rpc('tl_pending_delete_requests');
       return (rows as List).cast<Map<String, dynamic>>();
     } catch (_) {
       return const [];
@@ -2098,7 +2110,8 @@ class MeTab extends StatefulWidget {
 class _MeTabState extends State<MeTab> {
   StockSummary _summary = StockSummary.empty;
   List<Map<String, dynamic>> _requests = const [];
-  List<Map<String, dynamic>> _pending = const [];
+  List<Map<String, dynamic>> _pendingCards = const [];
+  List<Map<String, dynamic>> _pendingDeletes = const [];
   bool _busy = false;
 
   @override
@@ -2110,12 +2123,14 @@ class _MeTabState extends State<MeTab> {
   Future<void> _load() async {
     final summary = await StockService.instance.summary(widget.profile.userId);
     final requests = await StockService.instance.myRequests();
-    final pending = await StockService.instance.pendingItems();
+    final pendingCards = await StockService.instance.pendingCardRequests();
+    final pendingDeletes = await StockService.instance.pendingDeleteRequests();
     if (mounted) {
       setState(() {
         _summary = summary;
         _requests = requests;
-        _pending = pending;
+        _pendingCards = pendingCards;
+        _pendingDeletes = pendingDeletes;
       });
     }
   }
@@ -2380,44 +2395,45 @@ class _MeTabState extends State<MeTab> {
 
   // ------------------------------------------------------------- requests --
   Future<void> _requestCards() async {
-    final choice = await showDialog<String>(
+    final choice = await showModalBottomSheet<String>(
       context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Request cards'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, 'order'),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Order a new batch',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
-                  SizedBox(height: 2),
-                  Text('Your team leader assigns the cards',
-                      style: TextStyle(fontSize: 12, color: AppConfig.muted)),
-                ],
+      showDragHandle: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Request cards',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               ),
             ),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(dialogContext, 'ask'),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Approve cards I have scanned',
-                      style: TextStyle(fontWeight: FontWeight.w600)),
-                  SizedBox(height: 2),
-                  Text('Scan or pick the cards, ask for approval',
-                      style: TextStyle(fontSize: 12, color: AppConfig.muted)),
-                ],
-              ),
+            const SizedBox(height: 6),
+            ListTile(
+              leading: const Icon(Icons.add_card, color: AppConfig.brandRed),
+              title: const Text('Order a new batch'),
+              subtitle: const Text('Your team leader assigns the cards'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(sheetContext, 'order'),
             ),
-          ),
-        ],
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.qr_code_scanner, color: AppConfig.brandRed),
+              title: const Text('Approve cards I have scanned'),
+              subtitle: const Text('Pick or scan cards that are not yours yet'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.pop(sheetContext, 'ask'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
 
@@ -2428,28 +2444,9 @@ class _MeTabState extends State<MeTab> {
     }
   }
 
-  Future<String?> _pickPurpose() async {
-    const purposes = ['Out of cards', 'New batch', 'New customers', 'Other'];
-    return showDialog<String>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Why do you need them?'),
-        children: purposes
-            .map((r) => SimpleDialogOption(
-                  onPressed: () => Navigator.pop(dialogContext, r),
-                  child: Text(r),
-                ))
-            .toList(),
-      ),
-    );
-  }
-
   Future<void> _orderBatch() async {
     int quantity = 10;
     final scanned = <String>{};
-    final purpose = await _pickPurpose();
-    if (!mounted) return;
-    if (purpose == null) return;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -2460,9 +2457,9 @@ class _MeTabState extends State<MeTab> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text('Purpose: $purpose',
-                  style: const TextStyle(fontSize: 12, color: AppConfig.muted)),
-              const SizedBox(height: 14),
+              const Text('How many cards?',
+                  style: TextStyle(fontSize: 13, color: AppConfig.muted)),
+              const SizedBox(height: 10),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -2542,7 +2539,6 @@ class _MeTabState extends State<MeTab> {
         kind: 'scan',
         quantity: scanned.length,
         identifiers: scanned.toList(),
-        purpose: purpose,
         done: '${scanned.length} scanned card(s) sent for approval',
       );
       return;
@@ -2551,7 +2547,6 @@ class _MeTabState extends State<MeTab> {
     await _sendRequest(
       kind: 'wait',
       quantity: quantity,
-      purpose: purpose,
       done: '$quantity card(s) requested',
     );
   }
@@ -2559,16 +2554,11 @@ class _MeTabState extends State<MeTab> {
   Future<void> _askApproval() async {
     final ids = await _pickMyCards('Cards I scanned but do not own', 'unassigned');
     if (ids.isEmpty) return;
-    if (!mounted) return;
-
-    final purpose = await _pickPurpose();
-    if (purpose == null) return;
 
     await _sendRequest(
       kind: 'scan',
       quantity: ids.length,
       identifiers: ids,
-      purpose: purpose,
       done: '${ids.length} card(s) sent for approval',
     );
   }
@@ -2576,8 +2566,8 @@ class _MeTabState extends State<MeTab> {
   Future<void> _sendRequest({
     required String kind,
     required int quantity,
-    required String purpose,
     required String done,
+    String? purpose,
     List<String> identifiers = const [],
   }) async {
     setState(() => _busy = true);
@@ -2618,24 +2608,37 @@ class _MeTabState extends State<MeTab> {
     }
   }
 
-  Future<void> _review(Map<String, dynamic> item, {required bool approve}) async {
+  Future<void> _reviewCard(String id, bool approve) async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final id = item['id'] as String;
-      if (item['kind'] == 'delete') {
-        await StockService.instance.reviewDelete(id, approve);
-      } else {
-        await StockService.instance.reviewCardRequest(id, approve);
-      }
+      await StockService.instance.reviewCardRequest(id, approve);
       messenger.showSnackBar(
         SnackBar(content: Text(approve ? 'Approved' : 'Rejected')),
       );
       await _load();
     } catch (error) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(error.toString().replaceFirst('Exception: ', '')),
+      ));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reviewDelete(String id, bool approve) async {
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await StockService.instance.reviewDelete(id, approve);
       messenger.showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+        SnackBar(content: Text(approve ? 'Deleted' : 'Kept the record')),
       );
+      await _load();
+    } catch (error) {
+      messenger.showSnackBar(SnackBar(
+        content: Text(error.toString().replaceFirst('Exception: ', '')),
+      ));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -2739,14 +2742,78 @@ class _MeTabState extends State<MeTab> {
               ],
             ),
           ),
-          if (_pending.isNotEmpty) ...[
+          if (_pendingCards.isNotEmpty || _pendingDeletes.isNotEmpty) ...[
             const SizedBox(height: 16),
             const Text('Waiting for my decision',
                 style: TextStyle(fontSize: 12, color: AppConfig.muted)),
             const SizedBox(height: 6),
-            ..._pending.map((item) => Container(
+            ..._pendingCards.map((r) {
+              final ids = ((r['identifiers'] as List?) ?? const []).cast<String>();
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE3E8EE)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      r['kind'] == 'scan'
+                          ? 'Approve ${r['quantity']} scanned card(s)'
+                          : 'Send ${r['quantity']} card(s)',
+                      style: const TextStyle(
+                          fontSize: 14.5, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${r['requester_name'] ?? ''} · ${r['outlet_name'] ?? ''}',
+                      style: const TextStyle(fontSize: 12, color: AppConfig.muted),
+                    ),
+                    if ((r['purpose'] as String?)?.isNotEmpty ?? false)
+                      Text('Reason: ${r['purpose']}',
+                          style: const TextStyle(fontSize: 12)),
+                    if (ids.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        ids.take(4).join('\n'),
+                        style: const TextStyle(
+                            fontFamily: 'monospace', fontSize: 11.5),
+                      ),
+                      if (ids.length > 4)
+                        Text('+ ${ids.length - 4} more',
+                            style: const TextStyle(
+                                fontSize: 11.5, color: AppConfig.muted)),
+                    ],
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                              backgroundColor: AppConfig.brandRed),
+                          onPressed: _busy
+                              ? null
+                              : () => _reviewCard(r['id'] as String, true),
+                          child: const Text('Approve'),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _reviewCard(r['id'] as String, false),
+                          child: const Text('Reject'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              );
+            }),
+            ..._pendingDeletes.map((r) => Container(
                   margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
@@ -2755,9 +2822,15 @@ class _MeTabState extends State<MeTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text((item['label'] as String?) ?? '',
-                          style: const TextStyle(fontSize: 13.5)),
-                      const SizedBox(height: 8),
+                      const Text('Delete a scan',
+                          style: TextStyle(
+                              fontSize: 14.5, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${r['iccid'] ?? ''} · ${r['requester_name'] ?? ''} · ${r['outlet_name'] ?? ''}',
+                        style: const TextStyle(fontSize: 12, color: AppConfig.muted),
+                      ),
+                      const SizedBox(height: 10),
                       Row(
                         children: [
                           FilledButton(
@@ -2765,14 +2838,14 @@ class _MeTabState extends State<MeTab> {
                                 backgroundColor: AppConfig.brandRed),
                             onPressed: _busy
                                 ? null
-                                : () => _review(item, approve: true),
+                                : () => _reviewDelete(r['id'] as String, true),
                             child: const Text('Approve'),
                           ),
                           const SizedBox(width: 8),
                           OutlinedButton(
                             onPressed: _busy
                                 ? null
-                                : () => _review(item, approve: false),
+                                : () => _reviewDelete(r['id'] as String, false),
                             child: const Text('Reject'),
                           ),
                         ],
@@ -2789,6 +2862,8 @@ class _MeTabState extends State<MeTab> {
             ..._requests.map((r) {
               final status = (r['status'] as String?) ?? 'pending';
               final pending = status == 'pending';
+              final qty = r['quantity'];
+              final ids = ((r['identifiers'] as List?) ?? const []).cast<String>();
               final colour = status == 'approved'
                   ? const Color(0xFF15803D)
                   : status == 'rejected'
@@ -2815,8 +2890,8 @@ class _MeTabState extends State<MeTab> {
                         Expanded(
                           child: Text(
                             r['kind'] == 'scan'
-                                ? 'Approve  scanned card(s)'
-                                : 'Order  card(s)',
+                                ? 'Approve $qty scanned card(s)'
+                                : 'Order $qty card(s)',
                             style: const TextStyle(fontSize: 13.5),
                           ),
                         ),
@@ -2832,12 +2907,27 @@ class _MeTabState extends State<MeTab> {
                       [
                         if (r['purpose'] != null) r['purpose'] as String,
                         if (r['reviewer_name'] != null)
-                          'by ',
+                          'by ${r['reviewer_name']}',
                         if (when.isNotEmpty) when,
                         if (r['reject_reason'] != null) r['reject_reason'] as String,
                       ].join(' · '),
-                      style: const TextStyle(fontSize: 11.5, color: AppConfig.muted),
+                      style: const TextStyle(
+                          fontSize: 11.5, color: AppConfig.muted),
                     ),
+                    if (ids.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Cards: ${ids.take(3).join(', ')}${ids.length > 3 ? ' +${ids.length - 3} more' : ''}',
+                          style: const TextStyle(
+                              fontFamily: 'monospace', fontSize: 11.5),
+                        ),
+                      ),
+                    if (((r['note'] as String?) ?? '').isNotEmpty)
+                      Text(
+                        'Note: ${r['note']}',
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
                     if (pending)
                       Align(
                         alignment: Alignment.centerRight,
