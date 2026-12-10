@@ -1175,18 +1175,27 @@ class StockSummary {
     required this.assigned,
     required this.registered,
     required this.remaining,
+    required this.damaged,
+    required this.returned,
     required this.notMine,
   });
 
   final int assigned;
   final int registered;
   final int remaining;
+  final int damaged;
+  final int returned;
   final int notMine;
+
+  /// What he physically holds: unscanned plus scanned-but-his.
+  int get inHand => remaining + registered;
 
   static const empty = StockSummary(
     assigned: 0,
     registered: 0,
     remaining: 0,
+    damaged: 0,
+    returned: 0,
     notMine: 0,
   );
 }
@@ -1206,7 +1215,7 @@ class StockService {
     try {
       final row = await client
           .from('v_rep_stock_stats')
-          .select('given,registered,remaining')
+          .select('given,registered,remaining,damaged,returned')
           .eq('user_id', profileId)
           .maybeSingle();
 
@@ -1217,6 +1226,8 @@ class StockService {
         assigned: (row?['given'] as num?)?.toInt() ?? 0,
         registered: (row?['registered'] as num?)?.toInt() ?? 0,
         remaining: (row?['remaining'] as num?)?.toInt() ?? 0,
+        damaged: (row?['damaged'] as num?)?.toInt() ?? 0,
+        returned: (row?['returned'] as num?)?.toInt() ?? 0,
         notMine: (notMine as num?)?.toInt() ?? 0,
       );
     } catch (_) {
@@ -2723,13 +2734,22 @@ class _MeTabState extends State<MeTab> {
           const Text('Inventory',
               style: TextStyle(fontSize: 12, color: AppConfig.muted)),
           Row(children: [
-            stat('Assigned', _summary.assigned),
-            stat('Registered', _summary.registered),
+            stat('Given', _summary.assigned),
+            stat('In hand', _summary.inHand),
           ]),
           Row(children: [
             stat('Remaining', _summary.remaining),
-            stat('Not mine', _summary.notMine),
+            stat('Scanned', _summary.registered),
           ]),
+          Row(children: [
+            stat('Damaged', _summary.damaged),
+            stat('Returned', _summary.returned),
+          ]),
+          if (_summary.notMine > 0)
+            Row(children: [
+              stat('Not mine', _summary.notMine),
+              const Spacer(),
+            ]),
           const SizedBox(height: 10),
           Container(
             decoration: BoxDecoration(

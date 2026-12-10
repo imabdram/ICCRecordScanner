@@ -135,6 +135,11 @@ export function openRepDetail({ rep, onChanged }) {
     'div',
     { class: 'cards', style: { marginBottom: '14px' } },
     card('Given', num(rep.given), { accent: 'accent-red', foot: 'ever handed to him' }),
+    card(
+      'In hand',
+      num(Number(rep.remaining ?? 0) + Number(rep.registered ?? 0)),
+      { foot: 'unscanned + scanned with him' },
+    ),
     card('Remaining', num(rep.remaining), { accent: 'accent-amber', foot: 'not scanned yet' }),
     card('Scanned', num(rep.registered), { accent: 'accent-green', foot: 'registered with a customer' }),
     card('Damaged', num(rep.damaged), { accent: 'accent-red', foot: 'written off' }),
@@ -399,6 +404,12 @@ export async function assignPanel({ profile, onChanged }) {
       { class: 'team-totals' },
       h('span', {}, 'Team · ', h('b', {}, num(reps.length)), ' reps'),
       h('span', {}, 'Given ', h('b', {}, num(totals.given))),
+      h(
+        'span',
+        {},
+        'In hand ',
+        h('b', {}, num(totals.remaining + totals.registered)),
+      ),
       h('span', {}, 'Remaining ', h('b', {}, num(totals.remaining))),
       h('span', {}, 'Scanned ', h('b', {}, num(totals.registered))),
       h('span', {}, 'Damaged ', h('b', {}, num(totals.damaged))),
@@ -412,11 +423,12 @@ export async function assignPanel({ profile, onChanged }) {
         type: 'button',
         onclick: () => {
           const rows = [
-            ['Sales rep', 'Outlet', 'Given', 'Remaining', 'Scanned', 'Damaged', 'Returned'],
+            ['Sales rep', 'Outlet', 'Given', 'In hand', 'Remaining', 'Scanned', 'Damaged', 'Returned'],
             ...reps.map((r) => [
               r.full_name || r.username,
               r.outlet_name ?? '',
               r.given ?? 0,
+              (r.remaining ?? 0) + (r.registered ?? 0),
               r.remaining ?? 0,
               r.registered ?? 0,
               r.damaged ?? 0,
@@ -452,6 +464,11 @@ export async function assignPanel({ profile, onChanged }) {
           },
           { label: 'Outlet', value: (r) => h('span', { class: 'cell-sub' }, r.outlet_name ?? '—') },
           { label: 'Given', value: (r) => count(r.given) },
+          {
+            // What he physically holds: unscanned plus scanned-but-his.
+            label: 'In hand',
+            value: (r) => count(Number(r.remaining ?? 0) + Number(r.registered ?? 0)),
+          },
           { label: 'Remaining', value: (r) => count(r.remaining) },
           { label: 'Scanned', value: (r) => count(r.registered) },
           { label: 'Damaged', value: (r) => count(r.damaged) },
