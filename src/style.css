@@ -332,13 +332,20 @@ label.login-field input:focus {
 /* ------------------------------------------------------------------- cards */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 14px;
+  /* Five equal columns on a laptop; they wrap in pairs on a narrow screen. */
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
   margin-bottom: 20px;
-  /* Each card keeps its own height: stretching to the tallest one is what left
-     the short cards half empty. */
-  align-items: start;
+  /* Equal heights, so the numbers sit on one baseline and the feet align. */
+  align-items: stretch;
 }
+.cards .card {
+  display: flex;
+  flex-direction: column;
+  min-height: 104px;
+  padding: 14px 16px;
+}
+.cards .card-foot { margin-top: auto; padding-top: 6px; }
 .card {
   position: relative;
   background: var(--surface);
@@ -1495,3 +1502,22 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
 }
 .held-row:last-child { border-bottom: 0; }
 .held-row .mono { font-size: 12.5px; }
+/* Five-up stat strip: one baseline, one height, quiet feet. */
+.cards .card-label {
+  font-size: 10.5px;
+  letter-spacing: .05em;
+  margin-bottom: 2px;
+}
+.cards .card-value { font-size: 26px; line-height: 1.15; }
+.cards .card-foot {
+  font-size: 11px;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@media (max-width: 1200px) {
+  .cards { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+  .cards .card-value { font-size: 23px; }
+}
