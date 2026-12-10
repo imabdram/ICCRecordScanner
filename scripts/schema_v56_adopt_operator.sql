@@ -23,7 +23,7 @@ begin
   )
   select distinct on (sc.iccid)
          sc.iccid,
-         public.iccid_to_imsi(sc.iccid),
+         null,  -- no derived IMSI: two ICCIDs can map to the same one
          null,
          'registered'::public.stock_status,
          sc.id,
