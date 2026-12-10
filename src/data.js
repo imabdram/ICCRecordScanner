@@ -604,3 +604,14 @@ export async function returnCardsFrom(userId, identifiers) {
   if (error) throw new Error(error.message);
   return data ?? { returned: 0 };
 }
+
+
+/** Put a repaired card back into the warehouse. */
+export async function restoreStock(identifier, reason = 'repaired') {
+  const { data, error } = await supabase().rpc('restore_stock', {
+    p_identifier: identifier,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? {};
+}

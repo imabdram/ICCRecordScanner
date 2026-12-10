@@ -15,6 +15,7 @@ import {
   deleteStockBatch,
   fetchBatchUnitsAll,
   fetchWrittenOff,
+  restoreStock,
   fetchBatches,
   linkScansToStock,
   pairStockUnits,
@@ -260,6 +261,33 @@ export async function renderInventory(root, { profile }) {
         },
         { label: 'Reason', value: (r) => r.reason ?? '—' },
         { label: 'By', value: (r) => r.actor_name ?? '—' },
+        {
+          label: '',
+          value: (r) =>
+            h(
+              'button',
+              {
+                class: 'btn ghost sm',
+                type: 'button',
+                onclick: async (event) => {
+                  const button = event.currentTarget;
+                  if (!window.confirm('Put this card back into stock?')) return;
+                  button.disabled = true;
+                  try {
+                    await restoreStock(r.iccid ?? r.imsi);
+                    await refreshLive();
+                    statusSlot.replaceChildren(
+                      banner('ok', `${r.iccid ?? r.imsi} is back in stock.`),
+                    );
+                  } catch (error) {
+                    button.disabled = false;
+                    statusSlot.replaceChildren(banner('error', error.message));
+                  }
+                },
+              },
+              'Back to stock',
+            ),
+        },
       ],
       rows,
       'Nothing damaged or returned yet.',
