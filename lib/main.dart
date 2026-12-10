@@ -2147,6 +2147,29 @@ class _MeTabState extends State<MeTab> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppConfig.brandRed,
+                        side: const BorderSide(color: AppConfig.brandRed),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      icon: const Icon(Icons.qr_code_scanner, size: 20),
+                      label: Text(selected.isEmpty
+                          ? 'Scan a card'
+                          : 'Scan a card · ${selected.length} picked'),
+                      onPressed: () async {
+                        final scanned = await Navigator.push<String>(
+                          context,
+                          MaterialPageRoute(builder: (_) => const _RescanPage()),
+                        );
+                        if (scanned == null) return;
+                        setDialogState(() => selected.add(scanned));
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: search,
                     decoration: const InputDecoration(
@@ -2183,18 +2206,6 @@ class _MeTabState extends State<MeTab> {
                               );
                             },
                           ),
-                  ),
-                  TextButton.icon(
-                    icon: const Icon(Icons.qr_code_scanner, size: 18),
-                    label: const Text('Scan a card'),
-                    onPressed: () async {
-                      final scanned = await Navigator.push<String>(
-                        context,
-                        MaterialPageRoute(builder: (_) => const _RescanPage()),
-                      );
-                      if (scanned == null) return;
-                      setDialogState(() => selected.add(scanned));
-                    },
                   ),
                 ],
               ),
@@ -2339,6 +2350,7 @@ class _MeTabState extends State<MeTab> {
 
   Future<void> _orderBatch() async {
     int quantity = 10;
+    final scanned = <String>{};
     final purpose = await _pickPurpose();
     if (!mounted) return;
     if (purpose == null) return;
@@ -2387,6 +2399,29 @@ class _MeTabState extends State<MeTab> {
                         ))
                     .toList(),
               ),
+              const SizedBox(height: 12),
+              // Cards he already has in hand can go with the same request.
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppConfig.brandRed,
+                    side: const BorderSide(color: AppConfig.brandRed),
+                  ),
+                  icon: const Icon(Icons.qr_code_scanner, size: 18),
+                  label: Text(scanned.isEmpty
+                      ? 'Scan cards I already have'
+                      : 'Scanned: ${scanned.length} card(s)'),
+                  onPressed: () async {
+                    final value = await Navigator.push<String>(
+                      context,
+                      MaterialPageRoute(builder: (_) => const _RescanPage()),
+                    );
+                    if (value == null) return;
+                    setDialogState(() => scanned.add(value));
+                  },
+                ),
+              ),
             ],
           ),
           actions: [
@@ -2405,6 +2440,18 @@ class _MeTabState extends State<MeTab> {
     );
 
     if (ok != true) return;
+
+    if (scanned.isNotEmpty) {
+      await _sendRequest(
+        kind: 'scan',
+        quantity: scanned.length,
+        identifiers: scanned.toList(),
+        purpose: purpose,
+        done: '${scanned.length} scanned card(s) sent for approval',
+      );
+      return;
+    }
+
     await _sendRequest(
       kind: 'wait',
       quantity: quantity,
