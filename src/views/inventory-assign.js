@@ -3,7 +3,9 @@ import {
   fetchMyAvailableStock,
   fetchRepStockHistory,
   fetchRepStockStats,
+  fetchRepHeldCards,
   issueStockByIdentifiers,
+  returnCardsFrom,
   returnAllFrom,
 } from '../data.js';
 import { deriveIccid } from '../iccid.js';
@@ -126,11 +128,9 @@ export function openAssignDialog({ rep, holderId, onDone }) {
 }
 
 /** Rep detail: the numbers and the history behind them. */
-export function openRepDetail({ rep }) {
+export function openRepDetail({ rep, onChanged }) {
   const body = h('div', {});
 
-  // One card per fact, each with its own colour: given (red), remaining (amber),
-  // scanned (green), damaged (red), returned (grey).
   const stats = h(
     'div',
     { class: 'cards', style: { marginBottom: '14px' } },
@@ -141,11 +141,163 @@ export function openRepDetail({ rep }) {
     card('Returned', num(rep.returned), { accent: '', foot: 'back to stock' }),
   );
 
-  const historySlot = h('div', {}, h('p', { class: 'sub' }, 'Loading history…'));
+  // -------------------------------------------------- cards with him now --
+  const heldSlot = h('div', {}, h('p', { class: 'sub' }, 'Loading cards…'));
 
-  const returnBar = h('div', { style: { marginBottom: '12px' } });
+  const loadHeld = async () => {
+    try {
+      const cards = await fetchRepHeldCards(rep.user_id);
+      if (!cards.length) {
+        heldSlot.replaceChildren(
+          h('p', { class: 'cell-sub' }, 'No unscanned cards with him.'),
+        );
+        return;
+      }
+
+      heldSlot.replaceChildren(
+        h(
+          'div',
+          { class: 'held-list' },
+          ...cards.map((cardRow) =>
+            h(
+              'div',
+              { class: 'held-row' },
+              h('span', { class: 'mono' }, cardRow.iccid ?? cardRow.imsi ?? '—'),
+              h('span', { class: 'cell-sub' }, cardRow.imsi ?? ''),
+              h(
+                'button',
+                {
+                  class: 'btn ghost sm',
+                  type: 'button',
+                  onclick: async (event) => {
+                    const button = event.currentTarget;
+                    if (!window.confirm('Take this card back?')) return;
+                    button.disabled = true;
+                    try {
+                      await returnCardsFrom(rep.user_id, [
+                        cardRow.iccid ?? cardRow.imsi,
+                      ]);
+                      await loadHeld();
+                      onChanged?.();
+                    } catch (error) {
+                      window.alert(error.message);
+                      button.disabled = false;
+                    }
+                  },
+                },
+                'Return',
+              ),
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      heldSlot.replaceChildren(banner('error', error.message));
+    }
+  };
+
+  // ------------------------------------------------------------ history --
+  const PAGE = 5;
+  let page = 0;
+  let rows = [];
+  const historySlot = h('div', {}, h('p', { class: 'sub' }, 'Loading history…'));
+  const pagerSlot = h('div', { class: 'pick-pager' });
+
+  const drawHistory = () => {
+    const pages = Math.max(1, Math.ceil(rows.length / PAGE));
+    page = Math.min(page, pages - 1);
+    const slice = rows.slice(page * PAGE, page * PAGE + PAGE);
+
+    historySlot.replaceChildren(
+      table(
+        [
+          { label: 'When', value: (r) => new Date(r.occurred_at).toLocaleDateString() },
+          {
+            label: 'Card',
+            value: (r) => h('span', { class: 'mono' }, r.iccid ?? r.imsi ?? '—'),
+          },
+          {
+            label: 'What',
+            value: (r) =>
+              r.action === 'scanned by another rep'
+                ? h('span', { class: 'flag' }, r.action)
+                : r.action,
+          },
+        ],
+        slice,
+        'No movements yet.',
+      ),
+    );
+
+    const numbers = [];
+    const first = Math.max(0, Math.min(page - 2, pages - 5));
+    for (let i = first; i < Math.min(pages, first + 5); i += 1) numbers.push(i);
+
+    pagerSlot.replaceChildren(
+      h(
+        'div',
+        { class: 'pager-pages' },
+        h(
+          'button',
+          {
+            class: 'page-btn',
+            type: 'button',
+            disabled: page === 0,
+            onclick: () => {
+              page -= 1;
+              drawHistory();
+            },
+          },
+          '‹',
+        ),
+        ...numbers.map((n) =>
+          h(
+            'button',
+            {
+              class: 'page-btn' + (n === page ? ' active' : ''),
+              type: 'button',
+              onclick: () => {
+                page = n;
+                drawHistory();
+              },
+            },
+            String(n + 1),
+          ),
+        ),
+        h(
+          'button',
+          {
+            class: 'page-btn',
+            type: 'button',
+            disabled: page >= pages - 1,
+            onclick: () => {
+              page += 1;
+              drawHistory();
+            },
+          },
+          '›',
+        ),
+      ),
+      h('span', { class: 'hint' }, `${rows.length} movement(s)`),
+    );
+    pagerSlot.style.display = pages > 1 ? '' : 'none';
+  };
+
+  fetchRepStockHistory(rep.user_id)
+    .then((list) => {
+      rows = list;
+      drawHistory();
+    })
+    .catch((error) =>
+      historySlot.replaceChildren(
+        banner('error', schemaHint(error, 'scripts/schema_v32_rep_history.sql')),
+      ),
+    );
+
+  // ------------------------------------------------------------- layout --
+  const returnAll = h('div', { style: { marginBottom: '10px' } });
   if (rep.remaining > 0) {
-    returnBar.append(
+    returnAll.append(
       h(
         'button',
         {
@@ -172,71 +324,43 @@ export function openRepDetail({ rep }) {
                       : ''),
                 ),
               );
+              await loadHeld();
+              onChanged?.();
             } catch (error) {
               button.replaceWith(banner('error', error.message));
             }
           },
         },
-        'Return cards to me',
+        `Return all ${rep.remaining} card(s)`,
       ),
     );
   }
 
   body.append(
-    h('div', { class: 'sub', style: { marginBottom: '10px' } }, `${rep.outlet_name ?? '—'} · ${rep.region_name ?? '—'}`),
-    returnBar,
+    h(
+      'div',
+      { class: 'sub', style: { marginBottom: '10px' } },
+      `${rep.outlet_name ?? '—'} · ${rep.region_name ?? '—'}`,
+    ),
     stats,
-    h('h3', { style: { margin: '4px 0 8px', fontSize: '14px' } }, 'History'),
+    returnAll,
+    h('h3', { style: { margin: '6px 0 8px', fontSize: '14px' } }, 'Cards with him now'),
+    heldSlot,
+    h('h3', { style: { margin: '18px 0 8px', fontSize: '14px' } }, 'History'),
     historySlot,
+    pagerSlot,
   );
 
-  fetchRepStockHistory(rep.user_id)
-    .then((rows) =>
-      historySlot.replaceChildren(
-        table(
-          [
-            { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid ?? '—') },
-            { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
-            { label: 'When', value: (r) => new Date(r.occurred_at).toLocaleString() },
-            {
-              label: 'Action',
-              value: (r) =>
-                r.action === 'scanned by another rep'
-                  ? h('span', { class: 'flag' }, 'scanned by another rep')
-                  : r.action === 'scanned (card not in stock)'
-                    ? h('span', { class: 'flag' }, 'scanned · not in stock')
-                    : r.action,
-            },
-            {
-              // Who the card belonged to, when that is not this rep.
-              label: 'By / other rep',
-              value: (r) =>
-                h(
-                  'span',
-                  {},
-                  r.by_name ?? '—',
-                  r.other_name ? h('span', { class: 'cell-sub' }, ` · ${r.other_name}`) : null,
-                ),
-            },
-          ],
-          rows,
-          'No movements yet.',
-        ),
-      ),
-    )
-    .catch((error) =>
-      historySlot.replaceChildren(banner('error', schemaHint(error, 'scripts/schema_v32_rep_history.sql'))),
-    );
+  loadHeld();
 
   return openModal({
     size: 'wide',
     title: rep.full_name || rep.username,
-    subtitle: `Given ${num(rep.held)} · remaining ${num(rep.remaining)} · scanned ${num(rep.registered)}`,
+    subtitle: `Given ${num(rep.given)} · remaining ${num(rep.remaining)} · scanned ${num(rep.registered)}`,
     body,
   });
 }
 
-/** The Assign tab: one row per rep, with an Assign button and a detail view. */
 export async function assignPanel({ profile, onChanged }) {
   const slot = h('div', {});
   const status = h('div', {});
@@ -343,7 +467,7 @@ export async function assignPanel({ profile, onChanged }) {
                   {
                     class: 'btn ghost sm',
                     type: 'button',
-                    onclick: () => openRepDetail({ rep: r }),
+                    onclick: () => openRepDetail({ rep: r, onChanged: async () => { await load(); onChanged?.(); } }),
                   },
                   'History',
                 ),

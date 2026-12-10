@@ -1477,3 +1477,21 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
 .pick-row { transition: background-color .12s ease; }
 .pick-row .mono { letter-spacing: .01em; }
 .modal.wide .pick-list { max-height: 340px; }
+/* Rep dialog: the cards he still holds, each with a Return action. */
+.held-list {
+  max-height: 190px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.held-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border-bottom: 1px solid #f1f4f7;
+  font-size: 13px;
+}
+.held-row:last-child { border-bottom: 0; }
+.held-row .mono { font-size: 12.5px; }
