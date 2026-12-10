@@ -14,6 +14,7 @@ import {
   issueStockByIdentifiers,
   deleteStockBatch,
   fetchBatchUnitsAll,
+  fetchWrittenOff,
   fetchBatches,
   linkScansToStock,
   pairStockUnits,
@@ -70,6 +71,7 @@ export async function renderInventory(root, { profile }) {
   let outlets = [];
   let unassigned = [];
   let assignments = [];
+  let writtenOff = [];
   let users = [];
   let loadError = null;
 
@@ -91,7 +93,7 @@ export async function renderInventory(root, { profile }) {
     loadError = null;
     const started = Date.now();
     try {
-      [reps, outlets, unassigned, assignments, users] = await Promise.all([
+      [reps, outlets, unassigned, assignments, writtenOff, users] = await Promise.all([
         withDeadline('stock by rep', fetchStockByRep()).catch(() => []),
         withDeadline('stock by outlet', fetchStockByOutlet()).catch(() => []),
         withDeadline('reconciliation', fetchStockUnassigned()).catch(() => []),
@@ -221,6 +223,30 @@ export async function renderInventory(root, { profile }) {
       ].filter(Boolean),
       reps,
       'No cards issued yet. Receive a delivery, then issue to a supervisor or team leader.',
+    );
+  }
+
+  function writtenOffView() {
+    const rows = writtenOff.map((r) => ({
+      ...r,
+      status: r.to_status,
+    }));
+
+    return table(
+      [
+        { label: 'When', value: (r) => new Date(r.created_at).toLocaleString() },
+        { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid ?? '—') },
+        { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
+        {
+          label: 'Outcome',
+          value: (r) =>
+            pill(r.status === 'damaged' ? 'damaged' : 'returned', r.status === 'damaged' ? 'bad' : ''),
+        },
+        { label: 'Reason', value: (r) => r.reason ?? '—' },
+        { label: 'By', value: (r) => r.actor_name ?? '—' },
+      ],
+      rows,
+      'Nothing damaged or returned yet.',
     );
   }
 
@@ -800,6 +826,7 @@ export async function renderInventory(root, { profile }) {
   if (canIssue) entries.push(['load', 'Load', receiveView]);
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
   if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
+  entries.push(['writtenOff', 'Damaged / returned', writtenOffView]);
   entries.push(['history', 'Card history', historyPanel]);
   if (profile.role === 'admin' || profile.role === 'supervisor') {
     entries.push(['outlets', 'By outlet', outletsView]);

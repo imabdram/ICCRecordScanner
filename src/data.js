@@ -568,3 +568,15 @@ export async function fetchPendingCardRequests() {
   if (error) return 0;
   return count ?? 0;
 }
+
+/** Cards taken out of circulation, newest first, with who and why. */
+export async function fetchWrittenOff(limit = 500) {
+  const { data, error } = await supabase()
+    .from('v_stock_unit_history')
+    .select('iccid,imsi,to_status,reason,actor_name,created_at')
+    .in('to_status', ['damaged', 'returned'])
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
