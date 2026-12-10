@@ -1,5 +1,11 @@
 import { barChart, banner, card, h, mount, pill, roleName, skeletonPanel, table } from '../ui.js';
-import { fetchRepCounts, fetchTree, summarise } from '../data.js';
+import {
+  fetchPendingCardRequests,
+  fetchRepCounts,
+  fetchStockUnassigned,
+  fetchTree,
+  summarise,
+} from '../data.js';
 
 /**
  * "How many SIMs has each sales rep opened?" — the console's main question.
@@ -8,11 +14,16 @@ import { fetchRepCounts, fetchTree, summarise } from '../data.js';
  * already filtered by RLS (rep: own outlet, team leader: outlet, supervisor:
  * zone, admin: everything).
  */
-export async function renderDashboard(root, { profile }) {
+export async function renderDashboard(root, { profile, go }) {
   mount(root, h('div', {}, skeletonPanel(5), skeletonPanel(3)));
 
   try {
-    const [rows, tree] = await Promise.all([fetchRepCounts(), fetchTree()]);
+    const [rows, tree, pendingRequests, unassigned] = await Promise.all([
+      fetchRepCounts(),
+      fetchTree(),
+      fetchPendingCardRequests().catch(() => 0),
+      fetchStockUnassigned().catch(() => []),
+    ]);
 
     const outletName = new Map(tree.outlets.map((o) => [o.id, o.name]));
     const regionById = new Map(tree.regions.map((r) => [r.id, r]));
@@ -31,8 +42,6 @@ export async function renderDashboard(root, { profile }) {
     }));
 
     const totals = summarise(labelled);
-    // Team leaders scan too, so they share the leaderboard with reps.
-    // Supervisors are excluded: they manage, they do not record.
     const reps = labelled
       .filter((r) => r.role === 'sales_rep' || r.role === 'team_leader')
       .sort((a, b) => Number(b.scans_total) - Number(a.scans_total));
@@ -41,7 +50,61 @@ export async function renderDashboard(root, { profile }) {
     const activeReps = reps.filter((r) => r.active).length;
     const top = reps[0];
 
-    const scope = [profile.zone_name, profile.region_name, profile.outlet_name].filter(Boolean).join('  ›  ');
+    const scope = [profile.zone_name, profile.region_name, profile.outlet_name]
+      .filter(Boolean)
+      .join('  ›  ');
+
+    // A leaderboard wide enough for the viewer's role: a rep does not need the zone.
+    const columns = [
+      { label: '#', value: (_r, i) => h('span', { class: `rank${i < 3 ? ' top' : ''}` }, String(i + 1)) },
+      { label: 'Sales rep', value: (r) => h('span', { class: 'cell-strong' }, r.full_name || r.username) },
+      { label: 'Today', value: (r) => h('span', { class: 'num big' }, String(r.scans_today)) },
+      { label: 'Total', value: (r) => h('span', { class: 'num big' }, String(r.scans_total)) },
+    ];
+    if (profile.role === 'admin' || profile.role === 'supervisor') {
+      columns.push(
+        { label: 'Outlet', value: (r) => r.outlet_display },
+        { label: 'Team leader', value: (r) => (r.team_leader_name ? h('span', { class: 'cell-sub' }, r.team_leader_name) : '—') },
+      );
+    }
+    columns.push({ label: 'Status', value: (r) => pill(r.active ? 'Active' : 'Disabled', r.active ? 'ok' : 'off') });
+
+    // What needs attention, if anything.
+    const alerts = [];
+    if (pendingRequests) {
+      alerts.push(
+        h(
+          'div',
+          { class: 'alert-row' },
+          h('span', { class: 'alert-dot' }),
+          h('span', {}, `${pendingRequests} card request(s) waiting`),
+          h('button', { class: 'btn secondary sm', onclick: () => go?.('requests') }, 'Open'),
+        ),
+      );
+    }
+    if (unassigned.length) {
+      alerts.push(
+        h(
+          'div',
+          { class: 'alert-row' },
+          h('span', { class: 'alert-dot muted' }),
+          h('span', {}, `${unassigned.length} scan(s) of cards not in stock`),
+          h('button', { class: 'btn secondary sm', onclick: () => go?.('inventory') }, 'Open'),
+        ),
+      );
+    }
+
+    const actions = [
+      profile.role === 'sales_rep'
+        ? null
+        : ['inventory', 'Assign this week\'s cards'],
+      ['records', 'Browse scan records'],
+      profile.role === 'admin' || profile.role === 'team_leader'
+        ? ['requests', 'Review requests']
+        : null,
+      ['inventory', 'Inventory and reconciliation'],
+      profile.role === 'admin' ? ['users', 'Users & Team'] : null,
+    ].filter(Boolean);
 
     mount(
       root,
@@ -51,51 +114,101 @@ export async function renderDashboard(root, { profile }) {
         h(
           'div',
           { class: 'page-head' },
-          h('div', {}, h('h1', {}, 'Dashboard'), h('p', { class: 'sub' }, `${roleName(profile.role)} · ${scope || 'No scope assigned'}`)),
+          h(
+            'div',
+            {},
+            h('h1', {}, 'Dashboard'),
+            h('p', { class: 'sub' }, `${roleName(profile.role)} · ${scope || 'No scope assigned'}`),
+          ),
         ),
 
         h(
           'div',
           { class: 'cards' },
-          card('Scans today', totals.scansToday, { accent: 'accent-red', foot: totals.scansToday ? 'Across your scope' : 'No scans logged yet today' }),
+          card('Scans today', totals.scansToday, {
+            accent: 'accent-red',
+            foot: totals.scansToday ? 'Across your scope' : 'No scans logged yet today',
+          }),
           card('Scans total', totals.scansTotal, { foot: 'All time' }),
-          card('Active sales reps', `${activeReps}`, { accent: 'accent-green', foot: `of ${reps.length} in scope` }),
-          card('Team leaders', leaders.length, { accent: 'accent-amber', foot: `${supervisors.length} supervisor(s)` }),
+          card('Active sales reps', `${activeReps}`, {
+            accent: 'accent-green',
+            foot: `of ${reps.length} in scope`,
+          }),
+          card('Team leaders', leaders.length, {
+            accent: 'accent-amber',
+            foot: `${supervisors.length} supervisor(s)`,
+          }),
         ),
 
         h(
-          'section',
-          { class: 'panel' },
+          'div',
+          { class: 'dash-grid' },
+          // chart
+          h(
+            'section',
+            { class: 'panel' },
+            h(
+              'div',
+              { class: 'panel-head' },
+              h('h2', {}, 'SIMs opened per sales rep'),
+              h(
+                'span',
+                { class: 'hint' },
+                top && Number(top.scans_total) > 0
+                  ? `Top: ${top.full_name} · ${top.scans_total}`
+                  : 'No scans yet',
+              ),
+            ),
+            reps.length
+              ? barChart(
+                  reps.map((r) => ({ label: r.full_name, value: Number(r.scans_total) })),
+                  { red: true },
+                )
+              : h('div', { class: 'empty' }, 'No sales reps in your scope yet.'),
+          ),
+
+          // attention + shortcuts
           h(
             'div',
-            { class: 'panel-head' },
-            h('h2', {}, 'SIMs opened per sales rep'),
-            h('span', { class: 'hint' }, top && Number(top.scans_total) > 0 ? `Top: ${top.full_name} · ${top.scans_total}` : 'No scans yet'),
+            { class: 'dash-side' },
+            h(
+              'section',
+              { class: 'panel' },
+              h('div', { class: 'panel-head' }, h('h2', {}, 'Needs attention')),
+              alerts.length
+                ? h('div', {}, ...alerts)
+                : h('p', { class: 'cell-sub' }, 'Nothing waiting.'),
+            ),
+            h(
+              'section',
+              { class: 'panel' },
+              h('div', { class: 'panel-head' }, h('h2', {}, 'Shortcuts')),
+              h(
+                'div',
+                { class: 'shortcut-list' },
+                ...actions.map(([view, label]) =>
+                  h(
+                    'button',
+                    { class: 'shortcut', onclick: () => go?.(view) },
+                    label,
+                    h('span', { class: 'shortcut-arrow' }, '›'),
+                  ),
+                ),
+              ),
+            ),
           ),
-          reps.length
-            ? barChart(reps.map((r) => ({ label: r.full_name, value: Number(r.scans_total) })), { red: true })
-            : h('div', { class: 'empty' }, 'No sales reps in your scope yet.'),
         ),
 
         h(
           'section',
           { class: 'panel', id: 'leaderboard' },
-          h('div', { class: 'panel-head' }, h('h2', {}, 'Sales rep leaderboard'), h('span', { class: 'hint' }, 'Newest numbers first')),
-          table(
-            [
-              { label: '#', value: (_r, i) => h('span', { class: `rank${i < 3 ? ' top' : ''}` }, String(i + 1)) },
-              { label: 'Sales rep', value: (r) => h('span', { class: 'cell-strong' }, r.full_name || r.username) },
-              { label: 'Today', value: (r) => h('span', { class: 'num big' }, String(r.scans_today)) },
-              { label: 'Total', value: (r) => h('span', { class: 'num big' }, String(r.scans_total)) },
-              { label: 'Outlet', value: (r) => r.outlet_display },
-              { label: 'Region', value: (r) => r.region_display },
-              { label: 'Zone', value: (r) => r.zone_display },
-              { label: 'Team leader', value: (r) => (r.team_leader_name ? h('span', { class: 'cell-sub' }, r.team_leader_name) : '—') },
-              { label: 'Status', value: (r) => pill(r.active ? 'Active' : 'Disabled', r.active ? 'ok' : 'off') },
-            ],
-            reps,
-            'No sales reps in your scope yet.',
+          h(
+            'div',
+            { class: 'panel-head' },
+            h('h2', {}, 'Leaderboard'),
+            h('span', { class: 'hint' }, 'Today first, then total'),
           ),
+          table(columns, reps, 'No sales reps in your scope yet.'),
         ),
 
         h(
@@ -114,7 +227,11 @@ export async function renderDashboard(root, { profile }) {
                   'summary',
                   {},
                   zone.name,
-                  h('span', { class: 'count' }, `${regions.length} region(s) · ${tree.outlets.filter((o) => regions.some((r) => r.id === o.region_id)).length} outlet(s)`),
+                  h(
+                    'span',
+                    { class: 'count' },
+                    `${regions.length} region(s) · ${tree.outlets.filter((o) => regions.some((r) => r.id === o.region_id)).length} outlet(s)`,
+                  ),
                 ),
                 ...regions.map((region) => {
                   const outlets = tree.outlets.filter((o) => o.region_id === region.id);
