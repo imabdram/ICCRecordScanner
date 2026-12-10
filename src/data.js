@@ -615,3 +615,10 @@ export async function restoreStock(identifier, reason = 'repaired') {
   if (error) throw new Error(error.message);
   return data ?? {};
 }
+
+/** Give every scanned-but-unknown card to the rep who scanned it. */
+export async function adoptOrphanScans() {
+  const { data, error } = await supabase().rpc('adopt_orphan_scans');
+  if (error) throw new Error(error.message);
+  return data ?? { adopted: 0, remaining: 0 };
+}

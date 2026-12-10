@@ -14,6 +14,7 @@ import {
   issueStockByIdentifiers,
   deleteStockBatch,
   fetchBatchUnitsAll,
+  adoptOrphanScans,
   fetchWrittenOff,
   restoreStock,
   fetchBatches,
@@ -324,18 +325,68 @@ export async function renderInventory(root, { profile }) {
   }
 
   function unassignedView() {
-    return table(
-      [
-        { label: 'ICCID', value: (r) => h('span', { class: 'cell-strong' }, r.iccid) },
-        { label: 'Scanned by', value: (r) => r.sales_rep_name ?? '—' },
-        { label: 'Card status', value: (r) => r.unit_status ?? 'never issued' },
-        {
-          label: 'When',
-          value: (r) => (r.created_at ? new Date(r.created_at).toLocaleString() : '—'),
-        },
-      ],
-      unassigned,
-      'Nothing to reconcile — every scanned card was issued to the rep who scanned it.',
+    const runAdopt = async (button) => {
+      if (
+        !window.confirm(
+          `Give ${unassigned.length} scanned card(s) to the reps who scanned them?\n\nEach card is created and marked registered for that rep.`,
+        )
+      ) {
+        return;
+      }
+      button.disabled = true;
+      try {
+        const out = await adoptOrphanScans();
+        statusSlot.replaceChildren(
+          banner(
+            'ok',
+            `${out.adopted} card(s) adopted · ${out.remaining} scan(s) still unmatched`,
+          ),
+        );
+        await refreshLive();
+      } catch (error) {
+        statusSlot.replaceChildren(banner('error', error.message));
+        button.disabled = false;
+      }
+    };
+
+    const bannerSlot = canIssue && unassigned.length
+      ? h(
+          'div',
+          { style: { marginBottom: '14px' } },
+          h(
+            'button',
+            {
+              class: 'btn secondary sm',
+              type: 'button',
+              onclick: (event) => runAdopt(event.currentTarget),
+            },
+            `Adopt these ${unassigned.length} scans`,
+          ),
+          h(
+            'p',
+            { class: 'hint', style: { marginTop: '6px' } },
+            'For this one time: each scanned card is created and given to the rep who scanned it.',
+          ),
+        )
+      : null;
+
+    return h(
+      'div',
+      {},
+      bannerSlot,
+      table(
+        [
+          { label: 'ICCID', value: (r) => h('span', { class: 'cell-strong' }, r.iccid) },
+          { label: 'Scanned by', value: (r) => r.sales_rep_name ?? '—' },
+          { label: 'Card status', value: (r) => r.unit_status ?? 'never issued' },
+          {
+            label: 'When',
+            value: (r) => (r.created_at ? new Date(r.created_at).toLocaleString() : '—'),
+          },
+        ],
+        unassigned,
+        'Nothing to reconcile — every scanned card was issued to the rep who scanned it.',
+      ),
     );
   }
 
