@@ -10,10 +10,11 @@ export async function renderRequests(root, { profile }) {
   const filter = h(
     'select',
     { 'aria-label': 'Status' },
-    h('option', { value: 'pending', selected: true }, 'Pending'),
+    // History first: most visits are "what happened?", not "what is left?".
+    h('option', { value: '', selected: true }, 'All'),
+    h('option', { value: 'pending' }, 'Pending'),
     h('option', { value: 'approved' }, 'Approved'),
     h('option', { value: 'rejected' }, 'Rejected'),
-    h('option', { value: '' }, 'All'),
   );
 
   const slot = h('div', {});
