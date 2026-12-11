@@ -299,9 +299,13 @@ export function identifierPicker({
       ...(rows.length
         ? rows.map((row) => {
             const key = row.iccid || row.imsi;
+            // A value that is neither a real ICCID nor an IMSI came from a broken
+            // file; it must not be handed to anyone.
+            const broken = row.iccid ? !/^\d{19,22}$/.test(row.iccid) : false;
             const box = h('input', {
               type: 'checkbox',
               checked: chosen.has(key),
+              disabled: broken,
               onchange: (event) => {
                 if (event.target.checked) chosen.add(key);
                 else chosen.delete(key);
@@ -314,15 +318,23 @@ export function identifierPicker({
             const line = h(
               'div',
               {
-                class: 'pick-row',
+                class: 'pick-row' + (broken ? ' pick-row-bad' : ''),
+                title: broken ? 'This value has the wrong number of digits — do not assign it' : null,
                 onclick: (event) => {
-                  if (event.target !== box) box.checked = !box.checked;
+                  if (broken || event.target === box) return;
+                  box.checked = !box.checked;
                   box.dispatchEvent(new Event('change'));
                 },
 
               },
               h('span', { class: 'mono' }, row.iccid ?? row.imsi ?? '—'),
-              h('span', { class: 'pick-imsi mono' }, row.imsi ?? '—'),
+              h(
+                'span',
+                { class: 'pick-imsi mono' },
+                broken
+                  ? `${row.imsi ?? '—'} · ${row.iccid.length} digits, not an ICCID`
+                  : (row.imsi ?? '—'),
+              ),
               h('span', { class: 'pick-action' }, box),
             );
             return line;
