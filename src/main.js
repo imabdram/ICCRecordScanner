@@ -9,7 +9,6 @@ import { renderUsers } from './views/users.js';
 import { renderAudit } from './views/audit.js';
 import { renderOutlets } from './views/outlets.js';
 import { renderInventory } from './views/inventory.js';
-import { renderNotifications } from './views/notifications.js';
 import { renderRequests } from './views/requests.js';
 import { renderSettings } from './views/settings.js';
 
@@ -38,13 +37,7 @@ const NAV = [
     hidden: true,
   },
 
-  {
-    id: 'notifications',
-    label: 'Notifications',
-    icon: 'alert',
-    render: renderNotifications,
-    roles: ['admin', 'supervisor', 'team_leader'],
-  },
+
   {
     id: 'requests',
     label: 'Requests',
