@@ -162,6 +162,7 @@ export function outletStockPanel({ profile, onChanged = null }) {
         [
           { label: 'ICCID', value: (r) => h('span', { class: 'mono cell-strong' }, r.iccid ?? '—') },
           { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
+          { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
           { label: 'Batch', value: (r) => r.batch_code ?? '—' },
           {
             label: 'Loaded',

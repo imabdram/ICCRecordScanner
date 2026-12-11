@@ -295,6 +295,7 @@ export function identifierPicker({
         { class: 'pick-head' },
         h('span', {}, 'ICCID'),
         h('span', {}, 'IMSI'),
+        h('span', {}, 'Outlet'),
         h('span', {}, 'Action'),
       ),
       ...(rows.length
@@ -336,6 +337,7 @@ export function identifierPicker({
                   ? `${row.imsi ?? '—'} · ${row.iccid.length} digits, not an ICCID`
                   : (row.imsi ?? '—'),
               ),
+              h('span', { class: 'pick-outlet' }, row.outlet_name ?? '—'),
               h('span', { class: 'pick-action' }, box),
             );
             return line;
