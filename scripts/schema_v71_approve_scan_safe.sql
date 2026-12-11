@@ -58,8 +58,10 @@ begin
     if req.kind = 'scan' then
       foreach v_id in array req.identifiers loop
         -- the request may list ICCIDs or IMSIs; find the scan either way
+        -- scans carry an ICCID only, so an IMSI in the request is derived first
         select * into scan from public.scans
-         where (iccid = v_id or imsi = v_id)
+         where (iccid = v_id
+                or iccid = public.imsi_to_iccid(v_id))
            and sales_rep_id = requester.id
          order by created_at desc limit 1;
 
