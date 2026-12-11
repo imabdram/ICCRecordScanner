@@ -11,8 +11,8 @@
  * yields ready-made pairs, which is better than deriving them.
  */
 
-export const IMSI_RE = /^\d{14,16}$/;
-export const ICCID_RE = /^\d{18,22}$/;
+export const IMSI_RE = /^\d{14,15}$/;
+export const ICCID_RE = /^\d{19,22}$/;
 
 const clean = (value) => String(value ?? '').replace(/[^\d]/g, '');
 
@@ -31,7 +31,7 @@ function headerIndexes(row) {
  */
 export function parseBatchRows(rows) {
   const table = (rows ?? []).filter((row) => row && row.some((cell) => String(cell ?? '').trim()));
-  if (!table.length) return { ids: [], pairs: [], source: 'empty' };
+  if (!table.length) return { ids: [], pairs: [], bad: [], source: 'empty' };
 
   const first = table[0];
   const looksLikeHeader = first.some((cell) => /[a-z]/i.test(String(cell ?? '')));
@@ -42,6 +42,7 @@ export function parseBatchRows(rows) {
   const ids = [];
   const seen = new Set();
   const pairs = [];
+  const bad = [];
   let duplicates = 0;
 
   for (const row of body) {
@@ -68,7 +69,13 @@ export function parseBatchRows(rows) {
     // the ICCID column is an IMSI, not a pairing.
     if (IMSI_RE.test(imsi) && ICCID_RE.test(iccid)) pairs.push({ imsi, iccid });
     const preferred = iccid || imsi;
-    if (!preferred) continue;
+    if (!preferred) {
+      // Nothing looked like a card. Report it rather than dropping it silently: a
+      // 13-digit value is a truncated number, not a card.
+      const candidate = cells.find((c) => /^\d{8,}$/.test(c)) ?? cells.find(Boolean) ?? '';
+      if (candidate) bad.push(candidate);
+      continue;
+    }
     if (seen.has(preferred)) {
       duplicates += 1;
       continue;
@@ -81,6 +88,7 @@ export function parseBatchRows(rows) {
     ids,
     pairs,
     duplicates,
+    bad,
     rows: body.length,
     source: hasHeaders ? 'header' : 'shape',
   };

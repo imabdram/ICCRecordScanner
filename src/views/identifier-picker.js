@@ -379,9 +379,22 @@ export function identifierPicker({
         ? ` · ${parsed.duplicates} duplicate row(s) ignored`
         : '';
       const cutNote = over ? ` · only the first ${LIMIT} will load` : '';
-      fileNote.textContent = parsed.pairs.length
-        ? `${parsed.ids.length} card(s) · ${parsed.pairs.length} with IMSI and ICCID${dupNote}${cutNote}`
-        : `${parsed.ids.length} card(s) read${dupNote}${cutNote}`;
+      // A wrong digit count is the most common bad file: name it instead of
+      // silently dropping the row.
+      const badList = parsed.bad ?? [];
+      const badNote = badList.length
+        ? ` · ${badList.length} row(s) skipped, wrong number of digits (${badList
+            .slice(0, 3)
+            .map((v) => v + ' = ' + v.length)
+            .join(', ')}${badList.length > 3 ? '…' : ''})`
+        : '';
+      fileNote.textContent =
+        (parsed.pairs.length
+          ? `${parsed.ids.length} card(s) · ${parsed.pairs.length} with IMSI and ICCID`
+          : `${parsed.ids.length} card(s) read`) +
+        dupNote +
+        cutNote +
+        badNote;
       notify();
     } catch (error) {
       fileNote.textContent = 'Could not read that file: ' + error.message;
