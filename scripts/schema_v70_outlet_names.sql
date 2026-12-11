@@ -50,7 +50,7 @@ begin
   select a.iccid,
          a.imsi,
          coalesce(u.full_name, u.username) as holder_name,
-         o.name as outlet_name,
+         coalesce(o.name, 'Warehouse · no outlet') as outlet_name,
          count(*) over () as total
     from allowed a
     left join public.users u on u.id = a.holder_user_id
@@ -121,7 +121,7 @@ begin
   )
   select p.iccid,
          p.imsi,
-         o.name as outlet_name,
+         coalesce(o.name, 'Warehouse · no outlet') as outlet_name,
          p.batch_code,
          p.created_at,
          count(*) over () as total
