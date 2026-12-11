@@ -1177,6 +1177,7 @@ class StockSummary {
     required this.remaining,
     required this.damaged,
     required this.returned,
+    this.lastIssue,
     required this.notMine,
   });
 
@@ -1185,6 +1186,7 @@ class StockSummary {
   final int remaining;
   final int damaged;
   final int returned;
+  final int? lastIssue;
   final int notMine;
 
   /// What he physically holds: unscanned plus scanned-but-his.
@@ -1196,6 +1198,7 @@ class StockSummary {
     remaining: 0,
     damaged: 0,
     returned: 0,
+    lastIssue: null,
     notMine: 0,
   );
 }
@@ -1228,7 +1231,7 @@ class StockService {
     try {
       final row = await client
           .from('v_rep_stock_stats')
-          .select('given,registered,remaining,damaged,returned')
+          .select('given,registered,remaining,damaged,returned,last_issue')
           .eq('user_id', profileId)
           .maybeSingle();
 
@@ -1241,6 +1244,7 @@ class StockService {
         remaining: (row?['remaining'] as num?)?.toInt() ?? 0,
         damaged: (row?['damaged'] as num?)?.toInt() ?? 0,
         returned: (row?['returned'] as num?)?.toInt() ?? 0,
+        lastIssue: (row?['last_issue'] as num?)?.toInt(),
         notMine: (notMine as num?)?.toInt() ?? 0,
       );
     } catch (_) {
@@ -2764,7 +2768,7 @@ class _MeTabState extends State<MeTab> {
             ]),
           Row(children: [
             stat('Given', _summary.assigned),
-            stat('In hand', _summary.inHand),
+            stat('Last issue', _summary.lastIssue ?? 0),
           ]),
           Row(children: [
             stat('Remaining', _summary.remaining),
