@@ -358,10 +358,10 @@ export function identifierPicker({
       total = Number(result.total ?? rows.length);
 
       pickHint.textContent = total
-        ? `${total} card(s) in your stock${term ? ' matching ' + term : ''} · ${chosen.size} selected`
+        ? `${total} card(s) you may hand out${term ? ' matching ' + term : ''} · ${chosen.size} selected`
         : term
-          ? 'No card in your stock matches that.'
-          : 'You are not holding any cards yet.';
+          ? 'No card you may hand out matches that.'
+          : 'No cards available to you — load a batch or ask a colleague in your outlet.';
 
       drawResults(rows);
       drawPager();

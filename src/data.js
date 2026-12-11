@@ -445,32 +445,19 @@ export async function fetchScanAssignments(limit = 2000) {
 }
 
 /**
- * Cards available to a leader: his own, plus his outlet's pool (no holder).
- * An empty term lists the first page, so the dialog is never blank.
+ * Cards this caller may hand out, as the server decides it: his own, his outlet's
+ * pool, a supervisor's whole region, and cards with his own reps.
  */
-export async function fetchAvailableStock(holderId, outletId, term, page = 0, pageSize = 10) {
-  const scope = outletId
-    ? 'holder_user_id.eq.' +
-      holderId +
-      ',and(holder_user_id.is.null,holder_outlet_id.eq.' +
-      outletId +
-      ')'
-    : 'holder_user_id.eq.' + holderId;
-
-  let query = supabase()
-    .from('stock_units')
-    .select('iccid,imsi', { count: 'exact' })
-    .eq('status', 'issued')
-    .or(scope)
-    .order('iccid', { ascending: true })
-    .range(page * pageSize, page * pageSize + pageSize - 1);
-
-  const q = String(term ?? '').replace(/\D/g, '');
-  if (q) query = query.or('iccid.ilike.%' + q + '%,imsi.ilike.%' + q + '%');
-
-  const { data, error, count } = await query;
+export async function fetchAvailableStock(term = '', page = 0, pageSize = 10) {
+  const { data, error } = await supabase().rpc('available_stock', {
+    p_term: term || null,
+    p_limit: pageSize,
+    p_offset: page * pageSize,
+  });
   if (error) throw new Error(error.message);
-  return { rows: data ?? [], total: count ?? 0 };
+
+  const rows = data ?? [];
+  return { rows, total: Number(rows[0]?.total ?? 0) };
 }
 
 /** How many cards this outlet (or region, for a supervisor) can hand out. */

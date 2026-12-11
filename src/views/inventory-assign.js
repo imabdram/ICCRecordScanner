@@ -58,8 +58,7 @@ export function openAssignDialog({ rep, holderId, outletId, onDone }) {
   const picker = identifierPicker({
     // Searching real stock, so a leader only picks cards he actually holds.
     search: {
-      fetch: (term, page, size) =>
-        fetchAvailableStock(holderId, outletId, term, page, size),
+      fetch: (term, page, size) => fetchAvailableStock(term, page, size),
     },
   });
 
