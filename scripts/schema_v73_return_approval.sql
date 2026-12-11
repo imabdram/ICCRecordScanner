@@ -22,9 +22,9 @@ security definer
 set search_path = public, pg_temp
 as $$
 declare
-  me   public.users;
-  id   uuid;
-  bad  text[];
+  me    public.users;
+  v_id  uuid;
+  bad   text[];
 begin
   select * into me from public.users where auth_user_id = auth.uid() and active limit 1;
   if me.id is null then
@@ -74,9 +74,9 @@ begin
     p_note,
     p_purpose
   )
-  returning id into id;
+  returning id into v_id;
 
-  return id;
+  return v_id;
 end;
 $$;
 
