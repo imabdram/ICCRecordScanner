@@ -1,7 +1,7 @@
 // Picker: From/To range, a searchable stock list, and the batch file.
 import { h, icon } from '../ui.js';
 import { readBatchFile } from './batch-file.js';
-import { isIccid } from '../iccid.js';
+import { isIccid, isImsi } from '../iccid.js';
 
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
 
@@ -28,6 +28,7 @@ export function identifierPicker({
       ]
     : [
         ['file', 'Batch file'],
+        ['list', 'Paste list'],
         ['range', 'From / To'],
       ];
 
@@ -144,10 +145,56 @@ export function identifierPicker({
   let fileIds = [];
   let filePairs = [];
 
+  // ----------------------------------------------------------------- list --
+  const paste = h('textarea', {
+    class: 'mono-input paste-list',
+    rows: 6,
+    placeholder: 'One per line, or separated by commas:\n637900001058158\n637900001057866\n89252637900010581588',
+    oninput: () => notify(),
+  });
+  const pasteNote = h('div', { class: 'hint', style: { marginTop: '8px' } }, '');
+  const listBox = h(
+    'div',
+    {},
+    paste,
+    pasteNote,
+    h(
+      'p',
+      { class: 'hint', style: { marginTop: '6px' } },
+      'ICCIDs (19-20 digits) or IMSIs (15 digits). Anything else is counted and shown, never loaded.',
+    ),
+  );
+
+  /** The pasted values, split on anything that is not a digit run. */
+  const pastedIds = () => {
+    const text = paste.value ?? '';
+    const tokens = text
+      .split(/[^0-9]+/)
+      .map((v) => v.trim())
+      .filter(Boolean);
+    const ids = [];
+    const seen = new Set();
+    let duplicates = 0;
+    let bad = 0;
+    for (const value of tokens) {
+      if (!isIccid(value) && !isImsi(value)) {
+        bad += 1;
+        continue;
+      }
+      if (seen.has(value)) {
+        duplicates += 1;
+        continue;
+      }
+      seen.add(value);
+      ids.push(value);
+    }
+    return { ids: ids.slice(0, MAX_RANGE), total: ids.length, duplicates, bad };
+  };
+
   // --------------------------------------------------------------- state ---
   let mode = 'range';
 
-  const boxes = { range: rangeBox, pick: pickBox, file: fileBox };
+  const boxes = { range: rangeBox, pick: pickBox, file: fileBox, list: listBox };
 
   function select(next) {
     mode = next;
@@ -201,6 +248,7 @@ export function identifierPicker({
 
   const collect = () => {
     if (mode === 'file') return fileIds;
+    if (mode === 'list') return pastedIds().ids;
     if (mode === 'pick') return [...chosen];
     return rangeIds();
   };
@@ -208,6 +256,17 @@ export function identifierPicker({
   const collectPairs = () => (mode === 'file' ? filePairs : []);
 
   function notify() {
+    if (mode === 'list') {
+      const pasted = pastedIds();
+      const parts = [];
+      if (pasted.ids.length) parts.push(`${pasted.ids.length} card(s) read`);
+      if (pasted.duplicates) parts.push(`${pasted.duplicates} duplicate(s) ignored`);
+      if (pasted.bad) parts.push(`${pasted.bad} value(s) skipped — wrong digits`);
+      if (pasted.total > pasted.ids.length) parts.push(`only the first ${MAX_RANGE} load`);
+      pasteNote.textContent = parts.length ? parts.join(' · ') : 'Paste the numbers above.';
+      onChange?.(pasted.ids);
+      return;
+    }
     if (mode === 'range') {
       const problem = rangeProblem();
       const ids = rangeIds();
@@ -419,7 +478,7 @@ export function identifierPicker({
   select(search ? 'pick' : 'file');
 
   return {
-    el: h('div', {}, chips, h('div', { style: { marginTop: '14px' } }, rangeBox, pickBox, fileBox)),
+    el: h('div', {}, chips, h('div', { style: { marginTop: '14px' } }, rangeBox, pickBox, fileBox, listBox)),
     collect,
     collectPairs,
     reset: () => {

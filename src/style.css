@@ -1649,3 +1649,17 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
   .stats,
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Paste list: a plain box that fits the dialog. */
+.paste-list {
+  width: 100%;
+  min-height: 130px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  background: #fff;
+  color: var(--ink);
+}
+.paste-list:focus { outline: 2px solid var(--red); outline-offset: -2px; }
