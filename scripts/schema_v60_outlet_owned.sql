@@ -220,7 +220,7 @@ declare
 begin
   select * into me from public.users where auth_user_id = auth.uid() and active limit 1;
   if me.id is null then
-    raise exception 'No active profile' using errcode '42501';
+    raise exception 'No active profile' using errcode = '42501';
   end if;
 
   select count(*) into n

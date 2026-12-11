@@ -1488,8 +1488,8 @@ class _ScannerTabState extends State<ScannerTab> {
               const SizedBox(height: 10),
               Text(
                 other.name.isEmpty
-                    ? 'If you continue, the card is assigned to you and counts as your scan.'
-                    : 'If you continue, the card leaves their inventory and counts as your scan.',
+                    ? 'If you continue, the scan is recorded and the card waits for your team leader to assign it to you.'
+                    : 'If you continue, the scan is recorded but the card stays with ${other.name}.',
                 style: const TextStyle(fontSize: 12.5, color: AppConfig.muted),
               ),
             ],
