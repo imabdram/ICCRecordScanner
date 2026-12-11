@@ -40,7 +40,7 @@ begin
 
   return query
   with pool as (
-    select s.iccid, s.imsi, b.code as batch_code, s.created_at
+    select s.iccid, s.imsi, b.code as batch_code, s.updated_at as created_at
       from public.stock_units s
       left join public.stock_batches b on b.id = s.batch_id
      where s.holder_user_id is null
