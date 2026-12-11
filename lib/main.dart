@@ -1620,7 +1620,7 @@ class _ScannerTabState extends State<ScannerTab> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          _ScanStat(label: 'Assigned', value: _summary.assigned),
+                          _ScanStat(label: 'Last issue', value: _summary.lastIssue ?? 0),
                           _ScanStat(label: 'Remaining', value: _summary.remaining),
                           _ScanStat(label: 'Not yours', value: _summary.notMine),
                         ],
