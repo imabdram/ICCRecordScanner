@@ -2556,7 +2556,8 @@ class _MeTabState extends State<MeTab> {
     );
   }
 
-  /// Report damaged / return cards: pick or scan, then a reason from a list.
+  /// Damaged is immediate (the card is broken either way); a return is a request
+  /// the team leader approves, and the card stays with the rep until then.
   Future<void> _report(String status) async {
     final ids = await _pickMyCards(
       status == 'damaged' ? 'Which cards are damaged?' : 'Which cards are coming back?',
@@ -2564,6 +2565,16 @@ class _MeTabState extends State<MeTab> {
     );
     if (ids.isEmpty) return;
     if (!mounted) return;
+
+    if (status == 'returned') {
+      await _sendRequest(
+        kind: 'return',
+        quantity: ids.length,
+        identifiers: ids,
+        done: '${ids.length} card(s) sent for your leader to accept',
+      );
+      return;
+    }
 
     final reason = await _pickReason();
     if (reason == null) return;
@@ -3195,7 +3206,9 @@ class _MeTabState extends State<MeTab> {
                   children: [
                     Text(
                       r['kind'] == 'scan'
-                          ? 'Approve ${r['quantity']} scanned card(s)'
+                          ? (r['kind'] == 'return'
+                    ? 'Return ${r['quantity']} card(s)'
+                    : 'Approve ${r['quantity']} scanned card(s)')
                           : 'Send ${r['quantity']} card(s)',
                       style: const TextStyle(
                           fontSize: 14.5, fontWeight: FontWeight.w700),
