@@ -31,7 +31,13 @@ export function outletStockPanel({ profile, onChanged = null }) {
     if (!key) return;
     status.replaceChildren();
 
-    const people = (await fetchRepStockStats()).filter((u) => u.role === 'sales_rep');
+    let people = [];
+    try {
+      people = (await fetchRepStockStats()).filter((u) => u.role === 'sales_rep');
+    } catch (error) {
+      status.replaceChildren(banner('error', errorText(error)));
+      return;
+    }
     if (!people.length) {
       status.replaceChildren(banner('error', 'No sales reps to assign to.'));
       return;
@@ -40,29 +46,37 @@ export function outletStockPanel({ profile, onChanged = null }) {
     const select = h(
       'select',
       { class: 'select' },
-      ...people.map((u) =>
-        h('option', { value: u.user_id }, u.full_name || u.username),
-      ),
+      ...people.map((u) => h('option', { value: u.user_id }, u.full_name || u.username)),
     );
+
     const overlay = h(
       'div',
-      { class: 'overlay' },
+      {
+        class: 'modal-overlay',
+        onclick: (event) => {
+          if (event.target === overlay) overlay.remove();
+        },
+      },
       h(
         'div',
-        { class: 'dialog', style: { maxWidth: '420px' } },
-        h('h3', { style: { margin: '0 0 6px' } }, 'Assign ' + key),
-        h('p', { class: 'hint', style: { marginTop: '0' } }, 'Choose the rep who receives it.'),
+        { class: 'modal', role: 'dialog', 'aria-modal': 'true' },
+        h(
+          'div',
+          { class: 'modal-head' },
+          h(
+            'div',
+            {},
+            h('h2', {}, 'Assign ' + key),
+            h('p', { class: 'cell-sub' }, 'Choose the rep who receives it.'),
+          ),
+        ),
         h('label', { class: 'field' }, h('span', {}, 'Rep'), select),
         h(
           'div',
-          { class: 'dialog-actions' },
+          { class: 'modal-actions' },
           h(
             'button',
-            {
-              class: 'btn ghost',
-              type: 'button',
-              onclick: () => overlay.remove(),
-            },
+            { class: 'btn ghost', type: 'button', onclick: () => overlay.remove() },
             'Cancel',
           ),
           h(
@@ -76,13 +90,14 @@ export function outletStockPanel({ profile, onChanged = null }) {
                 const rep = people.find((u) => u.user_id === select.value);
                 try {
                   const out = await issueStockByIdentifiers(rep.user_id, [key]);
+                  const issued = Number(out?.issued ?? 0);
                   overlay.remove();
                   status.replaceChildren(
                     banner(
-                      Number(out?.issued) > 0 ? 'ok' : 'error',
-                      Number(out?.issued) > 0
+                      issued > 0 ? 'ok' : 'error',
+                      issued > 0
                         ? 'Assigned to ' + (rep.full_name || rep.username)
-                        : 'Not assigned — it may have left the pool.',
+                        : 'Not assigned — the card may have left the pool.',
                     ),
                   );
                   await load(page);
@@ -98,6 +113,7 @@ export function outletStockPanel({ profile, onChanged = null }) {
         ),
       ),
     );
+
     document.body.append(overlay);
   };
 
