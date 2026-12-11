@@ -175,7 +175,12 @@ export async function renderRequests(root, { profile, go }) {
       );
       await load();
     } catch (error) {
-      status.replaceChildren(banner('error', errorText(error)));
+      const message = errorText(error);
+      // A constraint failure here means the approval function is out of date.
+      const hint = message.includes('stock_registered_needs_scan')
+        ? 'Approval is refused by an old database rule — run scripts/schema_v71_approve_scan_safe.sql in Supabase, then try again.'
+        : message;
+      status.replaceChildren(banner('error', hint));
     }
   };
 
