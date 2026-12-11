@@ -4,6 +4,7 @@ import {
   fetchRepStockHistory,
   fetchRepStockStats,
   fetchRepHeldCards,
+  fetchRepRequests,
   issueStockByIdentifiers,
   returnCardsFrom,
   returnAllFrom,
@@ -289,6 +290,36 @@ export function openRepDetail({ rep, onChanged }) {
     pagerSlot.style.display = pages > 1 ? '' : 'none';
   };
 
+  const requestsSlot = h('div', {}, h('p', { class: 'sub' }, 'Loading requests…'));
+
+  fetchRepRequests(rep.user_id)
+    .then((rows) => {
+      requestsSlot.replaceChildren(
+        rows.length
+          ? table(
+              [
+                { label: 'When', value: (r) => new Date(r.created_at).toLocaleDateString() },
+                {
+                  label: 'Request',
+                  value: (r) =>
+                    r.kind === 'scan'
+                      ? `Approve ${r.quantity} scanned`
+                      : `Order ${r.quantity}`,
+                },
+                { label: 'Status', value: (r) => pill(r.status, r.status === 'approved' ? 'ok' : r.status === 'rejected' ? 'off' : 'neutral') },
+                {
+                  label: 'By',
+                  value: (r) => (r.reviewer_name ? r.reviewer_name : '—'),
+                },
+              ],
+              rows,
+              'No requests from this rep yet.',
+            )
+          : h('p', { class: 'cell-sub' }, 'No requests from this rep yet.'),
+      );
+    })
+    .catch(() => requestsSlot.replaceChildren());
+
   fetchRepStockHistory(rep.user_id)
     .then((list) => {
       rows = list;
@@ -352,6 +383,8 @@ export function openRepDetail({ rep, onChanged }) {
     returnAll,
     h('h3', { style: { margin: '6px 0 8px', fontSize: '14px' } }, 'Cards with him now'),
     heldSlot,
+    h('h3', { style: { margin: '18px 0 8px', fontSize: '14px' } }, 'Requests'),
+    requestsSlot,
     h('h3', { style: { margin: '18px 0 8px', fontSize: '14px' } }, 'History'),
     historySlot,
     pagerSlot,

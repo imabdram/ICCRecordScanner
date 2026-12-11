@@ -630,3 +630,52 @@ export async function restoreStock(identifier, reason = 'repaired') {
   if (error) throw new Error(error.message);
   return data ?? {};
 }
+
+/** One rep's request history (used by the rep dialog). */
+export async function fetchRepRequests(userId, limit = 20) {
+  return (
+    unwrap(
+      await supabase()
+        .from('v_card_requests')
+        .select('id,kind,quantity,status,purpose,reject_reason,created_at,reviewed_at,reviewer_name')
+        .eq('requested_by', userId)
+        .order('created_at', { ascending: false })
+        .limit(limit),
+    ) ?? []
+  );
+}
+
+/** Everything that wants attention right now, for the Notifications page. */
+export async function fetchNotifications() {
+  const [cards, unassigned] = await Promise.all([
+    fetchCardRequests('pending').catch(() => []),
+    fetchStockUnassigned().catch(() => []),
+  ]);
+
+  const items = [];
+
+  for (const r of cards) {
+    items.push({
+      kind: r.kind === 'scan' ? 'approval' : 'order',
+      title:
+        r.kind === 'scan'
+          ? `Approve ${r.quantity} scanned card(s)`
+          : `Send ${r.quantity} card(s)`,
+      detail: `${r.requester_name ?? ''} · ${r.outlet_name ?? ''}`,
+      at: r.created_at,
+      view: 'requests',
+    });
+  }
+
+  if (unassigned.length) {
+    items.push({
+      kind: 'unassigned',
+      title: `${unassigned.length} scan(s) of cards not in stock`,
+      detail: 'Open Reconciliation to review them',
+      at: unassigned[0]?.created_at,
+      view: 'inventory',
+    });
+  }
+
+  return items.sort((a, b) => new Date(b.at ?? 0) - new Date(a.at ?? 0));
+}
