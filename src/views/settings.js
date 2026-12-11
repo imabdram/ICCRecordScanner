@@ -1,4 +1,5 @@
-import { banner, h, mount, roleName, avatar, errorText } from '../ui.js';
+import { banner, h, mount, roleName, avatar, errorText, table } from '../ui.js';
+import { backupStock, fetchMyScannedByOthers, fetchStockBackups } from '../data.js';
 import { changeOwnPassword } from '../supabase.js';
 import { fetchTree } from '../data.js';
 
@@ -66,6 +67,97 @@ export async function renderSettings(root, { profile }) {
     h('div', { class: 'form-actions' }, submit),
   );
 
+  // A card can be registered by a colleague while it is still mine.
+  const mismatchSlot = h('div', {}, h('p', { class: 'sub' }, 'Checking…'));
+  fetchMyScannedByOthers()
+    .then((rows) =>
+      mismatchSlot.replaceChildren(
+        rows.length
+          ? table(
+              [
+                { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid) },
+                { label: 'Customer', value: (r) => r.customer_name ?? '—' },
+                { label: 'Scanned by', value: (r) => r.scanned_by ?? '—' },
+                {
+                  label: 'When',
+                  value: (r) => (r.scanned_at ? new Date(r.scanned_at).toLocaleString() : '—'),
+                },
+              ],
+              rows,
+              'Nothing.',
+            )
+          : h('p', { class: 'cell-sub' }, 'No card of yours was scanned by anyone else.'),
+      ),
+    )
+    .catch(() => mismatchSlot.replaceChildren());
+
+  const backupSlot = h('div', {}, h('p', { class: 'sub' }, 'Loading snapshots…'));
+  const backupStatus = h('div', { style: { marginBottom: '10px' } });
+
+  const loadBackups = async () => {
+    try {
+      const rows = await fetchStockBackups();
+      backupSlot.replaceChildren(
+        table(
+          [
+            { label: 'Taken', value: (r) => new Date(r.taken_at).toLocaleString() },
+            { label: 'By', value: (r) => r.taken_by ?? '—' },
+            { label: 'Cards', value: (r) => String(r.cards) },
+          ],
+          rows,
+          'No snapshot yet.',
+        ),
+      );
+    } catch (error) {
+      backupSlot.replaceChildren(banner('error', errorText(error)));
+    }
+  };
+
+  const backupPanel =
+    profile.role === 'admin'
+      ? h(
+          'section',
+          { class: 'panel' },
+          h('h2', {}, 'Backup'),
+          h(
+            'p',
+            { class: 'sub' },
+            'Save a copy of every card as it is now, before a bulk SQL change.',
+          ),
+          backupStatus,
+          h(
+            'div',
+            { class: 'form-actions', style: { marginBottom: '12px' } },
+            h(
+              'button',
+              {
+                class: 'btn secondary',
+                type: 'button',
+                onclick: async (event) => {
+                  const button = event.currentTarget;
+                  button.disabled = true;
+                  try {
+                    const out = await backupStock('manual');
+                    backupStatus.replaceChildren(
+                      banner('ok', 'Snapshot #' + out.id + ' saved · ' + out.cards + ' card(s)'),
+                    );
+                    await loadBackups();
+                  } catch (error) {
+                    backupStatus.replaceChildren(banner('error', errorText(error)));
+                  } finally {
+                    button.disabled = false;
+                  }
+                },
+              },
+              'Back up now',
+            ),
+          ),
+          backupSlot,
+        )
+      : null;
+
+  if (backupPanel) loadBackups();
+
   mount(
     root,
     h(
@@ -93,6 +185,18 @@ export async function renderSettings(root, { profile }) {
         h('p', { class: 'cell-sub', style: { marginTop: '12px' } }, 'Your username is your sign-in identity and is managed by an administrator.'),
       ),
       h('section', { class: 'panel' }, h('h2', {}, 'Change password'), form),
+      h(
+        'section',
+        { class: 'panel' },
+        h('h2', {}, 'Cards of mine scanned by others'),
+        h(
+          'p',
+          { class: 'sub' },
+          'These are registered to a customer but were not scanned by you, so the card number moved.',
+        ),
+        mismatchSlot,
+      ),
+      backupPanel,
     ),
   );
 }

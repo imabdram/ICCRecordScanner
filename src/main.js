@@ -10,6 +10,7 @@ import { renderAudit } from './views/audit.js';
 import { renderOutlets } from './views/outlets.js';
 import { renderInventory } from './views/inventory.js';
 import { renderRequests } from './views/requests.js';
+import { renderReports } from './views/reports.js';
 import { renderSettings } from './views/settings.js';
 
 const root = $('#app');
@@ -47,6 +48,13 @@ const NAV = [
     roles: ['admin', 'team_leader'],
   },
   { id: 'inventory', label: 'Inventory', icon: 'records', render: renderInventory },
+  {
+    id: 'reports',
+    label: 'Reports',
+    icon: 'download',
+    render: renderReports,
+    roles: ['admin', 'supervisor', 'team_leader'],
+  },
   { id: 'users', label: 'Users & Team', icon: 'users', render: renderUsers },
   { id: 'settings', label: 'Settings', icon: 'key', render: renderSettings },
 ];

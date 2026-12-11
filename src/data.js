@@ -646,3 +646,36 @@ export async function fetchRepRequests(userId, limit = 20) {
 }
 
 
+
+
+/** The outlet pool as a list, newest first. */
+export async function fetchOutletStock(term = '', page = 0, pageSize = 50) {
+  const { data, error } = await supabase().rpc('outlet_stock_list', {
+    p_term: term || null,
+    p_limit: pageSize,
+    p_offset: page * pageSize,
+  });
+  if (error) throw new Error(error.message);
+  const rows = data ?? [];
+  return { rows, total: Number(rows[0]?.total ?? 0) };
+}
+
+/** Cards that are mine but were scanned by somebody else. */
+export async function fetchMyScannedByOthers() {
+  const { data, error } = await supabase().rpc('my_scanned_by_others');
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+/** Snapshot stock_units (admin only). */
+export async function backupStock(note = null) {
+  const { data, error } = await supabase().rpc('backup_stock', { p_note: note });
+  if (error) throw new Error(error.message);
+  return data ?? {};
+}
+
+export async function fetchStockBackups() {
+  const { data, error } = await supabase().rpc('stock_backup_list');
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}

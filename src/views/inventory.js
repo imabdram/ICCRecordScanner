@@ -1,6 +1,7 @@
 import { banner, card, h, icon, mount, pill, roleName, rolePill, skeletonPanel, table, errorText } from '../ui.js';
 import { assignPanel, openAssignDialog } from './inventory-assign.js';
 import { identifierPicker } from './identifier-picker.js';
+import { outletStockPanel } from './outlet-stock.js';
 import { requestsPanel } from './inventory-requests.js';
 import { deriveIccid, isIccid, isImsi } from '../iccid.js';
 import { historyPanel, writeOffPanel } from './inventory-tools.js';
@@ -886,6 +887,13 @@ export async function renderInventory(root, { profile }) {
     ]);
   }
   if (canIssue) entries.push(['load', 'Load', receiveView]);
+  if (canIssue) {
+    entries.push([
+      'outlet',
+      'Outlet stock',
+      () => outletStockPanel({ profile, onChanged: async () => { await refreshLive(); } }),
+    ]);
+  }
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
   if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
   entries.push(['writtenOff', 'Damaged / returned', writtenOffView]);

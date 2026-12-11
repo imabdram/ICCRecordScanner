@@ -1207,6 +1207,23 @@ class StockService {
   StockService._();
   static final StockService instance = StockService._();
 
+  /// Cards that are mine but were scanned by someone else.
+  Future<List<Map<String, dynamic>>> scannedByOthers() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return const [];
+    try {
+      final result = await client.rpc('my_scanned_by_others');
+      if (result is List) {
+        return result
+            .map((row) => (row as Map).cast<String, dynamic>())
+            .toList(growable: false);
+      }
+      return const [];
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// Cards this outlet can hand out (holder null, tagged to the outlet).
   Future<int> outletPool() async {
     final client = Supabase.instance.client;
@@ -2144,6 +2161,7 @@ class MeTab extends StatefulWidget {
 class _MeTabState extends State<MeTab> {
   StockSummary _summary = StockSummary.empty;
   int _pool = 0;
+  List<Map<String, dynamic>> _takenByOthers = const [];
   List<Map<String, dynamic>> _requests = const [];
   List<Map<String, dynamic>> _pendingCards = const [];
   List<Map<String, dynamic>> _pendingDeletes = const [];
@@ -2160,6 +2178,7 @@ class _MeTabState extends State<MeTab> {
     final pool = widget.profile.role == 'team_leader'
         ? await StockService.instance.outletPool()
         : 0;
+    final takenByOthers = await StockService.instance.scannedByOthers();
     final requests = await StockService.instance.myRequests();
     final pendingCards = await StockService.instance.pendingCardRequests();
     final pendingDeletes = await StockService.instance.pendingDeleteRequests();
@@ -2167,6 +2186,7 @@ class _MeTabState extends State<MeTab> {
       setState(() {
         _summary = summary;
         _pool = pool;
+        _takenByOthers = takenByOthers;
         _requests = requests;
         // Orders are just a notification for the leader: he fills them from the
         // website. Only approvals and deletions need a decision in the app.
@@ -2761,6 +2781,45 @@ class _MeTabState extends State<MeTab> {
           const SizedBox(height: 14),
           const Text('Inventory',
               style: TextStyle(fontSize: 12, color: AppConfig.muted)),
+          if (_takenByOthers.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF3F3),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFFD7D7)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Scanned by someone else (${_takenByOthers.length})',
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                    ),
+                    const SizedBox(height: 6),
+                    ..._takenByOthers.take(4).map(
+                          (row) => Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              '${row['iccid']} — ${row['scanned_by'] ?? 'another rep'}',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppConfig.muted,
+                              ),
+                            ),
+                          ),
+                        ),
+                    if (_takenByOthers.length > 4)
+                      const Text(
+                        '…and more in the website.',
+                        style: TextStyle(fontSize: 12, color: AppConfig.muted),
+                      ),
+                  ],
+                ),
+              ),
+            ),
           if (widget.profile.role == 'team_leader')
             Row(children: [
               stat('Outlet cards', _pool),

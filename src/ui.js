@@ -217,7 +217,16 @@ export function table(columns, rows, emptyText = 'Nothing to show yet.') {
       h(
         'tbody',
         {},
-        ...rows.map((row, i) => h('tr', {}, ...columns.map((c) => h('td', {}, c.value(row, i))))),
+        ...rows.map((row, i) =>
+          h(
+            'tr',
+            {},
+            // data-label lets a phone show "GIVEN 12" instead of a bare 12.
+            ...columns.map((c) =>
+              h('td', { 'data-label': typeof c.label === 'string' ? c.label : '' }, c.value(row, i)),
+            ),
+          ),
+        ),
       ),
     ),
   );

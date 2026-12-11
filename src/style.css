@@ -1608,3 +1608,44 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
 /* A card whose stored value is not a valid ICCID cannot be assigned. */
 .pick-row-bad { opacity: 0.55; cursor: not-allowed; }
 .pick-row-bad .pick-imsi { color: var(--red); }
+/* Phones: tables become readable blocks instead of sideways scrolling. */
+@media (max-width: 760px) {
+  .page-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  .panel-head { flex-wrap: wrap; gap: 10px; }
+  .table-wrap { overflow: visible; }
+  .table-wrap table { display: block; }
+  .table-wrap thead { display: none; }
+  .table-wrap tbody,
+  .table-wrap tr,
+  .table-wrap td { display: block; width: 100%; }
+  .table-wrap tr {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: #fff;
+  }
+  .table-wrap td {
+    border: 0;
+    padding: 4px 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: right;
+  }
+  .table-wrap td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    text-align: left;
+    flex: 0 0 auto;
+  }
+  .table-wrap td:empty { display: none; }
+  .form-grid,
+  .meta-grid { grid-template-columns: 1fr; }
+  .dialog { width: 94vw; max-width: 94vw; }
+  .stats,
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
