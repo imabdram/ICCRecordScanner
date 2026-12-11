@@ -7,6 +7,7 @@ import { historyPanel, writeOffPanel } from './inventory-tools.js';
 import {
   fetchStockAssignments,
   fetchStockByOutlet,
+  fetchOutletPool,
   fetchStockByRep,
   fetchStockUnassigned,
   fetchUsers,
@@ -127,7 +128,20 @@ export async function renderInventory(root, { profile }) {
     assignments = a;
     writtenOff = w;
     drawCards();
+    await loadOutletPool();
     await draw();
+  }
+
+  let outletPool = 0;
+
+  async function loadOutletPool() {
+    if (profile.role !== 'team_leader' && profile.role !== 'supervisor') return;
+    try {
+      outletPool = await fetchOutletPool();
+      drawCards();
+    } catch (_) {
+      // Leave the card at its last value.
+    }
   }
 
   function drawCards() {
@@ -135,18 +149,14 @@ export async function renderInventory(root, { profile }) {
     const registered = reps.reduce((s, r) => s + Number(r.registered ?? 0), 0);
     const remaining = reps.reduce((s, r) => s + Number(r.remaining ?? 0), 0);
 
-    // A team leader's pool is the outlet's: any leader there may assign it, so the
-    // number shown is the pool, not one person's holding.
-    const leaders = reps.filter(
-      (r) => r.role === 'team_leader' && r.outlet_name === profile.outlet_name,
-    );
-    const pool = leaders.reduce((sum, r) => sum + Number(r.remaining ?? 0), 0);
-
     cardsSlot.replaceChildren(
-      profile.role === 'team_leader'
-        ? card('Outlet cards', num(pool), {
+      profile.role === 'team_leader' || profile.role === 'supervisor'
+        ? card('Outlet cards', num(outletPool), {
             accent: 'accent-red',
-            foot: `held by ${leaders.length} leader(s) in your outlet`,
+            foot:
+              profile.role === 'team_leader'
+                ? 'available to every leader in this outlet'
+                : 'available across your region',
           })
         : null,
       card('Issued to reps', num(issued), { accent: 'accent-red' }),
@@ -940,6 +950,7 @@ export async function renderInventory(root, { profile }) {
     );
 
     renderTabs();
+    await loadOutletPool();
     if (loadError) statusSlot.replaceChildren(banner('error', loadError.message));
     draw();
 
@@ -960,6 +971,7 @@ export async function renderInventory(root, { profile }) {
           openAssignDialog({
             rep,
             holderId: profile.user_id,
+            outletId: profile.outlet_id,
             onDone: async () => {
               await refreshLive();
             },

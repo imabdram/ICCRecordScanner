@@ -445,15 +445,23 @@ export async function fetchScanAssignments(limit = 2000) {
 }
 
 /**
- * Cards a person still holds, one page at a time. An empty term lists the first
- * page, so the dialog is never blank.
+ * Cards available to a leader: his own, plus his outlet's pool (no holder).
+ * An empty term lists the first page, so the dialog is never blank.
  */
-export async function fetchMyAvailableStock(holderId, term, page = 0, pageSize = 10) {
+export async function fetchAvailableStock(holderId, outletId, term, page = 0, pageSize = 10) {
+  const scope = outletId
+    ? 'holder_user_id.eq.' +
+      holderId +
+      ',and(holder_user_id.is.null,holder_outlet_id.eq.' +
+      outletId +
+      ')'
+    : 'holder_user_id.eq.' + holderId;
+
   let query = supabase()
     .from('stock_units')
     .select('iccid,imsi', { count: 'exact' })
-    .eq('holder_user_id', holderId)
     .eq('status', 'issued')
+    .or(scope)
     .order('iccid', { ascending: true })
     .range(page * pageSize, page * pageSize + pageSize - 1);
 
@@ -463,6 +471,13 @@ export async function fetchMyAvailableStock(holderId, term, page = 0, pageSize =
   const { data, error, count } = await query;
   if (error) throw new Error(error.message);
   return { rows: data ?? [], total: count ?? 0 };
+}
+
+/** How many cards this outlet (or region, for a supervisor) can hand out. */
+export async function fetchOutletPool() {
+  const { data, error } = await supabase().rpc('my_outlet_pool');
+  if (error) throw new Error(error.message);
+  return Number(data?.cards ?? 0);
 }
 
 /** Attach existing scans to cards that were just loaded. */

@@ -1,6 +1,6 @@
 import { banner, card, h, icon, mount, rolePill, schemaHint, table } from '../ui.js';
 import {
-  fetchMyAvailableStock,
+  fetchAvailableStock,
   fetchRepStockHistory,
   fetchRepStockStats,
   fetchRepHeldCards,
@@ -53,10 +53,13 @@ function openModal({ title, subtitle, body, size = 'normal' }) {
 }
 
 /** Assign dialog: the same three ways in, then one server call. */
-export function openAssignDialog({ rep, holderId, onDone }) {
+export function openAssignDialog({ rep, holderId, outletId, onDone }) {
   const picker = identifierPicker({
     // Searching real stock, so a leader only picks cards he actually holds.
-    search: { fetch: (term, page, size) => fetchMyAvailableStock(holderId, term, page, size) },
+    search: {
+      fetch: (term, page, size) =>
+        fetchAvailableStock(holderId, outletId, term, page, size),
+    },
   });
 
   const feedback = h('div', { style: { marginTop: '10px' } });
@@ -509,6 +512,7 @@ export async function assignPanel({ profile, onChanged }) {
                           openAssignDialog({
                             rep: r,
                             holderId: profile.user_id,
+                            outletId: profile.outlet_id,
                             onDone: async () => {
                               await load();
                               onChanged?.();

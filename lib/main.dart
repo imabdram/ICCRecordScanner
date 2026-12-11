@@ -1204,6 +1204,19 @@ class StockService {
   StockService._();
   static final StockService instance = StockService._();
 
+  /// Cards this outlet can hand out (holder null, tagged to the outlet).
+  Future<int> outletPool() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return 0;
+    try {
+      final result = await client.rpc('my_outlet_pool');
+      final map = (result as Map?)?.cast<String, dynamic>();
+      return (map?['cards'] as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// The rep's own numbers, read from the inventory views.
   /// [profileId] is public.users.id from v_my_profile — NOT the auth user id.
   /// The two differ, and comparing the wrong one silently returned zeros.
@@ -2126,6 +2139,7 @@ class MeTab extends StatefulWidget {
 
 class _MeTabState extends State<MeTab> {
   StockSummary _summary = StockSummary.empty;
+  int _pool = 0;
   List<Map<String, dynamic>> _requests = const [];
   List<Map<String, dynamic>> _pendingCards = const [];
   List<Map<String, dynamic>> _pendingDeletes = const [];
@@ -2139,12 +2153,16 @@ class _MeTabState extends State<MeTab> {
 
   Future<void> _load() async {
     final summary = await StockService.instance.summary(widget.profile.userId);
+    final pool = widget.profile.role == 'team_leader'
+        ? await StockService.instance.outletPool()
+        : 0;
     final requests = await StockService.instance.myRequests();
     final pendingCards = await StockService.instance.pendingCardRequests();
     final pendingDeletes = await StockService.instance.pendingDeleteRequests();
     if (mounted) {
       setState(() {
         _summary = summary;
+        _pool = pool;
         _requests = requests;
         // Orders are just a notification for the leader: he fills them from the
         // website. Only approvals and deletions need a decision in the app.
@@ -2739,6 +2757,11 @@ class _MeTabState extends State<MeTab> {
           const SizedBox(height: 14),
           const Text('Inventory',
               style: TextStyle(fontSize: 12, color: AppConfig.muted)),
+          if (widget.profile.role == 'team_leader')
+            Row(children: [
+              stat('Outlet cards', _pool),
+              const Spacer(),
+            ]),
           Row(children: [
             stat('Given', _summary.assigned),
             stat('In hand', _summary.inHand),
