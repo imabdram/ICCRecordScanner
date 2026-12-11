@@ -1,5 +1,5 @@
 // Requests tab: team leaders submit, admins approve.
-import { banner, h, icon, table } from '../ui.js';
+import { banner, h, icon, table, errorText } from '../ui.js';
 import {
   fetchStockRequestItems,
   fetchStockRequests,
@@ -108,7 +108,7 @@ export function requestsPanel({ profile, onChanged }) {
     try {
       state.requests = await fetchStockRequests();
     } catch (error) {
-      statusSlot.replaceChildren(banner('error', error.message));
+      statusSlot.replaceChildren(banner('error', errorText(error)));
       state.requests = [];
     }
     drawList();
@@ -235,7 +235,7 @@ export function requestsPanel({ profile, onChanged }) {
         }
         drawItems();
       })
-      .catch((error) => itemsSlot.replaceChildren(banner('error', error.message)));
+      .catch((error) => itemsSlot.replaceChildren(banner('error', errorText(error))));
 
     const all = () => filtered().map((i) => i.id);
 
@@ -261,7 +261,7 @@ export function requestsPanel({ profile, onChanged }) {
             await load();
             onChanged?.();
           } catch (error) {
-            feedback.replaceChildren(banner('error', error.message));
+            feedback.replaceChildren(banner('error', errorText(error)));
           } finally {
             approve.disabled = false;
           }
@@ -286,7 +286,7 @@ export function requestsPanel({ profile, onChanged }) {
             await load();
             onChanged?.();
           } catch (error) {
-            feedback.replaceChildren(banner('error', error.message));
+            feedback.replaceChildren(banner('error', errorText(error)));
           } finally {
             approveAll.disabled = false;
           }
@@ -314,7 +314,7 @@ export function requestsPanel({ profile, onChanged }) {
             await load();
             onChanged?.();
           } catch (error) {
-            feedback.replaceChildren(banner('error', error.message));
+            feedback.replaceChildren(banner('error', errorText(error)));
           } finally {
             reject.disabled = false;
           }
@@ -479,7 +479,7 @@ export function requestsPanel({ profile, onChanged }) {
             compute();
             await load();
           } catch (error) {
-            statusSlot.replaceChildren(banner('error', error.message));
+            statusSlot.replaceChildren(banner('error', errorText(error)));
           } finally {
             submit.disabled = false;
           }

@@ -49,3 +49,20 @@ export function derivePair(imsi) {
   const iccid = deriveIccid(imsi);
   return iccid ? { imsi: String(imsi).replace(/\D/g, ''), iccid } : null;
 }
+
+/** Shape rules, in one place so the reader, the picker and the load agree. */
+export const IMSI_RE = /^\d{15}$/;
+export const ICCID_RE = /^\d{19,22}$/;
+
+export const isImsi = (value) => IMSI_RE.test(String(value ?? '').trim());
+export const isIccid = (value) => ICCID_RE.test(String(value ?? '').trim());
+
+/** Why a value cannot be a card, in words; empty when it is fine. */
+export function identifierProblem(value) {
+  const text = String(value ?? '').trim();
+  if (!text) return 'empty';
+  if (!/^\d+$/.test(text)) return 'not a number';
+  if (isIccid(text)) return '';
+  if (isImsi(text)) return '';
+  return `${text.length} digits — not an ICCID (19-20) or IMSI (15)`;
+}

@@ -1,4 +1,4 @@
-import { banner, fmtDate, fmtTime, h, icon, mount, roleName, skeletonPanel, table } from '../ui.js';
+import { banner, fmtDate, fmtTime, h, icon, mount, roleName, skeletonPanel, table, errorText } from '../ui.js';
 import { fetchDeletions } from '../data.js';
 
 /**
@@ -116,7 +116,7 @@ export async function renderAudit(root, { profile, go }) {
     );
     draw();
   } catch (error) {
-    mount(root, h('div', { class: 'panel' }, h('h1', {}, 'Deleted records'), banner('error', error.message)));
+    mount(root, h('div', { class: 'panel' }, h('h1', {}, 'Deleted records'), banner('error', errorText(error))));
   }
 }
 

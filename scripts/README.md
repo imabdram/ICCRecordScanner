@@ -1,0 +1,60 @@
+# Scripts
+
+Everything here is idempotent: running a file twice does no harm. Schema files end
+with a `raise notice` naming the version, so a successful run is visible in the SQL
+editor output.
+
+## Order for a fresh database
+
+1. `schema_v2_greenfield.sql` then `seed_v2.sql`
+2. `schema_v5_login_only.sql`
+3. `schema_v10_vouchers.sql`
+4. `schema_v11_supervisor_region.sql` … in numeric order through `v66`
+5. `notify pgrst, 'reload schema';`
+
+## The inventory rules, and where they live
+
+| Version | Rule |
+|---|---|
+| `v19` | inventory tables, `stock_units`, movements |
+| `v35` | batches |
+| `v41` | 200 cards per load |
+| `v43` | `card_owner()` / `my_not_mine_count()` for the app |
+| `v54` | `restore_stock` — damaged card back to stock |
+| `v57` | an outlet's leaders share its stock (`can_manage_unit`) |
+| `v58` | a scan may claim a warehouse card |
+| `v59` | team leaders appear in `v_rep_stock_stats` with a role |
+| `v60` | a load belongs to the **outlet**: holder null, outlet tagged |
+| `v61` | a scan records; only the holder registers; only pool cards can be asked for |
+| `v62` | `stock_issues` + `last_issue` (replaces "In hand") |
+| `v63` | pool cards can be paired with their ICCID |
+| `v64` | repair cards whose ICCID column held an IMSI (`imsi_to_iccid`) |
+| `v65` | ICCID must be 19–22 digits |
+| `v66` | IMSI must be exactly 15 digits |
+
+## One-off repairs
+
+Run these only when the situation they name is present.
+
+| File | Purpose |
+|---|---|
+| `fix_outlet_own_legacy.sql` | cards loaded before v60 still name a leader; move them to the outlet pool |
+| `fix_assign_scanned_cards.sql` | give every scanned card to the rep who scanned it (makes `Unassigned scans` 0) |
+| `fix_close_the_mess.sql` | one pass: delete impossible identifiers, pair IMSI-only cards, report |
+| `undo_last_load_assign.sql` | remove the most recent batch, returning its scans to unassigned |
+| `fix_backfill_scans.sql` | plain-SQL scan backfill for the Supabase editor |
+
+## Checks worth keeping green
+
+```
+node tools/check-exports.mjs src     # every import resolves
+node tools/test-iccid.mjs            # 24 rules for IMSI <-> ICCID
+node tools/test-batch-file.mjs       # the operator's sample file parses
+node tools/validate-v61.mjs          # scan rules
+node tools/validate-v57.mjs          # outlet pool
+node tools/validate-legacy-pool.mjs  # the legacy migration
+flutter analyze --no-pub && flutter test --no-pub
+```
+
+The validators build a throwaway Postgres (PGlite), load the schema in order, and
+print `n/n checks passed`.

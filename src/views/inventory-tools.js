@@ -1,4 +1,4 @@
-import { banner, h, icon, schemaHint, table } from '../ui.js';
+import { banner, h, icon, schemaHint, table, errorText } from '../ui.js';
 import { fetchUnitHistory, pairStockUnits, writeOffStock } from '../data.js';
 import { deriveIccid } from '../iccid.js';
 
@@ -113,7 +113,7 @@ export function pairPanel({ onChanged }) {
             onChanged?.();
           }
         } catch (error) {
-          result.replaceChildren(banner('error', error.message));
+          result.replaceChildren(banner('error', errorText(error)));
         } finally {
           submit.disabled = false;
         }
@@ -188,7 +188,7 @@ export function writeOffPanel({ onChanged }) {
             onChanged?.();
           }
         } catch (error) {
-          result.replaceChildren(banner('error', error.message));
+          result.replaceChildren(banner('error', errorText(error)));
         } finally {
           submit.disabled = false;
         }

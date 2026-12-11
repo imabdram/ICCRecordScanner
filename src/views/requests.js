@@ -1,4 +1,4 @@
-import { banner, h, pill, table } from '../ui.js';
+import { banner, h, pill, table, errorText } from '../ui.js';
 import { fetchCardRequests, reviewCardRequest } from '../data.js';
 
 const STATUS_TONE = { pending: 'neutral', approved: 'ok', rejected: 'off' };
@@ -131,7 +131,7 @@ export async function renderRequests(root, { profile, go }) {
         ),
       );
     } catch (error) {
-      slot.replaceChildren(banner('error', error.message));
+      slot.replaceChildren(banner('error', errorText(error)));
     }
   };
 
@@ -175,7 +175,7 @@ export async function renderRequests(root, { profile, go }) {
       );
       await load();
     } catch (error) {
-      status.replaceChildren(banner('error', error.message));
+      status.replaceChildren(banner('error', errorText(error)));
     }
   };
 

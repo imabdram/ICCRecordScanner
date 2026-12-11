@@ -1,4 +1,4 @@
-import { banner, card, fmtDate, fmtTime, h, icon, mount, noRegionNotice, roleName, skeletonPanel, table } from '../ui.js';
+import { banner, card, fmtDate, fmtTime, h, icon, mount, noRegionNotice, roleName, skeletonPanel, table, errorText } from '../ui.js';
 import { fetchRepSimReport } from '../data.js';
 import { deleteScan, fetchScanAssignments, fetchScanMismatches, fetchScans, fetchUsers } from '../data.js';
 import { filterScans } from '../filters.js';
@@ -425,7 +425,7 @@ export async function renderRecords(root, { profile, go }) {
     );
     draw();
   } catch (error) {
-    mount(root, h('div', { class: 'panel' }, h('h1', {}, 'Scan Records'), banner('error', error.message)));
+    mount(root, h('div', { class: 'panel' }, h('h1', {}, 'Scan Records'), banner('error', errorText(error))));
   }
 }
 
@@ -643,7 +643,7 @@ function confirmDeleteScan(scan, { onDeleted }) {
       close();
       await onDeleted?.();
     } catch (error) {
-      status.replaceChildren(banner('error', error.message));
+      status.replaceChildren(banner('error', errorText(error)));
       deleteBtn.disabled = false;
       deleteBtn.replaceChildren(document.createTextNode('Delete record'));
     }
@@ -710,7 +710,7 @@ function openEditScan(scan, { onSaved }) {
             close();
             await onSaved?.();
           } catch (error) {
-            status.replaceChildren(banner('error', error.message));
+            status.replaceChildren(banner('error', errorText(error)));
             submit.disabled = false;
           }
         },

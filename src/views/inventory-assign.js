@@ -1,4 +1,4 @@
-import { banner, card, h, icon, mount, rolePill, schemaHint, table } from '../ui.js';
+import { banner, card, h, icon, mount, rolePill, schemaHint, table, errorText } from '../ui.js';
 import {
   fetchAvailableStock,
   fetchRepStockHistory,
@@ -107,7 +107,7 @@ export function openAssignDialog({ rep, holderId, outletId, onDone }) {
             await onDone?.();
           }
         } catch (error) {
-          feedback.replaceChildren(banner('error', error.message));
+          feedback.replaceChildren(banner('error', errorText(error)));
         } finally {
           submit.disabled = picker.collect().length === 0;
         }
@@ -199,7 +199,7 @@ export function openRepDetail({ rep, onChanged }) {
         ),
       );
     } catch (error) {
-      heldSlot.replaceChildren(banner('error', error.message));
+      heldSlot.replaceChildren(banner('error', errorText(error)));
     }
   };
 
@@ -364,7 +364,7 @@ export function openRepDetail({ rep, onChanged }) {
               await loadHeld();
               onChanged?.();
             } catch (error) {
-              button.replaceWith(banner('error', error.message));
+              button.replaceWith(banner('error', errorText(error)));
             }
           },
         },

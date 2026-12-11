@@ -1,4 +1,4 @@
-import { avatar, banner, h, icon, mount, noRegionNotice, pill, roleName, rolePill, skeletonPanel, switchToggle, table } from '../ui.js';
+import { avatar, banner, h, icon, mount, noRegionNotice, pill, roleName, rolePill, skeletonPanel, switchToggle, table, errorText } from '../ui.js';
 import { callAdmin } from '../supabase.js';
 import { filterUsers } from '../filters.js';
 import { fetchTree, fetchUsers, updateUser } from '../data.js';
@@ -135,7 +135,7 @@ export async function renderUsers(root, { profile }) {
                       await reload();
                     } catch (error) {
                       control.input.checked = !next;
-                      mount(status, banner('error', error.message));
+                      mount(status, banner('error', errorText(error)));
                     } finally {
                       control.input.disabled = false;
                     }
@@ -258,7 +258,7 @@ export async function renderUsers(root, { profile }) {
     );
     await reload();
   } catch (error) {
-    mount(root, h('div', { class: 'panel' }, h('h1', {}, 'Users & Team'), banner('error', error.message)));
+    mount(root, h('div', { class: 'panel' }, h('h1', {}, 'Users & Team'), banner('error', errorText(error))));
   }
 }
 
@@ -401,7 +401,7 @@ function openEditUser(user, { tree, users, viewer, onSaved }) {
           newPassword.value = '';
           pwStatus.replaceChildren(banner('ok', `Password set for ${user.username}. Give it to them directly.`));
         } catch (error) {
-          pwStatus.replaceChildren(banner('error', error.message));
+          pwStatus.replaceChildren(banner('error', errorText(error)));
         } finally {
           setPassword.disabled = false;
           setPassword.replaceChildren(icon('key', 16, 'ico', true), document.createTextNode('Set password'));
@@ -449,7 +449,7 @@ function openEditUser(user, { tree, users, viewer, onSaved }) {
             modal.close();
             await onSaved?.(`${patch.full_name || name} updated.`);
           } catch (error) {
-            status.replaceChildren(banner('error', error.message));
+            status.replaceChildren(banner('error', errorText(error)));
             submit.disabled = false;
           }
         },
@@ -714,7 +714,7 @@ function openCreateUser({ tree, users, viewer, onDone }) {
               `${name} created and linked to ${outletLabel}. Give them the username and password you chose.`,
             );
           } catch (error) {
-            status.replaceChildren(banner('error', error.message));
+            status.replaceChildren(banner('error', errorText(error)));
             submit.disabled = false;
           }
         },

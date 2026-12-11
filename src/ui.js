@@ -288,3 +288,11 @@ export function schemaHint(error, script) {
   }
   return message;
 }
+
+/** A readable message from anything thrown, never the string "null". */
+export function errorText(error, fallback = 'Something went wrong.') {
+  if (!error) return fallback;
+  const message = typeof error === 'string' ? error : error.message;
+  if (!message || message === 'null' || message === 'undefined') return fallback;
+  return message;
+}

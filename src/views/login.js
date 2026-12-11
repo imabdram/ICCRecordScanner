@@ -1,4 +1,4 @@
-import { banner, h, mount, setBusy } from '../ui.js';
+import { banner, h, mount, setBusy, errorText } from '../ui.js';
 import { signIn } from '../supabase.js';
 
 /**
@@ -42,7 +42,7 @@ export function renderLogin(root, onSignedIn) {
           await signIn(username.value.trim(), password.value);
           await onSignedIn();
         } catch (error) {
-          message.append(banner('error', error.message));
+          message.append(banner('error', errorText(error)));
           setBusy(submit, false);
         }
       },

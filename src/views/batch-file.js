@@ -11,8 +11,9 @@
  * yields ready-made pairs, which is better than deriving them.
  */
 
-export const IMSI_RE = /^\d{15}$/;
-export const ICCID_RE = /^\d{19,22}$/;
+import { ICCID_RE, IMSI_RE, isIccid, isImsi } from '../iccid.js';
+
+export { ICCID_RE, IMSI_RE };
 
 const clean = (value) => String(value ?? '').replace(/[^\d]/g, '');
 
@@ -56,18 +57,18 @@ export function parseBatchRows(rows) {
       if (cols.iccid >= 0) iccid = cells[cols.iccid] ?? '';
       // A header can be present but wrong for this row; fall back to length.
       if (!imsi && !iccid) {
-        imsi = cells.find((c) => IMSI_RE.test(c)) ?? '';
-        iccid = cells.find((c) => ICCID_RE.test(c)) ?? '';
+        imsi = cells.find((c) => isImsi(c)) ?? '';
+        iccid = cells.find((c) => isIccid(c)) ?? '';
       }
     } else {
       // No header: choose by shape, which also skips MSISDN numbers.
-      imsi = cells.find((c) => IMSI_RE.test(c)) ?? '';
-      iccid = cells.find((c) => ICCID_RE.test(c)) ?? '';
+      imsi = cells.find((c) => isImsi(c)) ?? '';
+      iccid = cells.find((c) => isIccid(c)) ?? '';
     }
 
     // A pair is only useful when each side is the right shape: a 15-digit value in
     // the ICCID column is an IMSI, not a pairing.
-    if (IMSI_RE.test(imsi) && ICCID_RE.test(iccid)) pairs.push({ imsi, iccid });
+    if (isImsi(imsi) && isIccid(iccid)) pairs.push({ imsi, iccid });
     const preferred = iccid || imsi;
     if (!preferred) {
       // Nothing looked like a card. Report it rather than dropping it silently: a

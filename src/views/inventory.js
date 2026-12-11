@@ -1,8 +1,8 @@
-import { banner, card, h, icon, mount, pill, roleName, rolePill, skeletonPanel, table } from '../ui.js';
+import { banner, card, h, icon, mount, pill, roleName, rolePill, skeletonPanel, table, errorText } from '../ui.js';
 import { assignPanel, openAssignDialog } from './inventory-assign.js';
 import { identifierPicker } from './identifier-picker.js';
 import { requestsPanel } from './inventory-requests.js';
-import { deriveIccid } from '../iccid.js';
+import { deriveIccid, isIccid, isImsi } from '../iccid.js';
 import { historyPanel, writeOffPanel } from './inventory-tools.js';
 import {
   fetchStockAssignments,
@@ -104,7 +104,7 @@ export async function renderInventory(root, { profile }) {
       ]);
     } catch (error) {
       loadError = error;
-      statusSlot.replaceChildren(banner('error', error.message));
+      statusSlot.replaceChildren(banner('error', errorText(error)));
     } finally {
       // A quiet note when the data arrives late, so "empty" is never a mystery.
       if (Date.now() - started > 4000 && !loadError) {
@@ -293,7 +293,7 @@ export async function renderInventory(root, { profile }) {
                     );
                   } catch (error) {
                     button.disabled = false;
-                    statusSlot.replaceChildren(banner('error', error.message));
+                    statusSlot.replaceChildren(banner('error', errorText(error)));
                   }
                 },
               },
@@ -451,7 +451,7 @@ export async function renderInventory(root, { profile }) {
               drawCards();
             }
           } catch (error) {
-            result.replaceChildren(banner('error', error.message));
+            result.replaceChildren(banner('error', errorText(error)));
           } finally {
             submit.disabled = false;
           }
@@ -560,14 +560,14 @@ export async function renderInventory(root, { profile }) {
         draw();
       })
       .catch((error) => {
-        info.textContent = error.message;
+        info.textContent = errorText(error);
       });
   }
 
   function receiveView() {
-    /** 14–16 digits is an IMSI, 18+ an ICCID. */
-    const looksImsi = (value) => /^\d{14,16}$/.test(value);
-    const kindOf = (ids) => (ids.length && ids.every(looksImsi) ? 'imsi' : 'iccid');
+    // The shape rules live in iccid.js, so the picker, the reader and this view
+    // cannot disagree about what an IMSI is.
+    const kindOf = (ids) => (ids.length && ids.every(isImsi) ? 'imsi' : 'iccid');
 
     const empty = h('p', { class: 'sub' }, 'Nothing selected yet.');
     const summary = h('div', { class: 'load-summary-body' }, empty);
@@ -577,17 +577,20 @@ export async function renderInventory(root, { profile }) {
         summary.replaceChildren(h('p', { class: 'sub' }, 'Nothing selected yet.'));
         return;
       }
+      // Null children render as the text "null", so they are dropped here.
       summary.replaceChildren(
-        h('div', { class: 'load-row' }, h('span', {}, 'Cards'), h('b', {}, String(ids.length))),
-        h('div', { class: 'load-row' }, h('span', {}, 'First'), h('code', {}, ids[0])),
-        h('div', { class: 'load-row' }, h('span', {}, 'Last'), h('code', {}, ids[ids.length - 1])),
-        kindOf(ids) === 'imsi'
-          ? h(
-              'p',
-              { class: 'hint', style: { marginTop: '10px' } },
-              'These are IMSIs — the ICCIDs will be derived and attached.',
-            )
-          : null,
+        ...[
+          h('div', { class: 'load-row' }, h('span', {}, 'Cards'), h('b', {}, String(ids.length))),
+          h('div', { class: 'load-row' }, h('span', {}, 'First'), h('code', {}, ids[0])),
+          h('div', { class: 'load-row' }, h('span', {}, 'Last'), h('code', {}, ids[ids.length - 1])),
+          kindOf(ids) === 'imsi'
+            ? h(
+                'p',
+                { class: 'hint', style: { marginTop: '10px' } },
+                'These are IMSIs — the ICCIDs will be derived and attached.',
+              )
+            : null,
+        ].filter(Boolean),
       );
     };
 
@@ -621,10 +624,9 @@ export async function renderInventory(root, { profile }) {
               // A file with both columns wins; otherwise derive ICCID from IMSI.
               // A malformed pair (an IMSI sitting in the ICCID column, say) must
               // not stop the rest being derived.
-              const fromFile = picker.collectPairs().filter(
-                (pair) =>
-                  /^[0-9]{18,22}$/.test(pair.iccid) && /^[0-9]{10,17}$/.test(pair.imsi),
-              );
+              const fromFile = picker
+                .collectPairs()
+                .filter((pair) => isIccid(pair.iccid) && isImsi(pair.imsi));
               const pairs = fromFile.length
                 ? fromFile
                 : actualKind === 'imsi'
@@ -681,7 +683,7 @@ export async function renderInventory(root, { profile }) {
             await load();
             drawCards();
           } catch (error) {
-            result.replaceChildren(banner('error', error.message));
+            result.replaceChildren(banner('error', errorText(error)));
           } finally {
             submit.disabled = false;
           }
@@ -761,7 +763,7 @@ export async function renderInventory(root, { profile }) {
                         ),
                       );
                     } catch (error) {
-                      statusSlot.replaceChildren(banner('error', error.message));
+                      statusSlot.replaceChildren(banner('error', errorText(error)));
                     } finally {
                       button.textContent = label;
                       button.disabled = false;

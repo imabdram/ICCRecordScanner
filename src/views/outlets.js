@@ -1,4 +1,4 @@
-import { banner, card, h, mount, roleName, skeletonPanel, table } from '../ui.js';
+import { banner, card, h, mount, roleName, skeletonPanel, table, errorText } from '../ui.js';
 import { fetchOutletOverview, fetchRepSimReport } from '../data.js';
 
 // A missing column is not a zero: the SIM views may not be applied yet, and
@@ -99,7 +99,7 @@ export async function renderOutlets(root, { profile }) {
   } catch (error) {
     mount(
       root,
-      h('div', { class: 'panel' }, h('h1', {}, 'Regional Outlets'), banner('error', error.message)),
+      h('div', { class: 'panel' }, h('h1', {}, 'Regional Outlets'), banner('error', errorText(error))),
     );
   }
 }

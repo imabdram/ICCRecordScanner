@@ -1,4 +1,4 @@
-import { banner, h, mount, roleName, avatar } from '../ui.js';
+import { banner, h, mount, roleName, avatar, errorText } from '../ui.js';
 import { changeOwnPassword } from '../supabase.js';
 import { fetchTree } from '../data.js';
 
@@ -48,7 +48,7 @@ export async function renderSettings(root, { profile }) {
           status.replaceChildren(banner('ok', 'Password changed. Use it the next time you sign in.'));
           form.reset();
         } catch (error) {
-          status.replaceChildren(banner('error', error.message));
+          status.replaceChildren(banner('error', errorText(error)));
         } finally {
           submit.disabled = false;
           submit.replaceChildren(document.createTextNode('Change password'));

@@ -1,4 +1,4 @@
-import { barChart, banner, card, h, mount, pill, roleName, skeletonPanel, table } from '../ui.js';
+import { barChart, banner, card, h, mount, pill, roleName, skeletonPanel, table, errorText } from '../ui.js';
 import {
   fetchPendingCardRequests,
   fetchRepCounts,
@@ -269,6 +269,6 @@ export async function renderDashboard(root, { profile, go }) {
       ),
     );
   } catch (error) {
-    mount(root, h('div', { class: 'panel' }, h('h1', {}, 'Dashboard'), banner('error', error.message)));
+    mount(root, h('div', { class: 'panel' }, h('h1', {}, 'Dashboard'), banner('error', errorText(error))));
   }
 }

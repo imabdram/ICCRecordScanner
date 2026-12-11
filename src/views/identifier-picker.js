@@ -1,6 +1,7 @@
 // Picker: From/To range, a searchable stock list, and the batch file.
 import { h, icon } from '../ui.js';
 import { readBatchFile } from './batch-file.js';
+import { isIccid } from '../iccid.js';
 
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
 
@@ -301,7 +302,7 @@ export function identifierPicker({
             const key = row.iccid || row.imsi;
             // A value that is neither a real ICCID nor an IMSI came from a broken
             // file; it must not be handed to anyone.
-            const broken = row.iccid ? !/^\d{19,22}$/.test(row.iccid) : false;
+            const broken = row.iccid ? !isIccid(row.iccid) : false;
             const box = h('input', {
               type: 'checkbox',
               checked: chosen.has(key),
