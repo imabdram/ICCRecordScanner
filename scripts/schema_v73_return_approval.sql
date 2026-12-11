@@ -9,6 +9,11 @@
 -- Run after v72. Safe to re-run.
 -- =============================================================================
 
+-- the table's own rule must allow the new kind
+alter table public.card_requests drop constraint if exists card_requests_kind_check;
+alter table public.card_requests
+  add constraint card_requests_kind_check
+  check (kind in ('wait', 'scan', 'return'));
 create or replace function public.request_cards(
   p_kind text,
   p_quantity integer,
