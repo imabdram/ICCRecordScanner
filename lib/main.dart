@@ -2644,61 +2644,115 @@ class _MeTabState extends State<MeTab> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Order a new batch'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Text('How many cards?',
-                  style: TextStyle(fontSize: 13, color: AppConfig.muted)),
-              const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: quantity > 1
-                        ? () => setDialogState(() => quantity -= 1)
-                        : null,
+        builder: (dialogContext, setDialogState) => Dialog(
+          backgroundColor: Colors.white,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 40),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // ---- header ----------------------------------------------
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 12, 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Order cards',
+                                style: TextStyle(
+                                    fontSize: 17, fontWeight: FontWeight.w700)),
+                            SizedBox(height: 2),
+                            Text('Your team leader assigns them',
+                                style: TextStyle(
+                                    fontSize: 12, color: AppConfig.muted)),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                      ),
+                    ],
                   ),
-                  SizedBox(
-                    width: 64,
-                    child: Text('$quantity',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                            fontSize: 24, fontWeight: FontWeight.w700)),
+                ),
+
+                // ---- quantity --------------------------------------------
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.remove_circle_outline),
+                        color: AppConfig.brandRed,
+                        onPressed: quantity > 1
+                            ? () => setDialogState(() => quantity -= 1)
+                            : null,
+                      ),
+                      Expanded(
+                        child: Column(
+                          children: [
+                            Text('$quantity',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1)),
+                            const Text('card(s)',
+                                style: TextStyle(
+                                    fontSize: 11.5, color: AppConfig.muted)),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.add_circle_outline),
+                        color: AppConfig.brandRed,
+                        onPressed: () => setDialogState(() => quantity += 1),
+                      ),
+                    ],
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.add_circle_outline),
-                    onPressed: () => setDialogState(() => quantity += 1),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [5, 10, 15]
+                        .map(
+                          (n) => Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: ChoiceChip(
+                              label: Text('$n'),
+                              selected: quantity == n,
+                              showCheckmark: false,
+                              selectedColor: AppConfig.brandRed.withValues(alpha: .12),
+                              labelStyle: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: quantity == n
+                                    ? AppConfig.brandRed
+                                    : AppConfig.ink,
+                              ),
+                              onSelected: (_) =>
+                                  setDialogState(() => quantity = n),
+                            ),
+                          ),
+                        )
+                        .toList(),
                   ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: [5, 10, 15]
-                    .map((n) => ActionChip(
-                          label: Text('$n'),
-                          onPressed: () => setDialogState(() => quantity = n),
-                        ))
-                    .toList(),
-              ),
-              const SizedBox(height: 12),
-              // Cards he already has in hand can go with the same request.
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppConfig.brandRed,
-                    side: const BorderSide(color: AppConfig.brandRed),
-                  ),
-                  icon: const Icon(Icons.qr_code_scanner, size: 18),
-                  label: Text(scanned.isEmpty
-                      ? 'Scan cards I already have'
-                      : 'Scanned: ${scanned.length} card(s)'),
-                  onPressed: () async {
+                ),
+
+                const SizedBox(height: 16),
+                const Divider(height: 1),
+
+                // ---- cards he already holds ------------------------------
+                InkWell(
+                  onTap: () async {
                     final value = await Navigator.push<String>(
                       context,
                       MaterialPageRoute(builder: (_) => const _RescanPage()),
@@ -2706,21 +2760,74 @@ class _MeTabState extends State<MeTab> {
                     if (value == null) return;
                     setDialogState(() => scanned.add(value));
                   },
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF6F7F9),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: const Icon(Icons.qr_code_scanner,
+                              size: 18, color: AppConfig.muted),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Cards I already have',
+                                  style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600)),
+                              Text(
+                                scanned.isEmpty
+                                    ? 'Scan them so they can be approved'
+                                    : '${scanned.length} scanned',
+                                style: const TextStyle(
+                                    fontSize: 11.5, color: AppConfig.muted),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.chevron_right,
+                            size: 20, color: AppConfig.muted),
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ],
+
+                const Divider(height: 1),
+
+                // ---- actions ---------------------------------------------
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppConfig.brandRed,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 12),
+                        ),
+                        onPressed: () => Navigator.pop(dialogContext, true),
+                        child: const Text('Send request'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(backgroundColor: AppConfig.brandRed),
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Send request'),
-            ),
-          ],
         ),
       ),
     );
