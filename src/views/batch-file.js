@@ -11,7 +11,7 @@
  * yields ready-made pairs, which is better than deriving them.
  */
 
-export const IMSI_RE = /^\d{14,15}$/;
+export const IMSI_RE = /^\d{15}$/;
 export const ICCID_RE = /^\d{19,22}$/;
 
 const clean = (value) => String(value ?? '').replace(/[^\d]/g, '');
