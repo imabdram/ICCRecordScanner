@@ -2213,24 +2213,15 @@ class _MeTabState extends State<MeTab> {
     final selected = <String>{};
     final search = TextEditingController();
 
-    String statusLabel(Map<String, dynamic> c) {
-      final status = (c['status'] as String?) ?? '';
-      final holder = (c['holder_name'] as String?) ?? '';
-      if (holder.isNotEmpty) {
-        return 'with $holder';
-      }
-      if (status == 'registered') return 'scanned';
-      if (status == 'issued') return 'assigned';
-      return status.isEmpty ? 'not assigned' : status;
-    }
-
     final result = await showDialog<List<String>>(
       context: context,
       builder: (dialogContext) => Dialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 30),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        clipBehavior: Clip.antiAlias,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460, maxHeight: 640),
+          constraints: const BoxConstraints(maxWidth: 460, maxHeight: 620),
           child: StatefulBuilder(
             builder: (dialogContext, setDialogState) {
               final term = search.text.trim();
@@ -2244,135 +2235,255 @@ class _MeTabState extends State<MeTab> {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // header
+                  // ---- title -------------------------------------------------
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 18, 12, 6),
+                    padding: const EdgeInsets.fromLTRB(18, 16, 8, 8),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(title,
-                                  style: const TextStyle(
-                                      fontSize: 17, fontWeight: FontWeight.w700)),
-                              Text('${cards.length} card(s) to choose from',
-                                  style: const TextStyle(
-                                      fontSize: 12, color: AppConfig.muted)),
+                              Text(
+                                title,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${visible.length} of ${cards.length} card(s)',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppConfig.muted,
+                                ),
+                              ),
                             ],
                           ),
                         ),
                         IconButton(
-                          icon: const Icon(Icons.close),
+                          visualDensity: VisualDensity.compact,
+                          icon: const Icon(Icons.close, size: 20),
                           onPressed: () => Navigator.pop(dialogContext),
                         ),
                       ],
                     ),
                   ),
-                  // scan + search
+
+                  // ---- search + scan ----------------------------------------
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppConfig.brandRed,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                            ),
-                            icon: const Icon(Icons.qr_code_scanner, size: 20),
-                            label: Text(
-                              selected.isEmpty
-                                  ? 'Scan a card'
-                                  : 'Scan a card · ${selected.length} picked',
-                              style: const TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                            onPressed: () async {
-                              final scanned = await Navigator.push<String>(
-                                context,
-                                MaterialPageRoute(builder: (_) => const _RescanPage()),
-                              );
-                              if (scanned == null) return;
-                              setDialogState(() => selected.add(scanned));
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: search,
-                          decoration: InputDecoration(
-                            hintText: 'Search ICCID or IMSI',
-                            prefixIcon: const Icon(Icons.search),
-                            isDense: true,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          onChanged: (_) => setDialogState(() {}),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                    ),
-                  ),
-                  // list
-                  Flexible(
-                    child: visible.isEmpty
-                        ? const Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text('No card matches that'),
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.symmetric(horizontal: 10),
-                            itemCount: visible.length,
-                            separatorBuilder: (_, __) => const Divider(height: 1),
-                            itemBuilder: (_, i) {
-                              final c = visible[i];
-                              final id = (c['iccid'] ?? c['imsi']) as String;
-                              final on = selected.contains(id);
-                              return CheckboxListTile(
-                                value: on,
-                                dense: true,
-                                controlAffinity: ListTileControlAffinity.leading,
-                                title: Text(id,
-                                    style: const TextStyle(
-                                      fontFamily: 'monospace',
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w600,
-                                    )),
-                                subtitle: Row(
-                                  children: [
-                                    Text((c['imsi'] ?? '') as String,
-                                        style: const TextStyle(
-                                            fontFamily: 'monospace', fontSize: 11.5)),
-                                    const SizedBox(width: 8),
-                                    Text(statusLabel(c),
-                                        style: const TextStyle(
-                                            fontSize: 11.5, color: AppConfig.muted)),
-                                  ],
-                                ),
-                                onChanged: (v) => setDialogState(() {
-                                  if (v == true) {
-                                    selected.add(id);
-                                  } else {
-                                    selected.remove(id);
-                                  }
-                                }),
-                              );
-                            },
-                          ),
-                  ),
-                  // footer
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            '${selected.length} selected',
-                            style: const TextStyle(color: AppConfig.muted),
+                          child: SizedBox(
+                            height: 42,
+                            child: TextField(
+                              controller: search,
+                              style: const TextStyle(fontSize: 13.5),
+                              decoration: InputDecoration(
+                                hintText: 'Search ICCID or IMSI',
+                                hintStyle: const TextStyle(fontSize: 13),
+                                prefixIcon:
+                                    const Icon(Icons.search, size: 18),
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                                filled: true,
+                                fillColor: const Color(0xFFF6F7F9),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFE3E8EE)),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                  borderSide: const BorderSide(
+                                      color: Color(0xFFE3E8EE)),
+                                ),
+                              ),
+                              onChanged: (_) => setDialogState(() {}),
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
+                        SizedBox(
+                          height: 42,
+                          width: 42,
+                          child: IconButton.filled(
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppConfig.brandRed,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            tooltip: 'Scan a card',
+                            icon: const Icon(Icons.qr_code_scanner, size: 20),
+                            onPressed: () async {
+                              final scanned = await Navigator.push<String>(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => const _RescanPage()),
+                              );
+                              if (scanned == null) return;
+                              setDialogState(() {
+                                selected.add(scanned);
+                                search.clear();
+                              });
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const Divider(height: 1),
+
+                  // ---- rows --------------------------------------------------
+                  Flexible(
+                    child: visible.isEmpty
+                        ? const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 30),
+                            child: Text('No card matches that',
+                                style: TextStyle(color: AppConfig.muted)),
+                          )
+                        : ListView.builder(
+                            padding: EdgeInsets.zero,
+                            itemCount: visible.length,
+                            itemBuilder: (_, i) {
+                              final c = visible[i];
+                              final id =
+                                  (c['iccid'] ?? c['imsi']) as String;
+                              final imsi = (c['imsi'] ?? '') as String;
+                              final holder =
+                                  (c['holder_name'] ?? '') as String;
+                              final on = selected.contains(id);
+                              return InkWell(
+                                onTap: () => setDialogState(() {
+                                  if (on) {
+                                    selected.remove(id);
+                                  } else {
+                                    selected.add(id);
+                                  }
+                                }),
+                                child: Container(
+                                  padding: const EdgeInsets.fromLTRB(
+                                      14, 10, 14, 10),
+                                  decoration: const BoxDecoration(
+                                    border: Border(
+                                      bottom: BorderSide(
+                                          color: Color(0xFFF1F4F7)),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 24,
+                                        height: 24,
+                                        child: Checkbox(
+                                          value: on,
+                                          visualDensity:
+                                              VisualDensity.compact,
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize
+                                                  .shrinkWrap,
+                                          activeColor:
+                                              AppConfig.brandRed,
+                                          onChanged: (v) =>
+                                              setDialogState(() {
+                                            if (v == true) {
+                                              selected.add(id);
+                                            } else {
+                                              selected.remove(id);
+                                            }
+                                          }),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              id,
+                                              maxLines: 1,
+                                              overflow:
+                                                  TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontFamily: 'monospace',
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            if (imsi.isNotEmpty)
+                                              Padding(
+                                                padding: const EdgeInsets
+                                                    .only(top: 2),
+                                                child: Text(
+                                                  imsi,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontFamily: 'monospace',
+                                                    fontSize: 11,
+                                                    color: AppConfig.muted,
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (holder.isNotEmpty)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                              left: 8),
+                                          child: Container(
+                                            padding:
+                                                const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color:
+                                                  const Color(0xFFF6F7F9),
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                            ),
+                                            child: Text(
+                                              'with $holder',
+                                              style: const TextStyle(
+                                                fontSize: 10.5,
+                                                color: AppConfig.muted,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+
+                  // ---- footer ------------------------------------------------
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    child: Row(
+                      children: [
+                        Text(
+                          selected.isEmpty
+                              ? 'Nothing selected'
+                              : '${selected.length} selected',
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppConfig.muted,
+                          ),
+                        ),
+                        const Spacer(),
                         TextButton(
                           onPressed: () => Navigator.pop(dialogContext),
                           child: const Text('Cancel'),
@@ -2380,13 +2491,19 @@ class _MeTabState extends State<MeTab> {
                         const SizedBox(width: 6),
                         FilledButton(
                           style: FilledButton.styleFrom(
-                              backgroundColor: AppConfig.brandRed),
+                            backgroundColor: AppConfig.brandRed,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 18, vertical: 10),
+                          ),
                           onPressed: selected.isEmpty
                               ? null
-                              : () => Navigator.pop(dialogContext, selected.toList()),
-                          child: Text(selected.length <= 1
-                              ? 'Use card'
-                              : 'Use ${selected.length}'),
+                              : () =>
+                                  Navigator.pop(dialogContext, selected.toList()),
+                          child: Text(
+                            selected.length <= 1
+                                ? 'Use card'
+                                : 'Use ${selected.length}',
+                          ),
                         ),
                       ],
                     ),
@@ -2547,7 +2664,7 @@ class _MeTabState extends State<MeTab> {
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
-                children: [10, 25, 50]
+                children: [5, 10, 15]
                     .map((n) => ActionChip(
                           label: Text('$n'),
                           onPressed: () => setDialogState(() => quantity = n),
@@ -2902,9 +3019,17 @@ class _MeTabState extends State<MeTab> {
                             style: const TextStyle(
                                 fontSize: 11.5, color: AppConfig.muted)),
                     ],
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
                       children: [
+                        OutlinedButton(
+                          onPressed: _busy
+                              ? null
+                              : () => _reviewCard(r['id'] as String, false),
+                          child: const Text('Reject'),
+                        ),
+                        const SizedBox(width: 8),
                         FilledButton(
                           style: FilledButton.styleFrom(
                               backgroundColor: AppConfig.brandRed),
@@ -2912,13 +3037,6 @@ class _MeTabState extends State<MeTab> {
                               ? null
                               : () => _reviewCard(r['id'] as String, true),
                           child: const Text('Approve'),
-                        ),
-                        const SizedBox(width: 8),
-                        OutlinedButton(
-                          onPressed: _busy
-                              ? null
-                              : () => _reviewCard(r['id'] as String, false),
-                          child: const Text('Reject'),
                         ),
                       ],
                     ),
