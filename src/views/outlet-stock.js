@@ -158,6 +158,7 @@ export function outletStockPanel({ profile, onChanged = null }) {
     countLabel.textContent = `${total} card(s) in the pool`;
 
     slot.replaceChildren(
+      ...[
       table(
         [
           { label: 'ICCID', value: (r) => h('span', { class: 'mono cell-strong' }, r.iccid ?? '—') },
@@ -182,6 +183,7 @@ export function outletStockPanel({ profile, onChanged = null }) {
         'The pool is empty — every card is assigned.',
       ),
       rows.length ? pager : null,
+      ].filter(Boolean),
     );
   };
 
