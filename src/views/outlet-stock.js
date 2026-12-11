@@ -92,19 +92,26 @@ export function outletStockPanel({ profile, onChanged = null }) {
                   const out = await issueStockByIdentifiers(rep.user_id, [key]);
                   const issued = Number(out?.issued ?? 0);
                   overlay.remove();
+                  // Say exactly why nothing moved; "not yours" and "locked" are
+                  // different problems and the server reports them separately.
+                  const reasons = [
+                    out?.not_yours?.length ? `${out.not_yours.length} not yours to give` : '',
+                    out?.locked?.length ? `${out.locked.length} already with a rep` : '',
+                    out?.missing?.length ? `${out.missing.length} not in stock` : '',
+                  ].filter(Boolean);
                   status.replaceChildren(
                     banner(
                       issued > 0 ? 'ok' : 'error',
                       issued > 0
                         ? 'Assigned to ' + (rep.full_name || rep.username)
-                        : 'Not assigned — the card may have left the pool.',
+                        : 'Not assigned' + (reasons.length ? ' — ' + reasons.join(', ') : '.'),
                     ),
                   );
                   await load(page);
                   onChanged?.();
                 } catch (error) {
                   button.disabled = false;
-                  banner('error', errorText(error));
+                  overlay.append(banner('error', errorText(error)));
                 }
               },
             },
