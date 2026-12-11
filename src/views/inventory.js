@@ -619,7 +619,12 @@ export async function renderInventory(root, { profile }) {
             const iccids = [];
             if (made > 0) {
               // A file with both columns wins; otherwise derive ICCID from IMSI.
-              const fromFile = picker.collectPairs();
+              // A malformed pair (an IMSI sitting in the ICCID column, say) must
+              // not stop the rest being derived.
+              const fromFile = picker.collectPairs().filter(
+                (pair) =>
+                  /^[0-9]{18,22}$/.test(pair.iccid) && /^[0-9]{10,17}$/.test(pair.imsi),
+              );
               const pairs = fromFile.length
                 ? fromFile
                 : actualKind === 'imsi'

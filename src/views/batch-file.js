@@ -64,7 +64,9 @@ export function parseBatchRows(rows) {
       iccid = cells.find((c) => ICCID_RE.test(c)) ?? '';
     }
 
-    if (imsi && iccid) pairs.push({ imsi, iccid });
+    // A pair is only useful when each side is the right shape: a 15-digit value in
+    // the ICCID column is an IMSI, not a pairing.
+    if (IMSI_RE.test(imsi) && ICCID_RE.test(iccid)) pairs.push({ imsi, iccid });
     const preferred = iccid || imsi;
     if (!preferred) continue;
     if (seen.has(preferred)) {
