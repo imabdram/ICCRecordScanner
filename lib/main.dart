@@ -1807,13 +1807,25 @@ class NewRecordPage extends StatefulWidget {
 
 class _NewRecordPageState extends State<NewRecordPage> {
   late final TextEditingController _iccid =
-      TextEditingController(text: widget.initialIccid ?? '');
+      TextEditingController(text: widget.initialIccid ?? '')
+        ..addListener(() {
+          if (mounted) setState(() {});
+        });
   final _name = TextEditingController();
   final _primary = TextEditingController();
   final _secondary = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _saving = false;
   String? _error;
+
+  /// A verdict while typing, so a wrong length is visible before Save.
+  String? get _iccidHelper {
+    final text = Validators.digits(_iccid.text);
+    if (text.isEmpty) return null;
+    if (Validators.iccid(text) == null) return 'Looks right · ${text.length} digits';
+    if (text.length < 19) return '${text.length} of 20 digits so far';
+    return null;
+  }
 
   @override
   void dispose() {
@@ -1936,13 +1948,13 @@ class _NewRecordPageState extends State<NewRecordPage> {
               controller: _iccid,
               keyboard: TextInputType.number,
               hint: '8925...',
-              helper: 'Edit it, or tap the icon to scan again',
               trailing: IconButton(
                 tooltip: 'Scan again',
                 icon: const Icon(Icons.qr_code_scanner, size: 20),
                 onPressed: _rescan,
               ),
               validator: (v) => Validators.iccid(v ?? ''),
+              helper: _iccidHelper ?? 'Edit it, or tap the icon to scan again',
             ),
             _LabeledField(
               label: 'CUSTOMER NAME',
@@ -2436,30 +2448,32 @@ class _MeTabState extends State<MeTab> {
                                           ],
                                         ),
                                       ),
-                                      if (holder.isNotEmpty)
-                                        Padding(
-                                          padding: const EdgeInsets.only(
-                                              left: 8),
-                                          child: Container(
-                                            padding:
-                                                const EdgeInsets.symmetric(
-                                                    horizontal: 8,
-                                                    vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color:
-                                                  const Color(0xFFF6F7F9),
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-                                            ),
-                                            child: Text(
-                                              'with $holder',
-                                              style: const TextStyle(
-                                                fontSize: 10.5,
-                                                color: AppConfig.muted,
-                                              ),
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(left: 8),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: holder.isEmpty
+                                                ? const Color(0xFFFFF3F3)
+                                                : const Color(0xFFF6F7F9),
+                                            borderRadius:
+                                                BorderRadius.circular(20),
+                                          ),
+                                          child: Text(
+                                            holder.isEmpty
+                                                ? 'in the pool'
+                                                : 'with $holder',
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              color: holder.isEmpty
+                                                  ? AppConfig.brandRed
+                                                  : AppConfig.muted,
                                             ),
                                           ),
                                         ),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -2896,8 +2910,88 @@ class _MeTabState extends State<MeTab> {
             ),
           ),
           const SizedBox(height: 14),
+          if (widget.profile.role == 'team_leader')
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE3E8EE)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Your team',
+                        style: TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('$_pool',
+                                  style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700)),
+                              const Text('cards in the outlet pool',
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppConfig.muted)),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${_pendingCards.length + _pendingDeletes.length}',
+                                  style: const TextStyle(
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w700)),
+                              const Text('waiting for your decision',
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: AppConfig.muted)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const Text('Inventory',
               style: TextStyle(fontSize: 12, color: AppConfig.muted)),
+          if ((_summary.lastIssue ?? 0) > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0F7FF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFD6E7FB)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.card_giftcard,
+                        size: 18, color: Color(0xFF1F6FEB)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'You were given ${_summary.lastIssue} card(s) — ready to scan',
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (_takenByOthers.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
