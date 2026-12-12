@@ -1224,6 +1224,67 @@ class StockService {
     }
   }
 
+  /// Issue identifiers to a rep. Returns how many moved.
+  Future<int> issueStockBy(String repId, List<String> identifiers) async {
+    final client = Supabase.instance.client;
+    final result = await client.rpc('issue_stock_by_identifier', params: {
+      'p_to_user': repId,
+      'p_identifiers': identifiers,
+      'p_reason': null,
+    });
+    final map = (result as Map?)?.cast<String, dynamic>() ?? {};
+    return (map['issued'] as num?)?.toInt() ?? 0;
+  }
+
+  /// Add cards that were never in inventory to my outlet stock.
+  Future<Map<String, dynamic>> leaderAddToStock(List<String> ids) async {
+    final client = Supabase.instance.client;
+    final result = await client.rpc('leader_add_to_stock', params: {
+      'p_identifiers': ids,
+    });
+    return (result as Map?)?.cast<String, dynamic>() ?? {};
+  }
+
+  /// The cards of the most recent assignment.
+  Future<List<Map<String, dynamic>>> lastIssueCards() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return const [];
+    try {
+      final rows = await client.rpc('last_issue_cards');
+      return (rows as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The reps this leader may give cards to.
+  Future<List<Map<String, dynamic>>> myReps() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return const [];
+    try {
+      final rows = await client.rpc('my_team_reps');
+      return (rows as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Cards this caller may hand out, for the assign screen.
+  Future<List<Map<String, dynamic>>> assignableCards({int limit = 60}) async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return const [];
+    try {
+      final rows = await client.rpc('available_stock', params: {
+        'p_term': null,
+        'p_limit': limit,
+        'p_offset': 0,
+      });
+      return (rows as List).cast<Map<String, dynamic>>();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   /// Scans waiting in Reconciliation, for leaders.
   Future<int> reconciliationCount() async {
     final client = Supabase.instance.client;
@@ -2660,6 +2721,327 @@ class _MeTabState extends State<MeTab> {
     }
   }
 
+  /// A plain list of cards behind a tile.
+  Future<void> _showCardList(String title, String mode) async {
+    final rows = mode == 'last'
+        ? await StockService.instance.lastIssueCards()
+        : await StockService.instance.cardsFor('return');
+    if (!mounted) return;
+    if (rows.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(mode == 'last'
+              ? 'No assignment recorded yet'
+              : 'You are not holding an unscanned card'),
+        ),
+      );
+      return;
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 40),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440, maxHeight: 560),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title,
+                              style: const TextStyle(
+                                  fontSize: 16, fontWeight: FontWeight.w700)),
+                          Text('${rows.length} card(s)',
+                              style: const TextStyle(
+                                  fontSize: 12, color: AppConfig.muted)),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close, size: 20),
+                      onPressed: () => Navigator.pop(dialogContext),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Flexible(
+                child: ListView.builder(
+                  padding: EdgeInsets.zero,
+                  itemCount: rows.length,
+                  itemBuilder: (_, i) {
+                    final row = rows[i];
+                    final iccid = (row['iccid'] ?? '') as String;
+                    final imsi = (row['imsi'] ?? '') as String;
+                    return Container(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                            bottom: BorderSide(color: Color(0xFFF1F4F7))),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(iccid,
+                              style: const TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600)),
+                          if (imsi.isNotEmpty)
+                            Text(imsi,
+                                style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 11,
+                                    color: AppConfig.muted)),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Leader: hand cards from the outlet stock to a rep.
+  Future<void> _assignToRep() async {
+    final reps = await StockService.instance.myReps();
+    final cards = await StockService.instance.assignableCards();
+    if (!mounted) return;
+    if (reps.isEmpty || cards.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Nothing to assign: no rep, or no card in the stock')),
+      );
+      return;
+    }
+
+    var repId = reps.first['user_id'] as String;
+    final chosen = <String>{};
+    final messenger = ScaffoldMessenger.of(context);
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => Dialog(
+          backgroundColor: Colors.white,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 30),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460, maxHeight: 620),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 8, 6),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Assign cards',
+                            style: TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w700)),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed: () => Navigator.pop(dialogContext),
+                      ),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: DropdownButtonFormField<String>(
+                    initialValue: repId,
+                    decoration: InputDecoration(
+                      labelText: 'Rep',
+                      isDense: true,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    items: reps
+                        .map((r) => DropdownMenuItem(
+                              value: r['user_id'] as String,
+                              child: Text((r['full_name'] ?? r['username']) as String,
+                                  style: const TextStyle(fontSize: 13)),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setDialogState(() => repId = v ?? repId),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                const Divider(height: 1),
+                Flexible(
+                  child: ListView.builder(
+                    padding: EdgeInsets.zero,
+                    itemCount: cards.length,
+                    itemBuilder: (_, i) {
+                      final card = cards[i];
+                      final iccid = (card['iccid'] ?? card['imsi'] ?? '') as String;
+                      final on = chosen.contains(iccid);
+                      return InkWell(
+                        onTap: () => setDialogState(() {
+                          if (on) {
+                            chosen.remove(iccid);
+                          } else {
+                            chosen.add(iccid);
+                          }
+                        }),
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                          decoration: const BoxDecoration(
+                            border: Border(
+                                bottom: BorderSide(color: Color(0xFFF1F4F7))),
+                          ),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: Checkbox(
+                                  value: on,
+                                  visualDensity: VisualDensity.compact,
+                                  activeColor: AppConfig.brandRed,
+                                  onChanged: (v) => setDialogState(() {
+                                    if (v == true) {
+                                      chosen.add(iccid);
+                                    } else {
+                                      chosen.remove(iccid);
+                                    }
+                                  }),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(iccid,
+                                    style: const TextStyle(
+                                        fontFamily: 'monospace', fontSize: 12.5)),
+                              ),
+                              Text((card['outlet_name'] ?? '') as String,
+                                  style: const TextStyle(
+                                      fontSize: 10.5, color: AppConfig.muted)),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  child: Row(
+                    children: [
+                      Text('${chosen.length} selected',
+                          style: const TextStyle(
+                              fontSize: 12.5, color: AppConfig.muted)),
+                      const Spacer(),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                            backgroundColor: AppConfig.brandRed),
+                        onPressed: chosen.isEmpty
+                            ? null
+                            : () async {
+                                final ids = chosen.toList();
+                                Navigator.pop(dialogContext);
+                                setState(() => _busy = true);
+                                try {
+                                  final n = await StockService.instance
+                                      .issueStockBy(repId, ids);
+                                  messenger.showSnackBar(SnackBar(
+                                      content: Text('$n card(s) assigned')));
+                                  await _load();
+                                } catch (error) {
+                                  messenger.showSnackBar(SnackBar(
+                                      content: Text(error
+                                          .toString()
+                                          .replaceFirst('Exception: ', ''))));
+                                } finally {
+                                  if (mounted) setState(() => _busy = false);
+                                }
+                              },
+                        child: const Text('Assign'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Leader: scan cards that inventory has never seen, into the outlet stock.
+  Future<void> _addToStockByScan() async {
+    final messenger = ScaffoldMessenger.of(context);
+    var added = 0;
+    var scanning = true;
+
+    while (scanning) {
+      if (!mounted) return;
+      final value = await Navigator.push<String>(
+        context,
+        MaterialPageRoute(builder: (_) => const _RescanPage()),
+      );
+      if (value == null) break;
+      try {
+        final out = await StockService.instance.leaderAddToStock([value]);
+        final n = (out['added'] as num?)?.toInt() ?? 0;
+        final already = (out['already'] as List?)?.length ?? 0;
+        added += n;
+        messenger.showSnackBar(SnackBar(
+          content: Text(n > 0
+              ? '$value added to your stock'
+              : already > 0
+                  ? '$value was already in the system'
+                  : '$value could not be added'),
+        ));
+      } catch (error) {
+        messenger.showSnackBar(SnackBar(
+            content: Text(error.toString().replaceFirst('Exception: ', ''))));
+      }
+
+      if (!mounted) return;
+      scanning = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text('$added card(s) added'),
+              content: const Text('Scan another card?'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Done'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                      backgroundColor: AppConfig.brandRed),
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Scan another'),
+                ),
+              ],
+            ),
+          ) ??
+          false;
+    }
+
+    if (mounted && added > 0) await _load();
+  }
+
   // ------------------------------------------------------------- requests --
   Future<void> _requestCards() async {
     final choice = await showModalBottomSheet<String>(
@@ -3022,8 +3404,11 @@ class _MeTabState extends State<MeTab> {
   Widget build(BuildContext context) {
     final p = widget.profile;
 
-    Widget stat(String label, int value) => Expanded(
-          child: Container(
+    Widget stat(String label, int value, {VoidCallback? onTap}) => Expanded(
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
             margin: const EdgeInsets.all(4),
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(
@@ -3039,7 +3424,11 @@ class _MeTabState extends State<MeTab> {
                 Text(label,
                     style: const TextStyle(
                         fontSize: 11, color: AppConfig.muted)),
+                if (onTap != null)
+                  const Text('tap to see',
+                      style: TextStyle(fontSize: 9, color: AppConfig.brandRed)),
               ],
+            ),
             ),
           ),
         );
@@ -3245,10 +3634,12 @@ class _MeTabState extends State<MeTab> {
             ),
           Row(children: [
             stat('Given', _summary.assigned),
-            stat('Last issue', _summary.lastIssue ?? 0),
+            stat('Last issue', _summary.lastIssue ?? 0,
+                onTap: () => _showCardList('Cards from your last issue', 'last')),
           ]),
           Row(children: [
-            stat('Remaining', _summary.remaining),
+            stat('Remaining', _summary.remaining,
+                onTap: () => _showCardList('Cards in your hand', 'held')),
             stat('Scanned', _summary.registered),
           ]),
           Row(children: [
@@ -3272,6 +3663,13 @@ class _MeTabState extends State<MeTab> {
                 action(Icons.close, 'Report a damaged card', () => _report('damaged')),
                 action(Icons.undo, 'Return a card', () => _report('returned')),
                 action(Icons.add_card, 'Request cards', _requestCards),
+          if (widget.profile.role == 'team_leader' ||
+              widget.profile.role == 'supervisor')
+            action(Icons.person_add_alt_1, 'Assign cards to a rep', _assignToRep),
+          if (widget.profile.role == 'team_leader' ||
+              widget.profile.role == 'supervisor')
+            action(Icons.inventory_2_outlined, 'Add uncounted cards to stock',
+                _addToStockByScan),
               ],
             ),
           ),
