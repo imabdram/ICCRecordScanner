@@ -1442,9 +1442,10 @@ class StockService {
         params: {'p_request': id, 'p_approve': approve});
   }
 
-  Future<void> reviewCardRequest(String id, bool approve) async {
-    await Supabase.instance.client.rpc('review_card_request',
+  Future<Map<String, dynamic>> reviewCardRequest(String id, bool approve) async {
+    final result = await Supabase.instance.client.rpc('review_card_request',
         params: {'p_request': id, 'p_approve': approve});
+    return (result as Map?)?.cast<String, dynamic>() ?? {};
   }
 
   /// The rep's own requests, newest first.
@@ -3368,10 +3369,17 @@ class _MeTabState extends State<MeTab> {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await StockService.instance.reviewCardRequest(id, approve);
-      messenger.showSnackBar(
-        SnackBar(content: Text(approve ? 'Approved' : 'Rejected')),
-      );
+      final out = await StockService.instance.reviewCardRequest(id, approve);
+      final assigned = (out['assigned'] as num?)?.toInt() ?? 0;
+      final adopted = (out['adopted'] as num?)?.toInt() ?? 0;
+      final text = !approve
+          ? 'Rejected'
+          : assigned == 0
+              ? 'Approved — nothing was assigned'
+              : adopted > 0
+                  ? 'Approved · $assigned card(s) assigned ($adopted added to stock)'
+                  : 'Approved · $assigned card(s) assigned';
+      messenger.showSnackBar(SnackBar(content: Text(text)));
       await _load();
     } catch (error) {
       messenger.showSnackBar(SnackBar(
