@@ -1521,7 +1521,9 @@ class _ScannerTabState extends State<ScannerTab> {
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
-          title: const Text('This card is not yours'),
+          title: Text(
+            other.unknown ? 'This card is not in stock' : 'This card is not yours',
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1565,6 +1567,15 @@ class _ScannerTabState extends State<ScannerTab> {
         setState(() => _busy = false);
         await _camera.start();
         return;
+      }
+
+      if (other.unknown) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(
+            content: Text('Sent to your team leader to add this card to stock'),
+            duration: Duration(seconds: 3),
+          ));
       }
     }
 

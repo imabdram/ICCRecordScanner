@@ -1,5 +1,5 @@
 import { banner, h, pill, table, errorText } from '../ui.js';
-import { fetchCardRequests, reviewCardRequest } from '../data.js';
+import { adoptScan, fetchCardRequests, fetchStockUnassigned, reviewCardRequest } from '../data.js';
 
 const STATUS_TONE = { pending: 'neutral', approved: 'ok', rejected: 'off' };
 
@@ -221,5 +221,74 @@ export async function renderRequests(root, { profile, go }) {
     ),
   );
 
+  // A rep scanned a card inventory has never seen. One click creates it, gives it
+  // to him and registers it.
+  const missing = h('div', {});
+  (async () => {
+    try {
+      const rows = (await fetchStockUnassigned()).filter((r) => !r.unit_status);
+      if (!rows.length) return;
+      missing.replaceChildren(
+        h(
+          'section',
+          { class: 'panel', style: { marginBottom: '16px' } },
+          h('h2', { style: { margin: '0 0 4px' } }, 'Scanned, not in stock'),
+          h(
+            'p',
+            { class: 'sub', style: { marginTop: '0' } },
+            'Add to stock creates the card, gives it to the rep and registers it.',
+          ),
+          table(
+            [
+              { label: 'ICCID', value: (r) => h('span', { class: 'mono cell-strong' }, r.iccid) },
+              { label: 'Scanned by', value: (r) => r.sales_rep_name ?? '—' },
+              {
+                label: 'When',
+                value: (r) =>
+                  r.created_at ? new Date(r.created_at).toLocaleString() : '—',
+              },
+              {
+                label: '',
+                value: (r) =>
+                  h(
+                    'button',
+                    {
+                      class: 'btn secondary sm',
+                      type: 'button',
+                      onclick: async (event) => {
+                        const button = event.currentTarget;
+                        button.disabled = true;
+                        try {
+                          const out = await adoptScan(r.iccid);
+                          missing.replaceChildren(
+                            banner(
+                              'ok',
+                              out.adopted
+                                ? r.iccid + ' added and registered to ' + out.rep
+                                : r.iccid + ' was already his card',
+                            ),
+                          );
+                          await load();
+                        } catch (error) {
+                          button.disabled = false;
+                          missing.replaceChildren(banner('error', errorText(error)));
+                        }
+                      },
+                    },
+                    'Add to stock',
+                  ),
+              },
+            ],
+            rows,
+            'Nothing waiting.',
+          ),
+        ),
+      );
+    } catch (_) {
+      // leave it empty
+    }
+  })();
+
+  main.append(missing);
   root.replaceChildren(main);
 }
