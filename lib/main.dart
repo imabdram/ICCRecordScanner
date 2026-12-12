@@ -3179,11 +3179,6 @@ class _MeTabState extends State<MeTab> {
                 ),
               ),
             ),
-          if (widget.profile.role == 'team_leader')
-            Row(children: [
-              stat('Outlet cards', _pool),
-              const Spacer(),
-            ]),
           Row(children: [
             stat('Given', _summary.assigned),
             stat('Last issue', _summary.lastIssue ?? 0),
