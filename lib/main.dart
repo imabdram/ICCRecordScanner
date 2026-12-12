@@ -1230,7 +1230,7 @@ class StockService {
     return totals.$1;
   }
 
-  /// (cards in the outlet pool, cards the reps hold)
+  /// (cards in the outlet stock, cards the reps hold)
   Future<(int, int)> outletTotals() async {
     final client = Supabase.instance.client;
     if (client.auth.currentSession == null) return (0, 0);
@@ -2476,7 +2476,7 @@ class _MeTabState extends State<MeTab> {
                                           ),
                                           child: Text(
                                             holder.isEmpty
-                                                ? 'in the pool'
+                                                ? 'in outlet stock'
                                                 : 'with $holder',
                                             style: TextStyle(
                                               fontSize: 10.5,
@@ -2579,7 +2579,7 @@ class _MeTabState extends State<MeTab> {
     if (ids.isEmpty) return;
     if (!mounted) return;
 
-    // A return needs nobody's approval: the card goes straight back to the pool
+    // A return needs nobody's approval: the card goes straight back to outlet stock
     // and the team leader sees it in the returns list.
     if (status == 'returned') {
       setState(() => _busy = true);
@@ -2587,7 +2587,7 @@ class _MeTabState extends State<MeTab> {
       try {
         await StockService.instance.reportCards(ids, 'returned', 'returned by the rep');
         messenger.showSnackBar(SnackBar(
-          content: Text('${ids.length} card(s) returned to the pool'),
+          content: Text('${ids.length} card(s) returned to outlet stock'),
         ));
         await _load();
       } catch (error) {

@@ -899,7 +899,7 @@ export async function renderInventory(root, { profile }) {
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
   if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
   entries.push(['writtenOff', 'Damaged / returned', writtenOffView]);
-  /** Returns: cards a rep handed back, and they are back in the pool. */
+  /** Returns: cards a rep handed back, and they are back in the outlet stock. */
   function returnsView() {
     const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading returns…'));
 
@@ -932,7 +932,7 @@ export async function renderInventory(root, { profile }) {
   }
 
   entries.push(['returns', 'Returns', returnsView]);
-  /** Region stock: what every outlet in the region is holding in its pool. */
+  /** Region stock: what every outlet in the region is holding in its outlet stock. */
   function regionStockView() {
     const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading the region…'));
     const status = h('div', { style: { marginBottom: '12px' } });
@@ -996,7 +996,7 @@ export async function renderInventory(root, { profile }) {
                 },
               ],
               rows,
-              'No pool card in your region yet.',
+              'No card in the region stock yet.',
             ),
           ),
         )

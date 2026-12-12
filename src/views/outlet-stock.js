@@ -8,7 +8,7 @@ const PAGE = 50;
  * without leaving the page.
  */
 export function outletStockPanel({ profile, onChanged = null }) {
-  const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading the pool…'));
+  const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading the outlet stock…'));
   const status = h('div', { style: { marginBottom: '12px' } });
   const countLabel = h('span', { class: 'hint' }, '');
 
@@ -155,7 +155,7 @@ export function outletStockPanel({ profile, onChanged = null }) {
       ),
     );
 
-    countLabel.textContent = `${total} card(s) in the pool`;
+    countLabel.textContent = `${total} card(s) in the outlet stock`;
 
     slot.replaceChildren(
       ...[
@@ -180,7 +180,7 @@ export function outletStockPanel({ profile, onChanged = null }) {
           },
         ],
         rows,
-        'The pool is empty — every card is assigned.',
+        'The outlet stock is empty — every card is assigned.',
       ),
       rows.length ? pager : null,
       ].filter(Boolean),
