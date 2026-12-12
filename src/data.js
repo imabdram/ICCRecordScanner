@@ -115,8 +115,15 @@ export async function fetchDeletions(limit = 300) {
  * in their zone, team leader in their outlet. A sales rep cannot delete at all,
  * including their own rows -- history is the office's to remove.
  */
-export async function deleteScan(scanId) {
-  unwrap(await supabase().from('scans').delete().eq('id', scanId));
+export async function deleteScan(scanId, reason = null) {
+  // The card must be released first, so this is a server function rather than a
+  // table delete: stock_registered_needs_scan refuses a registered card with no scan.
+  const { data, error } = await supabase().rpc('delete_scan', {
+    p_scan: scanId,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? {};
 }
 
 /**
