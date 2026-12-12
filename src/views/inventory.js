@@ -348,6 +348,77 @@ export async function renderInventory(root, { profile }) {
           label: 'When',
           value: (r) => (r.created_at ? new Date(r.created_at).toLocaleString() : '—'),
         },
+        {
+          label: 'Resolve',
+          value: (r) =>
+            h(
+              'div',
+              { class: 'row-actions' },
+              h(
+                'button',
+                {
+                  class: 'btn secondary sm',
+                  type: 'button',
+                  onclick: async (event) => {
+                    const button = event.currentTarget;
+                    if (
+                      !window.confirm(
+                        'Add ' +
+                          r.iccid +
+                          ' to stock, give it to ' +
+                          (r.sales_rep_name ?? 'the rep') +
+                          ' and register it?',
+                      )
+                    ) {
+                      return;
+                    }
+                    button.disabled = true;
+                    try {
+                      const out = await adoptScan(r.iccid);
+                      statusSlot.replaceChildren(
+                        banner(
+                          'ok',
+                          out.adopted
+                            ? r.iccid + ' added to stock and registered to ' + out.rep
+                            : r.iccid + ' was already his card',
+                        ),
+                      );
+                      await refreshLive();
+                    } catch (error) {
+                      button.disabled = false;
+                      statusSlot.replaceChildren(banner('error', errorText(error)));
+                    }
+                  },
+                },
+                'Add to stock',
+              ),
+              h(
+                'button',
+                {
+                  class: 'btn ghost sm',
+                  type: 'button',
+                  onclick: async (event) => {
+                    const why = window.prompt('Why is it not ours? (test, typo, duplicate…)');
+                    if (why === null) return;
+                    if (!why.trim()) return;
+                    const button = event.currentTarget;
+                    button.disabled = true;
+                    try {
+                      await dismissScan(r.scan_id, why.trim());
+                      statusSlot.replaceChildren(
+                        banner('ok', r.iccid + ' marked not ours — kept in the history'),
+                      );
+                      await refreshLive();
+                    } catch (error) {
+                      button.disabled = false;
+                      statusSlot.replaceChildren(banner('error', errorText(error)));
+                    }
+                  },
+                },
+                'Not our card',
+              ),
+            ),
+        },
       ],
       unassigned,
       'Nothing to reconcile — every scanned card was issued to the rep who scanned it.',

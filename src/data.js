@@ -692,3 +692,21 @@ export async function movePoolCard(identifier, outletId) {
   if (error) throw new Error(error.message);
   return data ?? {};
 }
+
+
+/** The card is real: create it from the scan, give it to the scanner, register it. */
+export async function adoptScan(iccid) {
+  const { data, error } = await supabase().rpc('adopt_scan', { p_iccid: iccid });
+  if (error) throw new Error(error.message);
+  return data ?? {};
+}
+
+/** Not our card: hide the scan from Reconciliation, keep it in the history. */
+export async function dismissScan(scanId, reason) {
+  const { data, error } = await supabase().rpc('dismiss_scan', {
+    p_scan: scanId,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? {};
+}
