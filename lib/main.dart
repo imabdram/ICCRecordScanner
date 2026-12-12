@@ -1226,14 +1226,23 @@ class StockService {
 
   /// Cards this outlet can hand out (holder null, tagged to the outlet).
   Future<int> outletPool() async {
+    final totals = await outletTotals();
+    return totals.$1;
+  }
+
+  /// (cards in the outlet pool, cards the reps hold)
+  Future<(int, int)> outletTotals() async {
     final client = Supabase.instance.client;
-    if (client.auth.currentSession == null) return 0;
+    if (client.auth.currentSession == null) return (0, 0);
     try {
       final result = await client.rpc('my_outlet_pool');
       final map = (result as Map?)?.cast<String, dynamic>();
-      return (map?['cards'] as num?)?.toInt() ?? 0;
+      return (
+        (map?['cards'] as num?)?.toInt() ?? 0,
+        (map?['issued_to_reps'] as num?)?.toInt() ?? 0,
+      );
     } catch (_) {
-      return 0;
+      return (0, 0);
     }
   }
 
@@ -2173,6 +2182,7 @@ class MeTab extends StatefulWidget {
 class _MeTabState extends State<MeTab> {
   StockSummary _summary = StockSummary.empty;
   int _pool = 0;
+  int _withReps = 0;
   List<Map<String, dynamic>> _takenByOthers = const [];
   List<Map<String, dynamic>> _requests = const [];
   List<Map<String, dynamic>> _pendingCards = const [];
@@ -2187,9 +2197,11 @@ class _MeTabState extends State<MeTab> {
 
   Future<void> _load() async {
     final summary = await StockService.instance.summary(widget.profile.userId);
-    final pool = widget.profile.role == 'team_leader'
-        ? await StockService.instance.outletPool()
-        : 0;
+    final totals = widget.profile.role == 'team_leader'
+        ? await StockService.instance.outletTotals()
+        : (0, 0);
+    final pool = totals.$1;
+    final withReps = totals.$2;
     final takenByOthers = await StockService.instance.scannedByOthers();
     final requests = await StockService.instance.myRequests();
     final pendingCards = await StockService.instance.pendingCardRequests();
@@ -2198,6 +2210,7 @@ class _MeTabState extends State<MeTab> {
       setState(() {
         _summary = summary;
         _pool = pool;
+        _withReps = withReps;
         _takenByOthers = takenByOthers;
         _requests = requests;
         // Orders are just a notification for the leader: he fills them from the
@@ -3064,26 +3077,32 @@ class _MeTabState extends State<MeTab> {
                             children: [
                               Text('$_pool',
                                   style: const TextStyle(
-                                      fontSize: 20,
+                                      fontSize: 22,
                                       fontWeight: FontWeight.w700)),
-                              const Text('cards in the outlet pool',
+                              const Text('Outlet cards',
                                   style: TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: 12,
                                       color: AppConfig.muted)),
                             ],
                           ),
                         ),
+                        Container(
+                          width: 1,
+                          height: 34,
+                          color: const Color(0xFFE3E8EE),
+                        ),
+                        const SizedBox(width: 16),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${_pendingCards.length + _pendingDeletes.length}',
+                              Text('$_withReps',
                                   style: const TextStyle(
-                                      fontSize: 20,
+                                      fontSize: 22,
                                       fontWeight: FontWeight.w700)),
-                              const Text('waiting for your decision',
+                              const Text('Issued to reps',
                                   style: TextStyle(
-                                      fontSize: 11.5,
+                                      fontSize: 12,
                                       color: AppConfig.muted)),
                             ],
                           ),

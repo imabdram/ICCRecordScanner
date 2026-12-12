@@ -146,7 +146,8 @@ export async function renderInventory(root, { profile }) {
   }
 
   function drawCards() {
-    const issued = reps.reduce((s, r) => s + Number(r.issued ?? 0), 0);
+    // cards a rep holds now: the view's 'held' column, not a field that does not exist
+    const issued = reps.reduce((s, r) => s + Number(r.held ?? 0), 0);
     const registered = reps.reduce((s, r) => s + Number(r.registered ?? 0), 0);
     const remaining = reps.reduce((s, r) => s + Number(r.remaining ?? 0), 0);
 
