@@ -718,3 +718,20 @@ export async function fetchReconciliationCount() {
   if (error) throw new Error(error.message);
   return Number(data ?? 0);
 }
+
+
+/** Add cards that were never in inventory to my outlet stock. */
+export async function leaderAddToStock(identifiers) {
+  const { data, error } = await supabase().rpc('leader_add_to_stock', {
+    p_identifiers: identifiers,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? {};
+}
+
+/** The cards of the most recent assignment to me. */
+export async function fetchLastIssueCards() {
+  const { data, error } = await supabase().rpc('last_issue_cards');
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}

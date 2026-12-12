@@ -1,5 +1,10 @@
 import { banner, errorText, h, table } from '../ui.js';
-import { fetchOutletStock, fetchRepStockStats, issueStockByIdentifiers } from '../data.js';
+import {
+  fetchOutletStock,
+  fetchRepStockStats,
+  issueStockByIdentifiers,
+  leaderAddToStock,
+} from '../data.js';
 
 const PAGE = 50;
 
@@ -200,6 +205,103 @@ export function outletStockPanel({ profile, onChanged = null }) {
 
   load(0);
 
+  /** Cards the leader holds that inventory has never seen. */
+  const addCards = () => {
+    const input = h('textarea', {
+      class: 'mono-input paste-list',
+      rows: 5,
+      placeholder: 'One ICCID per line (or separated by commas):\n89252637900010595001',
+    });
+    const feedback = h('div', { style: { marginTop: '8px' } });
+
+    const overlay = h(
+      'div',
+      {
+        class: 'modal-overlay',
+        onclick: (event) => {
+          if (event.target === overlay) overlay.remove();
+        },
+      },
+      h(
+        'div',
+        { class: 'modal', role: 'dialog', 'aria-modal': 'true' },
+        h(
+          'div',
+          { class: 'modal-head' },
+          h(
+            'div',
+            {},
+            h('h2', {}, 'Add cards to your stock'),
+            h(
+              'p',
+              { class: 'cell-sub' },
+              'Cards that were never loaded. They join this outlet\u2019s stock.',
+            ),
+          ),
+        ),
+        input,
+        feedback,
+        h(
+          'div',
+          { class: 'modal-actions' },
+          h(
+            'button',
+            { class: 'btn ghost', type: 'button', onclick: () => overlay.remove() },
+            'Cancel',
+          ),
+          h(
+            'button',
+            {
+              class: 'btn',
+              type: 'button',
+              onclick: async (event) => {
+                const button = event.currentTarget;
+                const ids = String(input.value)
+                  .split(/[^0-9]+/)
+                  .map((v) => v.trim())
+                  .filter(Boolean);
+                if (!ids.length) {
+                  feedback.replaceChildren(banner('error', 'Type at least one ICCID.'));
+                  return;
+                }
+                button.disabled = true;
+                try {
+                  const out = await leaderAddToStock(ids);
+                  const added = Number(out.added ?? 0);
+                  const already = (out.already ?? []).length;
+                  const invalid = (out.invalid ?? []).length;
+                  feedback.replaceChildren(
+                    banner(
+                      added ? 'ok' : 'error',
+                      [
+                        added + ' added',
+                        already ? already + ' already in the system' : '',
+                        invalid ? invalid + ' not a valid ICCID' : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · '),
+                    ),
+                  );
+                  if (added) {
+                    await load(page);
+                    onChanged?.();
+                  }
+                } catch (error) {
+                  feedback.replaceChildren(banner('error', errorText(error)));
+                } finally {
+                  button.disabled = false;
+                }
+              },
+            },
+            'Add',
+          ),
+        ),
+      ),
+    );
+
+    document.body.append(overlay);
+  };
+
   return h(
     'div',
     {},
@@ -207,6 +309,11 @@ export function outletStockPanel({ profile, onChanged = null }) {
       'div',
       { class: 'panel-head', style: { gap: '12px', marginBottom: '10px' } },
       h('div', { style: { flex: '1 1 260px' } }, search, countLabel),
+      h(
+        'button',
+        { class: 'btn secondary sm', type: 'button', onclick: addCards },
+        'Add cards to stock',
+      ),
     ),
     status,
     slot,
