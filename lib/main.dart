@@ -1224,6 +1224,18 @@ class StockService {
     }
   }
 
+  /// Scans waiting in Reconciliation, for leaders.
+  Future<int> reconciliationCount() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return 0;
+    try {
+      final result = await client.rpc('reconciliation_count');
+      return (result as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// Cards this outlet can hand out (holder null, tagged to the outlet).
   Future<int> outletPool() async {
     final totals = await outletTotals();
@@ -1387,7 +1399,7 @@ class StockService {
   }
 
   /// Who holds a card, when it is someone else. Null means "yours or unknown".
-  Future<({String name, String id})?> heldByOther(String iccid) async {
+  Future<({String name, String id, bool unknown})?> heldByOther(String iccid) async {
     final client = Supabase.instance.client;
     if (client.auth.currentSession == null) return null;
 
@@ -1396,7 +1408,13 @@ class StockService {
       // A security-definer function answers this: RLS hides other reps' rows.
       final result = await client.rpc('card_owner', params: {'p_iccid': iccid});
       final map = (result as Map?)?.cast<String, dynamic>();
-      if (map == null || map['found'] != true) return null;
+      if (map == null) return null;
+
+      // The card is not in inventory at all: worth warning about, because the
+      // scan will need a leader's decision before it counts.
+      if (map['found'] != true) {
+        return (name: '', id: '', unknown: true);
+      }
       if (map['yours'] == true) return null;
 
       final status = map['status'] as String?;
@@ -1404,7 +1422,7 @@ class StockService {
 
       // Empty name = no holder: the card is in stock and nobody's yet.
       final name = (map['assigned_to'] as String?)?.trim() ?? '';
-      return (name: name, id: '');
+      return (name: name, id: '', unknown: false);
     } catch (_) {
       return null;
     }
@@ -1511,15 +1529,19 @@ class _ScannerTabState extends State<ScannerTab> {
               Text(iccid, style: const TextStyle(fontFamily: 'monospace')),
               const SizedBox(height: 10),
               Text(
-                other.name.isEmpty
-                    ? 'It is not assigned to anyone yet.'
-                    : 'It is assigned to ${other.name}.',
+                other.unknown
+                    ? 'It is not in the outlet stock at all.'
+                    : other.name.isEmpty
+                        ? 'It is not assigned to anyone yet.'
+                        : 'It is assigned to ${other.name}.',
               ),
               const SizedBox(height: 10),
               Text(
-                other.name.isEmpty
-                    ? 'If you continue, the scan is recorded and the card waits for your team leader to assign it to you.'
-                    : 'If you continue, the scan is recorded but the card stays with ${other.name}.',
+                other.unknown
+                    ? 'If you continue, the scan is recorded and your team leader is asked to add the card to stock.'
+                    : other.name.isEmpty
+                        ? 'If you continue, the scan is recorded and the card waits for your team leader to assign it to you.'
+                        : 'If you continue, the scan is recorded but the card stays with ${other.name}.',
                 style: const TextStyle(fontSize: 12.5, color: AppConfig.muted),
               ),
             ],
@@ -2183,6 +2205,7 @@ class _MeTabState extends State<MeTab> {
   StockSummary _summary = StockSummary.empty;
   int _pool = 0;
   int _withReps = 0;
+  int _reconciliation = 0;
   List<Map<String, dynamic>> _takenByOthers = const [];
   List<Map<String, dynamic>> _requests = const [];
   List<Map<String, dynamic>> _pendingCards = const [];
@@ -2203,6 +2226,10 @@ class _MeTabState extends State<MeTab> {
     final pool = totals.$1;
     final withReps = totals.$2;
     final takenByOthers = await StockService.instance.scannedByOthers();
+    final reconciliation =
+        widget.profile.role == 'team_leader' || widget.profile.role == 'supervisor'
+            ? await StockService.instance.reconciliationCount()
+            : 0;
     final requests = await StockService.instance.myRequests();
     final pendingCards = await StockService.instance.pendingCardRequests();
     final pendingDeletes = await StockService.instance.pendingDeleteRequests();
@@ -2212,6 +2239,7 @@ class _MeTabState extends State<MeTab> {
         _pool = pool;
         _withReps = withReps;
         _takenByOthers = takenByOthers;
+        _reconciliation = reconciliation;
         _requests = requests;
         // Orders are just a notification for the leader: he fills them from the
         // website. Only approvals and deletions need a decision in the app.
@@ -3052,6 +3080,31 @@ class _MeTabState extends State<MeTab> {
             ),
           ),
           const SizedBox(height: 14),
+          if (_reconciliation > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF7ED),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFDE3C4)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.rule,
+                        size: 18, color: Color(0xFFB45309)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '$_reconciliation card(s) in Reconciliation — resolve them on the website',
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (widget.profile.role == 'team_leader')
             Padding(
               padding: const EdgeInsets.only(bottom: 12),

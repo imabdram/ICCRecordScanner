@@ -710,3 +710,11 @@ export async function dismissScan(scanId, reason) {
   if (error) throw new Error(error.message);
   return data ?? {};
 }
+
+
+/** Scans waiting in Reconciliation, scoped to the caller. */
+export async function fetchReconciliationCount() {
+  const { data, error } = await supabase().rpc('reconciliation_count');
+  if (error) throw new Error(error.message);
+  return Number(data ?? 0);
+}

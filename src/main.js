@@ -1,7 +1,12 @@
 import { $, avatar, banner, h, icon, mount, roleName } from './ui.js';
 import { SUPABASE_URL } from './config.supabase.js';
 import { getSession, isConfigured, signOut, usernameFrom } from './supabase.js';
-import { fetchPendingCardRequests, fetchPendingRequestCount, fetchProfile } from './data.js';
+import {
+  fetchPendingCardRequests,
+  fetchPendingRequestCount,
+  fetchProfile,
+  fetchReconciliationCount,
+} from './data.js';
 import { renderLogin } from './views/login.js';
 import { renderDashboard } from './views/dashboard.js';
 import { renderRecords } from './views/records.js';
@@ -165,9 +170,12 @@ async function boot() {
     window.scrollTo({ top: 0 });
   };
 
-  // Admin badge: how many requests are waiting for review.
+  // Badges: requests waiting for review, and scans waiting in Reconciliation.
   async function refreshPendingRequests() {
-    if (profile.role !== 'admin' && profile.role !== 'team_leader') return;
+    if (profile.role !== 'admin' && profile.role !== 'team_leader') {
+      if (profile.role === 'supervisor') await refreshReconciliationBadge();
+      return;
+    }
     const [stockPending, cardPending] = await Promise.all([
       fetchPendingRequestCount().catch(() => 0),
       fetchPendingCardRequests().catch(() => 0),
@@ -180,6 +188,21 @@ async function boot() {
     if (pendingRequests) {
       if (existing) existing.textContent = String(pendingRequests);
       else button.append(h('span', { class: 'nav-badge' }, String(pendingRequests)));
+    } else if (existing) {
+      existing.remove();
+    }
+    await refreshReconciliationBadge();
+  }
+
+  async function refreshReconciliationBadge() {
+    if (profile.role !== 'team_leader' && profile.role !== 'supervisor') return;
+    const count = await fetchReconciliationCount().catch(() => 0);
+    const button = sidebar.querySelector('[data-view="inventory"]');
+    if (!button) return;
+    const existing = button.querySelector('.nav-badge.recon');
+    if (count) {
+      if (existing) existing.textContent = String(count);
+      else button.append(h('span', { class: 'nav-badge recon' }, String(count)));
     } else if (existing) {
       existing.remove();
     }
