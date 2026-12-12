@@ -1,4 +1,4 @@
-import { banner, card, h, icon, mount, rolePill, schemaHint, table, errorText } from '../ui.js';
+import { banner, card, h, icon, mount, pill, rolePill, schemaHint, table, errorText } from '../ui.js';
 import {
   fetchAvailableStock,
   fetchRepStockHistory,

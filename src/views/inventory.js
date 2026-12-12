@@ -6,6 +6,10 @@ import { requestsPanel } from './inventory-requests.js';
 import { deriveIccid, isIccid, isImsi } from '../iccid.js';
 import { historyPanel, writeOffPanel } from './inventory-tools.js';
 import {
+  adoptScan,
+  dismissScan,
+  fetchOutletReturns,
+  fetchRegionStock,
   fetchStockAssignments,
   fetchStockByOutlet,
   fetchOutletPool,
