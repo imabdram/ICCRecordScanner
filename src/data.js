@@ -674,3 +674,21 @@ export async function fetchOutletReturns(limit = 100) {
   if (error) throw new Error(error.message);
   return data ?? [];
 }
+
+
+/** Every pool card in the supervisor's region, per outlet. */
+export async function fetchRegionStock(limit = 200) {
+  const { data, error } = await supabase().rpc('region_stock', { p_limit: limit });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+/** Move a pool card to another outlet of the same region. */
+export async function movePoolCard(identifier, outletId) {
+  const { data, error } = await supabase().rpc('move_pool_card', {
+    p_identifier: identifier,
+    p_outlet: outletId,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? {};
+}

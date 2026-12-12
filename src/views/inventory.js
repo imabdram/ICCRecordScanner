@@ -13,6 +13,7 @@ import {
   fetchStockUnassigned,
   fetchUsers,
   issueStock,
+  movePoolCard,
   issueStockByIdentifiers,
   deleteStockBatch,
   fetchBatchUnitsAll,
@@ -931,6 +932,85 @@ export async function renderInventory(root, { profile }) {
   }
 
   entries.push(['returns', 'Returns', returnsView]);
+  /** Region stock: what every outlet in the region is holding in its pool. */
+  function regionStockView() {
+    const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading the region…'));
+    const status = h('div', { style: { marginBottom: '12px' } });
+    const myOutlets = outlets.filter(
+      (o) => o.region_id === profile.region_id && o.id !== profile.outlet_id,
+    );
+
+    const loadRegion = () => {
+      fetchRegionStock(300)
+        .then((rows) =>
+          slot.replaceChildren(
+            table(
+              [
+                {
+                  label: 'Outlet',
+                  value: (r) => h('span', { class: 'cell-strong' }, r.outlet_name ?? '—'),
+                },
+                { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid ?? '—') },
+                { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
+                { label: 'Batch', value: (r) => r.batch_code ?? '—' },
+                {
+                  label: 'Move',
+                  value: (r) =>
+                    h(
+                      'button',
+                      {
+                        class: 'btn ghost sm',
+                        type: 'button',
+                        onclick: async (event) => {
+                          if (!myOutlets.length) {
+                            status.replaceChildren(
+                              banner('info', 'There is no other outlet in your region.'),
+                            );
+                            return;
+                          }
+                          const list = myOutlets
+                            .map((o, i) => i + 1 + '. ' + o.name)
+                            .join('\n');
+                          const pick = window.prompt(
+                            'Move ' + (r.iccid ?? r.imsi) + ' to which outlet?\n\n' + list,
+                            '1',
+                          );
+                          const target = myOutlets[Number(pick) - 1];
+                          if (!target) return;
+                          const button = event.currentTarget;
+                          button.disabled = true;
+                          try {
+                            const out = await movePoolCard(r.iccid ?? r.imsi, target.id);
+                            status.replaceChildren(
+                              banner('ok', 'Moved to ' + (out.outlet ?? target.name)),
+                            );
+                            loadRegion();
+                          } catch (error) {
+                            button.disabled = false;
+                            status.replaceChildren(banner('error', errorText(error)));
+                          }
+                        },
+                      },
+                      'Move…',
+                    ),
+                },
+              ],
+              rows,
+              'No pool card in your region yet.',
+            ),
+          ),
+        )
+        .catch((error) => slot.replaceChildren(banner('error', errorText(error))));
+    };
+
+    loadRegion();
+    return h('div', {}, status, slot);
+  }
+
+  if (profile.role === 'supervisor') {
+    entries.push(['region', 'Region stock', regionStockView]);
+  }
+
   entries.push(['history', 'Card history', historyPanel]);
   if (profile.role === 'admin' || profile.role === 'supervisor') {
     entries.push(['outlets', 'By outlet', outletsView]);
