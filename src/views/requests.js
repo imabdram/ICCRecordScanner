@@ -55,7 +55,9 @@ export async function renderRequests(root, { profile, go }) {
               value: (r) =>
                 r.kind === 'scan'
                   ? `Approve ${r.quantity} scanned card(s)`
-                  : `Order ${r.quantity} card(s)`,
+                  : r.kind === 'return'
+                    ? `Return ${r.quantity} card(s)`
+                    : `Order ${r.quantity} card(s)`,
             },
             { label: 'Purpose', value: (r) => r.purpose ?? '—' },
             {
@@ -140,6 +142,9 @@ export async function renderRequests(root, { profile, go }) {
     if (!approve) {
       reason = window.prompt('Why are you rejecting it?');
       if (reason === null) return;
+    } else if (request.kind === 'return') {
+      // the reason is stored on the movement, so the history explains the return
+      reason = window.prompt('Why is the card coming back? (optional)') || null;
     }
     try {
       const out = await reviewCardRequest(request.id, approve, reason);

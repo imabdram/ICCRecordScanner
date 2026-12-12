@@ -2566,13 +2566,24 @@ class _MeTabState extends State<MeTab> {
     if (ids.isEmpty) return;
     if (!mounted) return;
 
+    // A return needs nobody's approval: the card goes straight back to the pool
+    // and the team leader sees it in the returns list.
     if (status == 'returned') {
-      await _sendRequest(
-        kind: 'return',
-        quantity: ids.length,
-        identifiers: ids,
-        done: '${ids.length} card(s) sent for your leader to accept',
-      );
+      setState(() => _busy = true);
+      final messenger = ScaffoldMessenger.of(context);
+      try {
+        await StockService.instance.reportCards(ids, 'returned', 'returned by the rep');
+        messenger.showSnackBar(SnackBar(
+          content: Text('${ids.length} card(s) returned to the pool'),
+        ));
+        await _load();
+      } catch (error) {
+        messenger.showSnackBar(SnackBar(
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+        ));
+      } finally {
+        if (mounted) setState(() => _busy = false);
+      }
       return;
     }
 

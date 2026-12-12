@@ -897,6 +897,39 @@ export async function renderInventory(root, { profile }) {
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
   if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
   entries.push(['writtenOff', 'Damaged / returned', writtenOffView]);
+  /** Returns: cards a rep handed back, and they are back in the pool. */
+  function returnsView() {
+    const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading returns…'));
+
+    fetchOutletReturns(150)
+      .then((rows) =>
+        slot.replaceChildren(
+          table(
+            [
+              {
+                label: 'When',
+                value: (r) =>
+                  r.returned_at ? new Date(r.returned_at).toLocaleString() : '—',
+              },
+              { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid ?? '—') },
+              {
+                label: 'Rep',
+                value: (r) => h('span', { class: 'cell-strong' }, r.rep_name ?? '—'),
+              },
+              { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
+              { label: 'Reason', value: (r) => r.reason ?? '—' },
+            ],
+            rows,
+            'No card has been returned yet.',
+          ),
+        ),
+      )
+      .catch((error) => slot.replaceChildren(banner('error', errorText(error))));
+
+    return slot;
+  }
+
+  entries.push(['returns', 'Returns', returnsView]);
   entries.push(['history', 'Card history', historyPanel]);
   if (profile.role === 'admin' || profile.role === 'supervisor') {
     entries.push(['outlets', 'By outlet', outletsView]);

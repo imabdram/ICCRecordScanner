@@ -666,3 +666,11 @@ export async function fetchStockBackups() {
   if (error) throw new Error(error.message);
   return data ?? [];
 }
+
+
+/** Cards a rep handed back, for the leader's log. */
+export async function fetchOutletReturns(limit = 100) {
+  const { data, error } = await supabase().rpc('outlet_returns', { p_limit: limit });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
