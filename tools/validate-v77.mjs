@@ -35,7 +35,7 @@ const files = [
   'schema_v68_supervisor_region', 'schema_v69_available_stock', 'schema_v70_outlet_names',
   'schema_v71_approve_scan_safe', 'schema_v72_return_to_pool', 'schema_v73_return_approval',
   'schema_v74_return_recorded', 'schema_v75_return_direct', 'schema_v76_team_numbers',
-  'schema_v77_counts_truth', 'schema_v78_restore_to_pool',
+  'schema_v77_counts_truth', 'schema_v78_restore_to_pool', 'schema_v81_given_union',
 ];
 
 for (const name of files) {
@@ -98,6 +98,15 @@ await as(lead.authId, () =>
 const s4 = await stats();
 ok('reissued: given still 1 (not 2)', Number(s4.given) === 1, JSON.stringify(s4));
 ok('reissued: held back to 1', Number(s4.held) === 1, JSON.stringify(s4));
+
+// a card created by hand (no movement) still counts, because it exists
+const B = '89252637900010593002';
+await db.query(`
+  insert into public.stock_units (iccid, status, holder_user_id, holder_outlet_id, region_id)
+  values ($1, 'issued', $2, $3, $4)`, [B, rep.id, outlet.id, outlet.region_id]);
+const s5 = await stats();
+ok('a card with no movement still counts in Given',
+  Number(s5.given) === 2 && Number(s5.held) === 2, JSON.stringify(s5));
 
 console.log('');
 let pass = 0;
