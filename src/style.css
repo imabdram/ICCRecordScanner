@@ -1514,14 +1514,14 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
 .dashboard-hero {
   margin: -26px -34px 24px;
   padding: 34px 34px 22px;
-  color: #fff;
-  background: #10233f;
+  color: var(--ink);
+  background: #eaf1ff;
   border-bottom: 4px solid var(--red);
 }
 .dashboard-page .page-head { margin-bottom: 20px; }
 .dashboard-page .page-head h1 { font-size: 34px; font-weight: 650; letter-spacing: -0.035em; }
-.dashboard-page .hero-kicker { margin: 0 0 8px; color: #f0a7ad; font-size: 12px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
-.dashboard-page .page-head .sub { color: #b7c5d9; }
+.dashboard-page .hero-kicker { margin: 0 0 8px; color: var(--red-600); font-size: 12px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.dashboard-page .page-head .sub { color: var(--ink-2); }
 .dashboard-page .cards { gap: 12px; }
 .dashboard-page .cards .card { min-height: 112px; padding: 16px 18px; border: 0; box-shadow: none; }
 .dashboard-page .dash-grid { gap: 20px; }
