@@ -205,7 +205,7 @@ export async function renderDashboard(root, { profile, go }) {
 
         h(
           'section',
-          { class: 'panel', id: 'leaderboard' },
+          { class: 'panel dashboard-leaderboard', id: 'leaderboard' },
           h(
             'div',
             { class: 'panel-head' },
@@ -217,7 +217,7 @@ export async function renderDashboard(root, { profile, go }) {
 
         h(
           'div',
-          { class: 'panel' },
+          { class: 'panel dashboard-structure' },
           h('h2', {}, 'Structure in your scope'),
           h(
             'div',
@@ -256,7 +256,7 @@ export async function renderDashboard(root, { profile, go }) {
         supervisors.length || leaders.length
           ? h(
               'div',
-              { class: 'panel' },
+              { class: 'panel dashboard-team' },
               h('h2', {}, 'Team leaders & supervisors'),
               table(
                 [

@@ -1511,6 +1511,12 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
 }
 .dashboard-page .page-head { margin-bottom: 24px; }
 .dashboard-page { padding-bottom: 20px; }
+.dashboard-page { display: flex; flex-direction: column; }
+.dashboard-hero { order: 1; }
+.dashboard-page .dash-grid { order: 2; }
+.dashboard-leaderboard { order: 3; }
+.dashboard-team { order: 4; }
+.dashboard-structure { order: 5; }
 .dashboard-hero {
   margin: -26px -34px 24px;
   padding: 34px 34px 22px;
