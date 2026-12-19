@@ -110,7 +110,7 @@ export async function renderDashboard(root, { profile, go }) {
       root,
       h(
         'div',
-        {},
+        { class: 'dashboard-page' },
         h(
           'div',
           { class: 'page-head' },

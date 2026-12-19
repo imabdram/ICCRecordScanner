@@ -358,7 +358,7 @@ label.login-field input:focus {
 .card.accent-red::after { background: var(--red); }
 .card.accent-green::after { background: var(--ok); }
 .card.accent-amber::after { background: #d97706; }
-.card-label { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+.card-label { color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: 0.01em; }
 .card-value { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; margin-top: 6px; font-variant-numeric: tabular-nums; }
 .card-foot { color: var(--muted); font-size: 12px; margin-top: 4px; }
 
@@ -1496,8 +1496,8 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
 .held-row .mono { font-size: 12.5px; }
 /* Five-up stat strip: one baseline, one height, quiet feet. */
 .cards .card-label {
-  font-size: 10.5px;
-  letter-spacing: .05em;
+  font-size: 11px;
+  letter-spacing: .01em;
   margin-bottom: 2px;
 }
 .cards .card-value { font-size: 26px; line-height: 1.15; }
@@ -1509,6 +1509,18 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.dashboard-page .page-head { margin-bottom: 24px; }
+.dashboard-page .page-head h1 { font-size: 28px; font-weight: 650; letter-spacing: -0.025em; }
+.dashboard-page .cards { gap: 12px; }
+.dashboard-page .cards .card { min-height: 112px; padding: 16px 18px; box-shadow: none; }
+.dashboard-page .dash-grid { gap: 20px; }
+.dashboard-page .dash-grid > .panel:first-child { border-color: var(--line-strong); box-shadow: var(--shadow-xs); }
+.dashboard-page .dash-grid > .panel:first-child .panel-head { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.dashboard-page .dash-grid > .panel:first-child .panel-head h2 { font-size: 16px; font-weight: 650; }
+.dashboard-page .dash-side { gap: 12px; }
+.dashboard-page .panel { border-radius: 14px; }
+.dashboard-page .panel h2 { font-weight: 650; }
+.dashboard-page .shortcut { padding: 12px 4px; }
 @media (max-width: 1200px) {
   .cards { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
   .cards .card-value { font-size: 23px; }
