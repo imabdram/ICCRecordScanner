@@ -112,32 +112,36 @@ export async function renderDashboard(root, { profile, go }) {
         'div',
         { class: 'dashboard-page' },
         h(
-          'div',
-          { class: 'page-head' },
+          'section',
+          { class: 'dashboard-hero' },
           h(
             'div',
-            {},
-            h('h1', {}, 'Dashboard'),
-            h('p', { class: 'sub' }, `${roleName(profile.role)} · ${scope || 'No scope assigned'}`),
+            { class: 'page-head' },
+            h(
+              'div',
+              {},
+              h('p', { class: 'hero-kicker' }, 'SIM operations'),
+              h('h1', {}, 'Dashboard'),
+              h('p', { class: 'sub' }, `${roleName(profile.role)} · ${scope || 'No scope assigned'}`),
+            ),
           ),
-        ),
-
-        h(
-          'div',
-          { class: 'cards' },
-          card('Scans today', totals.scansToday, {
-            accent: 'accent-red',
-            foot: totals.scansToday ? 'Across your scope' : 'No scans logged yet today',
-          }),
-          card('Scans total', totals.scansTotal, { foot: 'All time' }),
-          card('Active sales reps', `${activeReps}`, {
-            accent: 'accent-green',
-            foot: `of ${reps.length} in scope`,
-          }),
-          card('Team leaders', leaders.length, {
-            accent: 'accent-amber',
-            foot: `${supervisors.length} supervisor(s)`,
-          }),
+          h(
+            'div',
+            { class: 'cards' },
+            card('Scans today', totals.scansToday, {
+              accent: 'accent-red',
+              foot: totals.scansToday ? 'Across your scope' : 'No scans logged yet today',
+            }),
+            card('Scans total', totals.scansTotal, { foot: 'All time' }),
+            card('Active sales reps', `${activeReps}`, {
+              accent: 'accent-green',
+              foot: `of ${reps.length} in scope`,
+            }),
+            card('Team leaders', leaders.length, {
+              accent: 'accent-amber',
+              foot: `${supervisors.length} supervisor(s)`,
+            }),
+          ),
         ),
 
         h(
