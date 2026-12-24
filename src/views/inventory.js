@@ -10,7 +10,6 @@ import {
   adoptScan,
   leaderAddToStock,
   dismissScan,
-  fetchOutletReturns,
   fetchRegionStock,
   fetchStockAssignments,
   fetchStockByOutlet,
@@ -18,6 +17,7 @@ import {
   fetchStockByRep,
   fetchStockUnassigned,
   fetchReturnedCards,
+  fetchPendingCardRequests,
   fetchUsers,
   issueStock,
   movePoolCard,
@@ -463,66 +463,85 @@ export async function renderInventory(root, { profile }) {
     );
   }
 
-  /** Quarantined cards: removed from the rep, still owned by the outlet. */
+  /**
+   * Returns: cards a rep handed back. They wait here until a leader decides —
+   * "Return to stock" puts the card straight into its original outlet's stock.
+   */
   function returnedCardsView() {
     const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading returned cards…'));
     const status = h('div', { style: { marginBottom: '12px' } });
+    const count = h('div', { class: 'hint', style: { marginBottom: '10px' } });
 
-    const load = () => {
+    const loadReturns = () => {
       fetchReturnedCards(300)
         .then((rows) => {
+          count.textContent = rows.length
+            ? `${rows.length} returned card(s) waiting for a decision`
+            : '';
+
           slot.replaceChildren(
             table(
               [
-                { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid ?? '—') },
-                { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
-                { label: 'Original outlet', value: (r) => r.outlet_name ?? '—' },
-                {
-                  label: 'Original rep',
-                  value: (r) => h('span', { class: 'cell-strong' }, r.rep_name ?? '—'),
-                },
-                {
-                  label: 'Scan',
-                  value: (r) =>
-                    pill(r.scanned ? 'scanned' : 'not scanned', r.scanned ? 'neutral' : 'off'),
-                },
-                { label: 'Reason', value: (r) => r.reason ?? '—' },
                 {
                   label: 'Returned',
                   value: (r) =>
                     r.returned_at ? new Date(r.returned_at).toLocaleString() : '—',
                 },
+                { label: 'ICCID', value: (r) => h('span', { class: 'mono cell-strong' }, r.iccid ?? '—') },
+                { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
                 {
-                  label: 'Resolve',
+                  label: 'Returned by',
+                  value: (r) => h('span', { class: 'cell-strong' }, r.rep_name ?? '—'),
+                },
+                { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
+                { label: 'Why', value: (r) => r.reason ?? '—' },
+                {
+                  label: 'Scan',
+                  value: (r) =>
+                    pill(r.scanned ? 'scanned' : 'not scanned', r.scanned ? 'neutral' : 'off'),
+                },
+                {
+                  label: 'Action',
                   value: (r) => {
                     const identifier = r.iccid || r.imsi || '';
                     if (!identifier) return h('span', { class: 'hint' }, 'No identifier');
+                    if (!canResolveReturns) {
+                      return h('span', { class: 'hint' }, 'Waiting for a leader');
+                    }
+
                     const act = async (outcome, button) => {
+                      const outlet = r.outlet_name ? `the ${r.outlet_name} outlet stock` : 'outlet stock';
                       const question =
                         outcome === 'fixed'
-                          ? `Mark ${identifier} as fixed? It goes back to the ${r.outlet_name ?? 'original'} outlet pool.`
-                          : `Mark ${identifier} as unfixable? It becomes damaged and cannot be used again.`;
+                          ? `Return ${identifier} to ${outlet}?`
+                          : `Mark ${identifier} as damaged? It cannot be used again.`;
                       if (!window.confirm(question)) return;
                       button.disabled = true;
                       try {
-                        await resolveReturnedCard(identifier, outcome);
+                        await resolveReturnedCard(
+                          identifier,
+                          outcome,
+                          outcome === 'fixed' ? 'Checked and returned to stock' : 'Damaged on inspection',
+                        );
                         status.replaceChildren(
                           banner(
                             'ok',
                             outcome === 'fixed'
-                              ? `${identifier} is back in the ${r.outlet_name ?? 'original'} outlet pool.`
+                              ? `${identifier} is back in ${outlet}.`
                               : `${identifier} is marked damaged.`,
                           ),
                         );
-                        load();
+                        await loadReturns();
+                        await refreshLive();
                       } catch (error) {
                         button.disabled = false;
                         status.replaceChildren(banner('error', errorText(error)));
                       }
                     };
+
                     return h(
                       'div',
-                      { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+                      { class: 'row-actions' },
                       h(
                         'button',
                         {
@@ -530,7 +549,7 @@ export async function renderInventory(root, { profile }) {
                           type: 'button',
                           onclick: (event) => act('fixed', event.currentTarget),
                         },
-                        'Mark fixed',
+                        'Return to stock',
                       ),
                       h(
                         'button',
@@ -539,7 +558,7 @@ export async function renderInventory(root, { profile }) {
                           type: 'button',
                           onclick: (event) => act('unfixable', event.currentTarget),
                         },
-                        'Mark unfixable',
+                        'Mark damaged',
                       ),
                     );
                   },
@@ -553,8 +572,8 @@ export async function renderInventory(root, { profile }) {
         .catch((error) => slot.replaceChildren(banner('error', errorText(error))));
     };
 
-    load();
-    return h('div', {}, status, slot);
+    loadReturns();
+    return h('div', {}, status, count, slot);
   }
 
   function assignmentsView() {
@@ -1240,39 +1259,8 @@ export async function renderInventory(root, { profile }) {
   }
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
   if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
+  entries.push(['returns', 'Returns', returnedCardsView]);
   entries.push(['writtenOff', 'Damaged / returned', writtenOffView]);
-  /** Returns history: cards a rep handed back, with who and why. */
-  function returnsView() {
-    const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading returns…'));
-
-    fetchOutletReturns(150)
-      .then((rows) =>
-        slot.replaceChildren(
-          table(
-            [
-              {
-                label: 'When',
-                value: (r) =>
-                  r.returned_at ? new Date(r.returned_at).toLocaleString() : '—',
-              },
-              { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid ?? '—') },
-              {
-                label: 'Rep',
-                value: (r) => h('span', { class: 'cell-strong' }, r.rep_name ?? '—'),
-              },
-              { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
-              { label: 'Reason', value: (r) => r.reason ?? '—' },
-            ],
-            rows,
-            'No card has been returned yet.',
-          ),
-        ),
-      )
-      .catch((error) => slot.replaceChildren(banner('error', errorText(error))));
-
-    return slot;
-  }
-
   /** Region stock: what every outlet in the region is holding in its outlet stock. */
   function regionStockView() {
     const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading the region…'));
