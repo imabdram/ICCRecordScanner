@@ -43,7 +43,7 @@ const files = [
   'schema_v91_return_quarantine_fix',
   'schema_v93_allow_scan_adoption', 'schema_v94_adoption_holder_guard',
   'schema_v95_final_reconciliation_fix', 'schema_v96_leader_return_scope',
-  'schema_v97_returns_who',
+  'schema_v97_returns_who', 'schema_v98_returns_aggregate',
 ];
 
 for (const name of files) {
@@ -94,7 +94,7 @@ await as(lead.authId, () =>
   db.query(`select public.report_card($1, 'returned', 'Normal return')`, [B]));
 
 const rows = await as(lead.authId, () =>
-  db.query(`select iccid, rep_name, actor_name from public.returned_cards(50)`).then((x) => x.rows));
+  db.query(`select iccid, rep_name, actor_name, reason from public.returned_cards(50)`).then((x) => x.rows));
 
 const a = rows.find((r) => r.iccid === A);
 const b = rows.find((r) => r.iccid === B);
@@ -106,6 +106,7 @@ ok('a leader return of a pool card shows who handled it',
   b?.rep_name === null && b?.actor_name === 'lead', JSON.stringify(b));
 
 // the UI fallback: rep_name ?? actor_name is never empty
+ok('the reason survives the audit row', a?.reason === 'Normal return' && b?.reason === 'Normal return', JSON.stringify([a, b]));
 ok('the Returns tab never shows an empty name',
   !!((a && (a.rep_name ?? a.actor_name)) && (b && (b.rep_name ?? b.actor_name))),
   JSON.stringify({ a, b }));

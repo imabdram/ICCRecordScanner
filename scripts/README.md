@@ -9,7 +9,7 @@ editor output.
 1. `schema_v2_greenfield.sql` then `seed_v2.sql`
 2. `schema_v5_login_only.sql`
 3. `schema_v10_vouchers.sql`
-4. `schema_v11_supervisor_region.sql` … in numeric order through `v96`
+4. `schema_v11_supervisor_region.sql` … in numeric order through `v98`
 5. `notify pgrst, 'reload schema';`
 
 ## The inventory rules, and where they live
@@ -37,6 +37,8 @@ editor output.
 | `v86` | ICCID is only 20 digits starting `89` with a valid Luhn digit; existing rows are left alone |
 | `v91` | returned cards keep their scan/reason/scope; fixed cards return to their outlet pool; damaged/returned cards cannot be paired |
 | `v96` | leaders can return cards held by reps in their scope (report_card scope checks) |
+| `v97` | returned_cards carries the rep and the person who handled the return |
+| `v98` | returned_cards aggregates all return movements (reason/actor survive the audit row) |
 
 ## One-off repairs
 
