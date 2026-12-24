@@ -2,6 +2,7 @@ import { banner, card, fmtDate, fmtTime, h, icon, mount, noRegionNotice, roleNam
 import { fetchRepSimReport } from '../data.js';
 import { deleteScan, fetchScanAssignments, fetchScanMismatches, fetchScans, fetchUsers } from '../data.js';
 import { filterScans } from '../filters.js';
+import { isIccid } from '../iccid.js';
 import { supabase, unwrap } from '../supabase.js';
 
 function isoToday() {
@@ -162,7 +163,7 @@ export async function renderRecords(root, { profile, go }) {
                     'div',
                     { class: 'cell-sub mono' },
                     s.iccid,
-                    mismatches.has(s.id)
+                    mismatches.has(s.id) && mismatches.get(s.id).assigned_to_name !== s.sales_rep_name
                       ? h(
                           'span',
                           {
@@ -469,7 +470,7 @@ function checkNumbers(primary, secondary) {
  * derived from the chosen person, never from the caller.
  */
 async function openAddRecord({ profile, onSaved }) {
-  const iccid = h('input', { type: 'text', required: true, placeholder: '8925... (18-22 digits)', autocomplete: 'off' });
+  const iccid = h('input', { type: 'text', required: true, placeholder: '8925... (20 digits, starts 89)', autocomplete: 'off' });
   const customer = h('input', { type: 'text', required: true, placeholder: 'Customer name', autocomplete: 'off' });
   const primary = h('input', { type: 'text', required: true, placeholder: 'Primary number', autocomplete: 'off' });
   const secondary = h('input', { type: 'text', required: true, placeholder: 'Backup number', autocomplete: 'off' });
@@ -506,8 +507,10 @@ async function openAddRecord({ profile, onSaved }) {
 
           const digits = (v) => String(v ?? '').replace(/\D/g, '');
           const cleanIccid = digits(iccid.value);
-          if (cleanIccid.length < 18 || cleanIccid.length > 22) {
-            status.replaceChildren(banner('error', 'ICCID must be 18-22 digits.'));
+          if (!isIccid(cleanIccid)) {
+            status.replaceChildren(
+              banner('error', 'ICCID must be 20 digits, start with 89 and have a valid check digit.'),
+            );
             submit.disabled = false;
             return;
           }
