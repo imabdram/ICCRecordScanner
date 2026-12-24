@@ -491,7 +491,13 @@ export async function renderInventory(root, { profile }) {
                 { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
                 {
                   label: 'Returned by',
-                  value: (r) => h('span', { class: 'cell-strong' }, r.rep_name ?? '—'),
+                  value: (r) =>
+                    h('span', { class: 'cell-strong' }, r.rep_name ?? r.actor_name ?? '—'),
+                },
+                {
+                  label: 'Handled by',
+                  value: (r) =>
+                    r.actor_name && r.actor_name !== r.rep_name ? r.actor_name : '—',
                 },
                 { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
                 { label: 'Why', value: (r) => r.reason ?? '—' },
