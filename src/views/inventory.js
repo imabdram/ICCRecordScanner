@@ -1241,9 +1241,6 @@ export async function renderInventory(root, { profile }) {
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
   if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
   entries.push(['writtenOff', 'Damaged / returned', writtenOffView]);
-  if (canResolveReturns) {
-    entries.push(['returnedCards', 'Returned Cards', returnedCardsView]);
-  }
   /** Returns history: cards a rep handed back, with who and why. */
   function returnsView() {
     const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading returns…'));
@@ -1276,7 +1273,6 @@ export async function renderInventory(root, { profile }) {
     return slot;
   }
 
-  entries.push(['returns', 'Returns', returnsView]);
   /** Region stock: what every outlet in the region is holding in its outlet stock. */
   function regionStockView() {
     const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading the region…'));
