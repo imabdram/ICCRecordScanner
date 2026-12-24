@@ -43,7 +43,7 @@ const files = [
   'schema_v91_return_quarantine_fix',
   'schema_v93_allow_scan_adoption', 'schema_v94_adoption_holder_guard',
   'schema_v95_final_reconciliation_fix', 'schema_v96_leader_return_scope',
-  'schema_v97_returns_who', 'schema_v98_returns_aggregate',
+  'schema_v97_returns_who', 'schema_v98_returns_aggregate', 'fix_return_types',
 ];
 
 for (const name of files) {
@@ -110,6 +110,14 @@ ok('the reason survives the audit row', a?.reason === 'Normal return' && b?.reas
 ok('the Returns tab never shows an empty name',
   !!((a && (a.rep_name ?? a.actor_name)) && (b && (b.rep_name ?? b.actor_name))),
   JSON.stringify({ a, b }));
+
+// resolve one of them as fixed: back to the outlet stock
+const resolved = await as(lead.authId, () =>
+  db.query(`select public.resolve_return($1, 'fixed', 'checked') as r`, [A]).then((x) => x.rows[0].r));
+const back = (await db.query(`select status, holder_user_id from public.stock_units where iccid = $1`, [A])).rows[0];
+ok('resolve_return puts the card back in the outlet stock',
+  resolved?.status === 'fixed' && back.status === 'issued' && back.holder_user_id === null,
+  JSON.stringify({ resolved, back }));
 
 console.log('');
 let pass = 0;
