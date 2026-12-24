@@ -76,13 +76,20 @@ export function sumInventorySummaries(rows = []) {
 }
 
 /**
- * A rep or team leader sees their own cards, so the web and mobile numbers are
- * the same person. Managers see the total across their scope.
+ * The five cards follow the role: a sales rep sees his own cards; a team leader
+ * sees the whole outlet (every rep and himself); a supervisor the region; an admin
+ * everything. The rep table below still lists each person separately.
  */
 export function inventorySummaryFor(rows = [], profile = {}) {
-  if (profile.role === 'sales_rep' || profile.role === 'team_leader') {
+  if (profile.role === 'sales_rep') {
     const own = rows.find((r) => r.user_id === profile.user_id);
-    if (own) return { summary: inventorySummaryFromRow(own), scope: 'Your cards' };
+    return { summary: inventorySummaryFromRow(own ?? {}), scope: 'Your cards' };
   }
-  return { summary: sumInventorySummaries(rows), scope: 'Across your scope' };
+  const scope =
+    profile.role === 'team_leader'
+      ? 'Your outlet'
+      : profile.role === 'supervisor'
+        ? 'Your region'
+        : 'Across your scope';
+  return { summary: sumInventorySummaries(rows), scope };
 }
