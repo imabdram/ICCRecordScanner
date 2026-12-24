@@ -58,9 +58,9 @@ export const emptyInventorySummary = () => ({
 /** One `v_rep_stock_stats` row -> the five metrics. */
 export function inventorySummaryFromRow(row = {}) {
   return {
-    totalGiven: Number(row.given ?? 0),
-    available: Number(row.remaining ?? 0),
-    scanned: Number(row.registered ?? 0),
+    totalGiven: Number(row.totalGiven ?? row.given ?? 0),
+    available: Number(row.available ?? row.remaining ?? 0),
+    scanned: Number(row.scanned ?? row.registered ?? 0),
     returned: Number(row.returned ?? 0),
     damaged: Number(row.damaged ?? 0),
   };
