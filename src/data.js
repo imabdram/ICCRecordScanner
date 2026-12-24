@@ -410,6 +410,15 @@ export async function fetchRepStockStats() {
   );
 }
 
+export async function fetchAssignableSalesReps() {
+  return unwrap(
+    await supabase()
+      .from('v_assignable_sales_reps')
+      .select('user_id,full_name,username,active,outlet_id,outlet_name,region_id,region_name')
+      .order('full_name', { ascending: true }),
+  ) ?? [];
+}
+
 /** One rep's history: assignments, scans (his and other people's), write-offs. */
 export async function fetchRepStockHistory(repId, limit = 200) {
   return (
@@ -578,6 +587,24 @@ export async function fetchPendingCardRequests() {
   return count ?? 0;
 }
 
+/** Cards waiting in the Returned Cards quarantine, scoped by role on the server. */
+export async function fetchReturnedCards(limit = 500) {
+  const { data, error } = await supabase().rpc('returned_cards', { p_limit: limit });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+/** Resolve a returned card: fixed -> original outlet pool, unfixable -> damaged. */
+export async function resolveReturnedCard(identifier, outcome, reason = null) {
+  const { data, error } = await supabase().rpc('resolve_return', {
+    p_identifier: identifier,
+    p_outcome: outcome,
+    p_reason: reason,
+  });
+  if (error) throw new Error(error.message);
+  return data ?? {};
+}
+
 /** Cards taken out of circulation, newest first, with who and why. */
 export async function fetchWrittenOff(limit = 500) {
   const { data, error } = await supabase()
@@ -678,8 +705,30 @@ export async function fetchStockBackups() {
 /** Cards a rep handed back, for the leader's log. */
 export async function fetchOutletReturns(limit = 100) {
   const { data, error } = await supabase().rpc('outlet_returns', { p_limit: limit });
-  if (error) throw new Error(error.message);
-  return data ?? [];
+  if (!error) return data ?? [];
+
+  // outlet_returns arrived in v75. An older database (or a stale PostgREST
+  // schema cache) must not blank the tab: the movement history has existed
+  // since v25 and follows the same RLS scope.
+  if (!/schema cache|does not exist|Could not find the function/i.test(error.message ?? '')) {
+    throw new Error(error.message);
+  }
+
+  const { data: rows, error: historyError } = await supabase()
+    .from('v_stock_unit_history')
+    .select('iccid,imsi,from_name,reason,created_at')
+    .eq('to_status', 'returned')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (historyError) throw new Error(historyError.message);
+  return (rows ?? []).map((r) => ({
+    iccid: r.iccid,
+    imsi: r.imsi,
+    rep_name: r.from_name,
+    outlet_name: null,
+    reason: r.reason,
+    returned_at: r.created_at,
+  }));
 }
 
 
