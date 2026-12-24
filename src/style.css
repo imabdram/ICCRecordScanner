@@ -1696,3 +1696,13 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
 }
 .paste-list:focus { outline: 2px solid var(--red); outline-offset: -2px; }
 
+
+/* Returns tab: selection bar above the table. */
+.returns-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.returns-toolbar .hint { margin-right: 6px; }

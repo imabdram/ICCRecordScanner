@@ -464,124 +464,283 @@ export async function renderInventory(root, { profile }) {
   }
 
   /**
-   * Returns: cards a rep handed back. They wait here until a leader decides —
-   * "Return to stock" puts the card straight into its original outlet's stock.
+   * Returns: cards a rep handed back. Tick several and resolve them together —
+   * "Return to stock" puts each card straight into its original outlet's stock.
    */
   function returnedCardsView() {
     const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading returned cards…'));
     const status = h('div', { style: { marginBottom: '12px' } });
     const count = h('div', { class: 'hint', style: { marginBottom: '10px' } });
+    const selected = new Set();
+    let rowsNow = [];
+    let toolbar = null;
+    let headerBox = null;
+
+    const keyOf = (r) => r.iccid || r.imsi || '';
+
+    const paintToolbar = () => {
+      if (!toolbar) return;
+      const n = selected.size;
+      toolbar.replaceChildren(
+        h('span', { class: 'hint' }, `${n} selected of ${rowsNow.length}`),
+        h(
+          'button',
+          {
+            class: 'btn sm',
+            type: 'button',
+            disabled: !n || !canResolveReturns,
+            onclick: (event) => bulk('fixed', event.currentTarget),
+          },
+          'Return selected to stock',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            disabled: !n || !canResolveReturns,
+            onclick: (event) => bulk('unfixable', event.currentTarget),
+          },
+          'Mark selected damaged',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn ghost sm',
+            type: 'button',
+            disabled: !n,
+            onclick: () => {
+              selected.clear();
+              if (headerBox) headerBox.checked = false;
+              refreshBoxes();
+              paintToolbar();
+            },
+          },
+          'Clear selection',
+        ),
+      );
+    };
+
+    let refreshBoxes = () => {};
+
+    const bulk = async (outcome, button) => {
+      const ids = [...selected].filter(Boolean);
+      if (!ids.length) return;
+      const verb =
+        outcome === 'fixed'
+          ? `Return ${ids.length} card(s) to their outlet stock?`
+          : `Mark ${ids.length} card(s) as damaged? They cannot be used again.`;
+      if (!window.confirm(verb)) return;
+
+      button.disabled = true;
+      let done = 0;
+      const failed = [];
+      const reasonText =
+        outcome === 'fixed' ? 'Checked and returned to stock' : 'Damaged on inspection';
+      for (const identifier of ids) {
+        try {
+          await resolveReturnedCard(identifier, outcome, reasonText);
+          done += 1;
+          selected.delete(identifier);
+        } catch (error) {
+          failed.push(identifier);
+        }
+      }
+
+      status.replaceChildren(
+        banner(
+          failed.length ? 'error' : 'ok',
+          outcome === 'fixed'
+            ? `${done} card(s) back in the outlet stock${failed.length ? ' · failed: ' + failed.join(', ') : ''}`
+            : `${done} card(s) marked damaged${failed.length ? ' · failed: ' + failed.join(', ') : ''}`,
+        ),
+      );
+      await loadReturns();
+      await refreshLive();
+    };
+
+    const act = async (r, outcome, button) => {
+      const identifier = keyOf(r);
+      if (!identifier) return;
+      const outlet = r.outlet_name ? `the ${r.outlet_name} outlet stock` : 'outlet stock';
+      const question =
+        outcome === 'fixed'
+          ? `Return ${identifier} to ${outlet}?`
+          : `Mark ${identifier} as damaged? It cannot be used again.`;
+      if (!window.confirm(question)) return;
+      button.disabled = true;
+      try {
+        await resolveReturnedCard(
+          identifier,
+          outcome,
+          outcome === 'fixed' ? 'Checked and returned to stock' : 'Damaged on inspection',
+        );
+        status.replaceChildren(
+          banner(
+            'ok',
+            outcome === 'fixed'
+              ? `${identifier} is back in ${outlet}.`
+              : `${identifier} is marked damaged.`,
+          ),
+        );
+        selected.delete(identifier);
+        await loadReturns();
+        await refreshLive();
+      } catch (error) {
+        button.disabled = false;
+        status.replaceChildren(banner('error', errorText(error)));
+      }
+    };
 
     const loadReturns = () => {
-      fetchReturnedCards(300)
+      return fetchReturnedCards(300)
         .then((rows) => {
+          rowsNow = rows;
+          // drop ticks for cards that are no longer waiting
+          for (const key of [...selected]) {
+            if (!rows.some((r) => keyOf(r) === key)) selected.delete(key);
+          }
+
           count.textContent = rows.length
             ? `${rows.length} returned card(s) waiting for a decision`
             : '';
 
-          slot.replaceChildren(
-            table(
-              [
-                {
-                  label: 'Returned',
-                  value: (r) =>
-                    r.returned_at ? new Date(r.returned_at).toLocaleString() : '—',
+          headerBox = canResolveReturns
+            ? h('input', {
+                type: 'checkbox',
+                'aria-label': 'Select all',
+                title: 'Select all',
+                checked: rows.length > 0 && selected.size === rows.length,
+                onchange: (event) => {
+                  if (event.target.checked) {
+                    rows.forEach((r) => selected.add(keyOf(r)));
+                  } else {
+                    selected.clear();
+                  }
+                  rows.forEach((r) => {
+                    const box = document.querySelector(`input[data-ret="${CSS.escape(keyOf(r))}"]`);
+                    if (box) box.checked = event.target.checked;
+                  });
+                  paintToolbar();
                 },
-                { label: 'ICCID', value: (r) => h('span', { class: 'mono cell-strong' }, r.iccid ?? '—') },
-                { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
-                {
-                  label: 'Returned from',
-                  value: (r) =>
-                    r.rep_name
-                      ? h('span', { class: 'cell-strong' }, r.rep_name)
-                      : h('span', { class: 'hint' }, 'Outlet stock'),
-                },
-                {
-                  label: 'Handled by',
-                  value: (r) =>
-                    r.actor_name && r.actor_name !== r.rep_name ? r.actor_name : '—',
-                },
-                { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
-                { label: 'Why', value: (r) => r.reason ?? '—' },
-                {
-                  label: 'Scan',
-                  value: (r) =>
-                    pill(r.scanned ? 'scanned' : 'not scanned', r.scanned ? 'neutral' : 'off'),
-                },
-                {
-                  label: 'Action',
-                  value: (r) => {
-                    const identifier = r.iccid || r.imsi || '';
-                    if (!identifier) return h('span', { class: 'hint' }, 'No identifier');
-                    if (!canResolveReturns) {
-                      return h('span', { class: 'hint' }, 'Waiting for a leader');
-                    }
+              })
+            : '';
 
-                    const act = async (outcome, button) => {
-                      const outlet = r.outlet_name ? `the ${r.outlet_name} outlet stock` : 'outlet stock';
-                      const question =
-                        outcome === 'fixed'
-                          ? `Return ${identifier} to ${outlet}?`
-                          : `Mark ${identifier} as damaged? It cannot be used again.`;
-                      if (!window.confirm(question)) return;
-                      button.disabled = true;
-                      try {
-                        await resolveReturnedCard(
-                          identifier,
-                          outcome,
-                          outcome === 'fixed' ? 'Checked and returned to stock' : 'Damaged on inspection',
-                        );
-                        status.replaceChildren(
-                          banner(
-                            'ok',
-                            outcome === 'fixed'
-                              ? `${identifier} is back in ${outlet}.`
-                              : `${identifier} is marked damaged.`,
-                          ),
-                        );
-                        await loadReturns();
-                        await refreshLive();
-                      } catch (error) {
-                        button.disabled = false;
-                        status.replaceChildren(banner('error', errorText(error)));
-                      }
-                    };
+          toolbar = canResolveReturns ? h('div', { class: 'returns-toolbar' }) : null;
+          toolbarSlot.replaceChildren(toolbar ?? '');
 
-                    return h(
-                      'div',
-                      { class: 'row-actions' },
-                      h(
-                        'button',
-                        {
-                          class: 'btn sm',
-                          type: 'button',
-                          onclick: (event) => act('fixed', event.currentTarget),
-                        },
-                        'Return to stock',
-                      ),
-                      h(
-                        'button',
-                        {
-                          class: 'btn ghost sm',
-                          type: 'button',
-                          onclick: (event) => act('unfixable', event.currentTarget),
-                        },
-                        'Mark damaged',
-                      ),
-                    );
-                  },
-                },
-              ],
-              rows,
-              'No returned cards are waiting.',
-            ),
+          const columns = [];
+          if (canResolveReturns) {
+            columns.push({ label: headerBox, value: () => '' });
+          }
+          columns.push(
+            {
+              label: 'Returned',
+              value: (r) =>
+                r.returned_at ? new Date(r.returned_at).toLocaleString() : '—',
+            },
+            { label: 'ICCID', value: (r) => h('span', { class: 'mono cell-strong' }, r.iccid ?? '—') },
+            { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
+            {
+              label: 'Returned from',
+              value: (r) =>
+                r.rep_name
+                  ? h('span', { class: 'cell-strong' }, r.rep_name)
+                  : h('span', { class: 'hint' }, 'Outlet stock'),
+            },
+            {
+              label: 'Handled by',
+              value: (r) =>
+                r.actor_name && r.actor_name !== r.rep_name ? r.actor_name : '—',
+            },
+            { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
+            { label: 'Why', value: (r) => r.reason ?? '—' },
+            {
+              label: 'Scan',
+              value: (r) =>
+                pill(r.scanned ? 'scanned' : 'not scanned', r.scanned ? 'neutral' : 'off'),
+            },
+            {
+              label: 'Action',
+              value: (r) => {
+                const identifier = keyOf(r);
+                if (!identifier) return h('span', { class: 'hint' }, 'No identifier');
+                if (!canResolveReturns) {
+                  return h('span', { class: 'hint' }, 'Waiting for a leader');
+                }
+                return h(
+                  'div',
+                  { class: 'row-actions' },
+                  h(
+                    'button',
+                    {
+                      class: 'btn sm',
+                      type: 'button',
+                      onclick: (event) => act(r, 'fixed', event.currentTarget),
+                    },
+                    'Return to stock',
+                  ),
+                  h(
+                    'button',
+                    {
+                      class: 'btn ghost sm',
+                      type: 'button',
+                      onclick: (event) => act(r, 'unfixable', event.currentTarget),
+                    },
+                    'Mark damaged',
+                  ),
+                );
+              },
+            },
           );
+
+          // The tick column: rebuild the value per row after the table is made.
+          if (canResolveReturns) {
+            columns[0] = {
+              label: headerBox,
+              value: (r) => {
+                const identifier = keyOf(r);
+                return h('input', {
+                  type: 'checkbox',
+                  dataset: { ret: identifier },
+                  'aria-label': `Select ${identifier}`,
+                  checked: selected.has(identifier),
+                  onchange: (event) => {
+                    if (event.target.checked) {
+                      selected.add(identifier);
+                    } else {
+                      selected.delete(identifier);
+                    }
+                    if (headerBox) {
+                      headerBox.checked =
+                        rowsNow.length > 0 && selected.size === rowsNow.length;
+                    }
+                    paintToolbar();
+                  },
+                });
+              },
+            };
+          }
+
+          refreshBoxes = () => {
+            rowsNow.forEach((r) => {
+              const box = slot.querySelector(`input[data-ret="${CSS.escape(keyOf(r))}"]`);
+              if (box) box.checked = selected.has(keyOf(r));
+            });
+            if (headerBox) {
+              headerBox.checked = rowsNow.length > 0 && selected.size === rowsNow.length;
+            }
+          };
+
+          slot.replaceChildren(table(columns, rows, 'No returned cards are waiting.'));
+          paintToolbar();
         })
         .catch((error) => slot.replaceChildren(banner('error', errorText(error))));
     };
 
+    const toolbarSlot = h('div', {});
     loadReturns();
-    return h('div', {}, status, count, slot);
+    return h('div', {}, status, count, toolbarSlot, slot);
   }
 
   function assignmentsView() {
