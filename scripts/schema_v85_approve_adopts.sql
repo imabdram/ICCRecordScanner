@@ -85,6 +85,25 @@ begin
          limit 1;
 
         if scan.id is null then
+          -- A request may contain a card the rep physically has but has not
+          -- submitted through the customer scan form yet. Approve it as issued.
+          select * into unit from public.stock_units
+           where iccid = v_id or imsi = v_id;
+          if unit.id is null then
+            insert into public.stock_units (iccid, imsi, status, holder_user_id, holder_outlet_id, region_id)
+            values (case when length(v_id)=20 then v_id else public.imsi_to_iccid(v_id) end,
+                    case when length(v_id)=15 then v_id else null end,
+                    'issued'::public.stock_status, requester.id, requester.outlet_id,
+                    coalesce(requester.region_id, (select o.region_id from public.outlets o where o.id=requester.outlet_id)));
+          else
+            update public.stock_units set status='issued', holder_user_id=requester.id,
+              holder_outlet_id=requester.outlet_id, region_id=coalesce(requester.region_id,region_id)
+              where id=unit.id;
+          end if;
+          moved := moved + 1;
+          continue;
+        end if;
+        if scan.id is null then
           unknown := unknown || v_id;
           continue;
         end if;
