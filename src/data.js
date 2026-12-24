@@ -677,6 +677,7 @@ export async function returnCardsFrom(userId, identifiers) {
       p_identifier: identifier,
       p_status: 'returned',
       p_reason: 'Normal return',
+      p_note: null,
     });
     if (error) throw new Error(error.message);
     results.push(data ?? {});
