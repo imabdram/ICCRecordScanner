@@ -671,13 +671,17 @@ export async function fetchRepHeldCards(userId, limit = 200) {
 
 /** Take specific cards back from a rep to the caller. */
 export async function returnCardsFrom(userId, identifiers) {
-  const { data, error } = await supabase().rpc('return_stock', {
-    p_from_user: userId,
-    p_identifiers: identifiers,
-    p_reason: 'returned to leader',
-  });
-  if (error) throw new Error(error.message);
-  return data ?? { returned: 0 };
+  const results = [];
+  for (const identifier of identifiers) {
+    const { data, error } = await supabase().rpc('report_card', {
+      p_identifier: identifier,
+      p_status: 'returned',
+      p_reason: 'Normal return',
+    });
+    if (error) throw new Error(error.message);
+    results.push(data ?? {});
+  }
+  return { returned: results.length, results };
 }
 
 
