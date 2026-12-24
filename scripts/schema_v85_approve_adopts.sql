@@ -223,8 +223,8 @@ begin
   my_reg := coalesce(me.region_id,
     (select o.region_id from public.outlets o where o.id = me.outlet_id));
 
-  if me.role = 'team_leader' and rep.team_leader_id is distinct from me.id then
-    raise exception 'That scan is not from your team' using errcode = '42501';
+  if me.role = 'team_leader' and rep.outlet_id is distinct from me.outlet_id then
+    raise exception 'That scan is outside your outlet' using errcode = '42501';
   end if;
   if me.role = 'supervisor'
      and coalesce(rep.region_id,
