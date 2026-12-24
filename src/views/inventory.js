@@ -1397,12 +1397,13 @@ export async function renderInventory(root, { profile }) {
     }
   }
 
+  let cleanup = () => {};
   try {
     await load();
     drawCards();
 
     // Set up realtime subscriptions and caching
-    const cleanup = setupRealtime();
+    cleanup = setupRealtime();
 
     mount(
       root,
