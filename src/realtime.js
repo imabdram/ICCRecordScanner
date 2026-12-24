@@ -18,6 +18,7 @@
  *   // ... render UI ...
  *   cleanup(); // unsubscribe when done
  */
+import { supabase } from './supabase.js';
 export { getCached, setCached, invalidateCache };
 
 export function useRealtime({
@@ -77,7 +78,7 @@ export function useRealtime({
       .subscribe((status) => {
         if (status === 'CHANNEL_ERROR') {
           // Log but don't crash the UI
-          console.warn(`Realtime error for table ${table}:`, payload);
+          console.warn(`Realtime error for table ${table}`);
         }
         // Other statuses (CONNECTED, TIMEOUT, etc.) are handled by the SDK
       });
