@@ -7,6 +7,7 @@ import { deriveIccid, isIccid, isImsi } from '../iccid.js';
 import { historyPanel, writeOffPanel } from './inventory-tools.js';
 import {
   adoptScan,
+  leaderAddToStock,
   dismissScan,
   fetchOutletReturns,
   fetchRegionStock,
@@ -15,6 +16,7 @@ import {
   fetchOutletPool,
   fetchStockByRep,
   fetchStockUnassigned,
+  fetchReturnedCards,
   fetchUsers,
   issueStock,
   movePoolCard,
@@ -23,6 +25,7 @@ import {
   fetchBatchUnitsAll,
   fetchWrittenOff,
   restoreStock,
+  resolveReturnedCard,
   fetchBatches,
   linkScansToStock,
   pairStockUnits,
@@ -69,6 +72,7 @@ export async function renderInventory(root, { profile }) {
 
   const isAdmin = profile.role === 'admin';
   const canIssue = ['admin', 'supervisor', 'team_leader'].includes(profile.role);
+  const canResolveReturns = canIssue;
   const canRequest = profile.role === 'team_leader';
   // Requests are paused: a team leader receives stock himself for now. Flip this
   // back to true to restore the approve-before-stock workflow.
@@ -106,6 +110,7 @@ export async function renderInventory(root, { profile }) {
         withDeadline('stock by outlet', fetchStockByOutlet()).catch(() => []),
         withDeadline('reconciliation', fetchStockUnassigned()).catch(() => []),
         withDeadline('assignments', fetchStockAssignments()).catch(() => []),
+        withDeadline('written off', fetchWrittenOff()).catch(() => []),
         withDeadline('users', fetchUsers()).catch(() => []),
       ]);
     } catch (error) {
@@ -282,8 +287,25 @@ export async function renderInventory(root, { profile }) {
         { label: 'By', value: (r) => r.actor_name ?? '—' },
         {
           label: '',
-          value: (r) =>
-            h(
+          value: (r) => {
+            if (r.status === 'returned') {
+              return canResolveReturns
+                ? h(
+                    'button',
+                    {
+                      class: 'btn ghost sm',
+                      type: 'button',
+                      onclick: () => {
+                        tab = 'returnedCards';
+                        renderTabs();
+                        draw();
+                      },
+                    },
+                    'Open Returned Cards',
+                  )
+                : h('span', { class: 'hint' }, 'Quarantined');
+            }
+            return h(
               'button',
               {
                 class: 'btn ghost sm',
@@ -305,12 +327,107 @@ export async function renderInventory(root, { profile }) {
                 },
               },
               'Back to stock',
-            ),
+            );
+          },
         },
       ],
       rows,
       'Nothing damaged or returned yet.',
     );
+  }
+
+  /** Quarantined cards: removed from the rep, still owned by the outlet. */
+  function returnedCardsView() {
+    const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading returned cards…'));
+    const status = h('div', { style: { marginBottom: '12px' } });
+
+    const load = () => {
+      fetchReturnedCards(300)
+        .then((rows) => {
+          slot.replaceChildren(
+            table(
+              [
+                { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid ?? '—') },
+                { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
+                { label: 'Original outlet', value: (r) => r.outlet_name ?? '—' },
+                {
+                  label: 'Original rep',
+                  value: (r) => h('span', { class: 'cell-strong' }, r.rep_name ?? '—'),
+                },
+                {
+                  label: 'Scan',
+                  value: (r) =>
+                    pill(r.scanned ? 'scanned' : 'not scanned', r.scanned ? 'neutral' : 'off'),
+                },
+                { label: 'Reason', value: (r) => r.reason ?? '—' },
+                {
+                  label: 'Returned',
+                  value: (r) =>
+                    r.returned_at ? new Date(r.returned_at).toLocaleString() : '—',
+                },
+                {
+                  label: 'Resolve',
+                  value: (r) => {
+                    const identifier = r.iccid || r.imsi || '';
+                    if (!identifier) return h('span', { class: 'hint' }, 'No identifier');
+                    const act = async (outcome, button) => {
+                      const question =
+                        outcome === 'fixed'
+                          ? `Mark ${identifier} as fixed? It goes back to the ${r.outlet_name ?? 'original'} outlet pool.`
+                          : `Mark ${identifier} as unfixable? It becomes damaged and cannot be used again.`;
+                      if (!window.confirm(question)) return;
+                      button.disabled = true;
+                      try {
+                        await resolveReturnedCard(identifier, outcome);
+                        status.replaceChildren(
+                          banner(
+                            'ok',
+                            outcome === 'fixed'
+                              ? `${identifier} is back in the ${r.outlet_name ?? 'original'} outlet pool.`
+                              : `${identifier} is marked damaged.`,
+                          ),
+                        );
+                        load();
+                      } catch (error) {
+                        button.disabled = false;
+                        status.replaceChildren(banner('error', errorText(error)));
+                      }
+                    };
+                    return h(
+                      'div',
+                      { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+                      h(
+                        'button',
+                        {
+                          class: 'btn sm',
+                          type: 'button',
+                          onclick: (event) => act('fixed', event.currentTarget),
+                        },
+                        'Mark fixed',
+                      ),
+                      h(
+                        'button',
+                        {
+                          class: 'btn ghost sm',
+                          type: 'button',
+                          onclick: (event) => act('unfixable', event.currentTarget),
+                        },
+                        'Mark unfixable',
+                      ),
+                    );
+                  },
+                },
+              ],
+              rows,
+              'No returned cards are waiting.',
+            ),
+          );
+        })
+        .catch((error) => slot.replaceChildren(banner('error', errorText(error))));
+    };
+
+    load();
+    return h('div', {}, status, slot);
   }
 
   function assignmentsView() {
@@ -343,8 +460,30 @@ export async function renderInventory(root, { profile }) {
   }
 
   function unassignedView() {
-    return table(
+    const selected = new Set();
+    const selectAll = h('input', { type: 'checkbox', 'aria-label': 'Select all cards' });
+    const bulk = h('button', { class: 'btn primary sm', type: 'button', disabled: true }, 'Add selected to stock');
+    const toolbar = h('div', { class: 'toolbar', style: { justifyContent: 'space-between', marginBottom: '10px' } },
+      h('label', { class: 'filter' }, selectAll, h('span', {}, 'Select all')),
+      bulk,
+    );
+    const update = () => { bulk.disabled = selected.size === 0; };
+    selectAll.addEventListener('change', () => {
+      unassigned.forEach((r) => selectAll.checked ? selected.add(r.iccid) : selected.delete(r.iccid));
+      root.querySelectorAll('input[data-card-select]').forEach((box) => { box.checked = selectAll.checked; });
+      update();
+    });
+    bulk.addEventListener('click', async () => {
+      const ids = [...selected];
+      if (!ids.length || !window.confirm(`Add ${ids.length} card(s) to stock?`)) return;
+      bulk.disabled = true;
+      try { await leaderAddToStock(ids); statusSlot.replaceChildren(banner('ok', `${ids.length} card(s) added to stock.`)); await refreshLive(); }
+      catch (error) { bulk.disabled = false; statusSlot.replaceChildren(banner('error', errorText(error))); }
+    });
+    const root = h('div', {}, toolbar);
+    root.append(table(
       [
+        { label: '', value: (r) => h('input', { type: 'checkbox', 'data-card-select': 'true', 'aria-label': `Select ${r.iccid}`, onchange: (e) => { e.target.checked ? selected.add(r.iccid) : selected.delete(r.iccid); selectAll.checked = unassigned.length > 0 && selected.size === unassigned.length; update(); } }) },
         { label: 'ICCID', value: (r) => h('span', { class: 'cell-strong' }, r.iccid) },
         { label: 'Scanned by', value: (r) => r.sales_rep_name ?? '—' },
         { label: 'Card status', value: (r) => r.unit_status ?? 'never issued' },
@@ -426,7 +565,8 @@ export async function renderInventory(root, { profile }) {
       ],
       unassigned,
       'Nothing to reconcile — every scanned card was issued to the rep who scanned it.',
-    );
+    ));
+    return root;
   }
 
   function issueView() {
@@ -477,7 +617,7 @@ export async function renderInventory(root, { profile }) {
         .split(/[\s,;]+/)
         .map((v) => v.replace(/\D/g, ''))
         .filter(Boolean)
-        .map((digits) => (digits.length >= 18 ? digits : head + digits));
+        .map((digits) => (digits.length === 20 ? digits : head + digits));
     };
 
     const updatePreview = () => {
@@ -974,7 +1114,10 @@ export async function renderInventory(root, { profile }) {
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
   if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
   entries.push(['writtenOff', 'Damaged / returned', writtenOffView]);
-  /** Returns: cards a rep handed back, and they are back in the outlet stock. */
+  if (canResolveReturns) {
+    entries.push(['returnedCards', 'Returned Cards', returnedCardsView]);
+  }
+  /** Returns history: cards a rep handed back, with who and why. */
   function returnsView() {
     const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading returns…'));
 
