@@ -12,6 +12,8 @@
 export const ICCID_PREFIX = '892526379';
 export const IMSI_PREFIX = '63790';
 export const IMSI_LENGTH = 15;
+export const ICCID_LENGTH = 20;
+export const ICCID_START = '89';
 
 /** The Luhn check digit for a payload (the digit that completes a valid ICCID). */
 export function luhnDigit(payload) {
@@ -29,11 +31,11 @@ export function luhnDigit(payload) {
   return (10 - (sum % 10)) % 10;
 }
 
-/** True when a 20-digit ICCID passes the Luhn check. */
+/** True when a 20-digit ICCID starting 89 passes the Luhn check. */
 export function isIccidValid(iccid) {
   const value = String(iccid ?? '').replace(/\D/g, '');
-  if (value.length !== 20) return false;
-  return luhnDigit(value.slice(0, 19)) === Number(value[19]);
+  if (value.length !== ICCID_LENGTH || !value.startsWith('89')) return false;
+  return luhnDigit(value.slice(0, ICCID_LENGTH - 1)) === Number(value[ICCID_LENGTH - 1]);
 }
 
 /** Derives the ICCID for an IMSI, or null when the rule does not apply. */
@@ -50,12 +52,15 @@ export function derivePair(imsi) {
   return iccid ? { imsi: String(imsi).replace(/\D/g, ''), iccid } : null;
 }
 
-/** Shape rules, in one place so the reader, the picker and the load agree. */
+/** One rule for every reader: 20 digits, starting 89, valid Luhn digit. IMSI stays 15 digits. */
 export const IMSI_RE = /^\d{15}$/;
-export const ICCID_RE = /^\d{19,22}$/;
+export const ICCID_RE = /^\d{20}$/;
 
 export const isImsi = (value) => IMSI_RE.test(String(value ?? '').trim());
-export const isIccid = (value) => ICCID_RE.test(String(value ?? '').trim());
+export const isIccid = (value) => {
+  const text = String(value ?? '').trim();
+  return ICCID_RE.test(text) && text.startsWith('89') && isIccidValid(text);
+};
 
 /** Why a value cannot be a card, in words; empty when it is fine. */
 export function identifierProblem(value) {
@@ -64,5 +69,5 @@ export function identifierProblem(value) {
   if (!/^\d+$/.test(text)) return 'not a number';
   if (isIccid(text)) return '';
   if (isImsi(text)) return '';
-  return `${text.length} digits — not an ICCID (19-20) or IMSI (15)`;
+  return `${text.length} digits — not a 20-digit ICCID starting 89 with a valid check digit, or a 15-digit IMSI`;
 }

@@ -4,6 +4,7 @@ import { identifierPicker } from './identifier-picker.js';
 import { outletStockPanel } from './outlet-stock.js';
 import { requestsPanel } from './inventory-requests.js';
 import { deriveIccid, isIccid, isImsi } from '../iccid.js';
+import { INVENTORY_METRICS, inventorySummaryFor, inventorySummaryFromRow } from '../inventory-summary.js';
 import { historyPanel, writeOffPanel } from './inventory-tools.js';
 import {
   adoptScan,
@@ -27,6 +28,7 @@ import {
   restoreStock,
   resolveReturnedCard,
   fetchBatches,
+  fetchRepStockStats,
   linkScansToStock,
   pairStockUnits,
   receiveStock,
@@ -85,10 +87,11 @@ export async function renderInventory(root, { profile }) {
   let assignments = [];
   let writtenOff = [];
   let users = [];
+  let stockStats = [];
   let loadError = null;
 
   const bodySlot = h('div', {});
-  const cardsSlot = h('div', { class: 'cards' });
+  const cardsSlot = h('div', { class: 'cards inventory-summary' });
   const statusSlot = h('div', {});
 
   /** Fail fast: a request that never settles used to leave the page blank. */
@@ -105,13 +108,14 @@ export async function renderInventory(root, { profile }) {
     loadError = null;
     const started = Date.now();
     try {
-      [reps, outlets, unassigned, assignments, writtenOff, users] = await Promise.all([
+      [reps, outlets, unassigned, assignments, writtenOff, users, stockStats] = await Promise.all([
         withDeadline('stock by rep', fetchStockByRep()).catch(() => []),
         withDeadline('stock by outlet', fetchStockByOutlet()).catch(() => []),
         withDeadline('reconciliation', fetchStockUnassigned()).catch(() => []),
         withDeadline('assignments', fetchStockAssignments()).catch(() => []),
         withDeadline('written off', fetchWrittenOff()).catch(() => []),
         withDeadline('users', fetchUsers()).catch(() => []),
+        withDeadline('inventory summary', fetchRepStockStats()).catch(() => []),
       ]);
     } catch (error) {
       loadError = error;
@@ -128,16 +132,18 @@ export async function renderInventory(root, { profile }) {
 
   /** Re-reads only the numbers that change after an action. */
   async function refreshLive() {
-    const [r, u, a, w] = await Promise.all([
+    const [r, u, a, w, s] = await Promise.all([
       fetchStockByRep().catch(() => reps),
       fetchStockUnassigned().catch(() => unassigned),
       fetchStockAssignments().catch(() => assignments),
       fetchWrittenOff().catch(() => writtenOff),
+      fetchRepStockStats().catch(() => stockStats),
     ]);
     reps = r;
     unassigned = u;
     assignments = a;
     writtenOff = w;
+    stockStats = s;
     drawCards();
     await loadOutletPool();
     await draw();
@@ -156,31 +162,25 @@ export async function renderInventory(root, { profile }) {
   }
 
   function drawCards() {
-    // cards a rep holds now: the view's 'held' column, not a field that does not exist
-    const issued = reps.reduce((s, r) => s + Number(r.held ?? 0), 0);
-    const registered = reps.reduce((s, r) => s + Number(r.registered ?? 0), 0);
-    const remaining = reps.reduce((s, r) => s + Number(r.remaining ?? 0), 0);
-
+    // The same five metrics as the dashboard and the phone app, from v_rep_stock_stats.
+    const { summary, scope } = inventorySummaryFor(stockStats, profile);
     cardsSlot.replaceChildren(
-      profile.role === 'team_leader' || profile.role === 'supervisor'
-        ? card('Outlet cards', num(outletPool), {
-            accent: 'accent-red',
-            foot:
-              profile.role === 'team_leader'
-                ? 'available to every leader in this outlet'
-                : 'available across your region',
-          })
-        : null,
-      card('Issued to reps', num(issued), { accent: 'accent-red' }),
-      card('Registered', num(registered), { accent: 'accent-green' }),
-      card('Remaining', num(remaining)),
-      card('Unassigned scans', num(unassigned.length), {
-        foot: 'registered cards not issued to the scanner',
-      }),
+      ...INVENTORY_METRICS.map((metric) =>
+        card(metric.label, summary[metric.key], {
+          accent: metric.history ? 'history' : '',
+          foot: summary[metric.key] ? `${metric.foot} · ${scope}` : metric.empty,
+        }),
+      ),
     );
   }
 
   function balancesView() {
+    const statsById = new Map(stockStats.map((r) => [r.user_id, r]));
+    const rows = reps.map((r) => ({
+      ...r,
+      ...inventorySummaryFromRow(statsById.get(r.user_id) ?? {}),
+    }));
+
     return table(
       [
         {
@@ -195,20 +195,22 @@ export async function renderInventory(root, { profile }) {
         { label: 'Role', value: (r) => rolePill(r.role) },
         { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
         { label: 'Region', value: (r) => r.region_name ?? '—' },
-        { label: 'Issued', value: (r) => num(r.issued) },
-        { label: 'Registered', value: (r) => num(r.registered) },
+        { label: 'Total Given', value: (r) => num(r.totalGiven) },
         {
-          label: 'Remaining',
+          label: 'Available',
           value: (r) =>
             h(
               'span',
               {
                 class: 'cell-strong',
-                style: { color: Number(r.remaining ?? 0) > 0 ? 'var(--ink)' : 'var(--muted)' },
+                style: { color: Number(r.available ?? 0) > 0 ? 'var(--ink)' : 'var(--muted)' },
               },
-              num(r.remaining),
+              num(r.available),
             ),
         },
+        { label: 'Scanned', value: (r) => num(r.scanned) },
+        { label: 'Returned', value: (r) => num(r.returned) },
+        { label: 'Damaged', value: (r) => num(r.damaged) },
         canIssue
           ? {
               label: 'Assign',
@@ -262,8 +264,8 @@ export async function renderInventory(root, { profile }) {
             }
           : null,
       ].filter(Boolean),
-      reps,
-      'No cards issued yet. Receive a delivery, then issue to a supervisor or team leader.',
+      rows,
+      'No cards assigned yet. Receive a delivery, then assign them to a rep.',
     );
   }
 

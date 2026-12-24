@@ -66,14 +66,24 @@ export function parseBatchRows(rows) {
       iccid = cells.find((c) => isIccid(c)) ?? '';
     }
 
+    // A labelled ICCID column that holds a bad value is a bad row, not an IMSI
+    // row: name it so the operator can fix the file.
+    if (hasHeaders && cols.iccid >= 0 && iccid && !isIccid(iccid)) {
+      bad.push(iccid);
+      continue;
+    }
+
     // A pair is only useful when each side is the right shape: a 15-digit value in
     // the ICCID column is an IMSI, not a pairing.
     if (isImsi(imsi) && isIccid(iccid)) pairs.push({ imsi, iccid });
-    const preferred = iccid || imsi;
+    // Never promote an invalid ICCID from a labelled column into the id list;
+    // it would be loaded and then rejected (or stored) further down the line.
+    const preferred = isIccid(iccid) ? iccid : isImsi(imsi) ? imsi : '';
     if (!preferred) {
       // Nothing looked like a card. Report it rather than dropping it silently: a
       // 13-digit value is a truncated number, not a card.
-      const candidate = cells.find((c) => /^\d{8,}$/.test(c)) ?? cells.find(Boolean) ?? '';
+      // Name the rejected ICCID itself when the file had one in that column.
+      const candidate = iccid || cells.find((c) => /^\d{8,}$/.test(c)) || cells.find(Boolean) || '';
       if (candidate) bad.push(candidate);
       continue;
     }

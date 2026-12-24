@@ -1542,6 +1542,9 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
 .dashboard-hero .card-label { color: #526174; }
 .dashboard-hero .card-value { color: #10233f; }
 .dashboard-hero .card-foot { color: #6b7788; }
+/* Total Given is historical context, not current stock: keep it visually smaller. */
+.inventory-summary .card.history::after { background: var(--muted); }
+.inventory-summary .card.history .card-value { font-size: 20px; color: var(--muted); }
 @media (max-width: 1200px) {
   .cards { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
   .cards .card-value { font-size: 23px; }

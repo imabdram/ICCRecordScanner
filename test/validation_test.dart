@@ -3,26 +3,44 @@
 // Number formats changed in v8:
 //   primary   071 + 7 digits (10 total)      0716736063
 //   backup    10 digits starting 090/061/063 0905736063
+//
+// An ICCID is only ever 20 digits, starting with 89, with a valid Luhn digit.
+// An IMSI is a different identifier: exactly 15 digits, no Luhn rule here.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icc_record_scanner/main.dart';
 
 void main() {
   group('ICCID', () {
-    test('accepts 89 + 16-20 digits', () {
+    test('accepts 20 digits starting 89 with a valid Luhn digit', () {
+      expect(Validators.iccid('89252637900008241609'), isNull);
+      expect(Validators.iccid('89252637900011410043'), isNull);
       expect(Validators.iccid('89252637990000001234'), isNull);
-      expect(Validators.iccid('892526379900000012'), isNull); // 18 total
-      expect(Validators.iccid('8925263799000000123456'), isNull); // 22 total
     });
 
     test('strips separators before checking', () {
-      expect(Validators.iccid('89 2526 3799 0000 0012 34'), isNull);
+      expect(Validators.iccid('8925 2637 9000 0824 1609'), isNull);
     });
 
-    test('rejects the wrong prefix, wrong length and letters', () {
-      expect(Validators.iccid('71252637990000001234'), isNotNull);
-      expect(Validators.iccid('89252637990000'), isNotNull);
-      expect(Validators.iccid('89252637990000001234567'), isNotNull);
+    test('rejects wrong lengths, the wrong prefix and a bad check digit', () {
+      // 19, 18 and 22 digits.
+      expect(Validators.iccid('8925263790000824160'), isNotNull);
+      expect(Validators.iccid('892526379900000012'), isNotNull);
+      expect(Validators.iccid('8925263799000000123456'), isNotNull);
+      // Does not start with 89.
+      expect(Validators.iccid('79252637900008241609'), isNotNull);
+      // Right length and prefix, but the Luhn digit is wrong.
+      expect(Validators.iccid('89252637900008241608'), isNotNull);
       expect(Validators.iccid(''), isNotNull);
+    });
+
+    test('an IMSI is not an ICCID', () {
+      expect(Validators.iccid('637900000824160'), isNotNull);
+    });
+
+    test('Luhn helper returns the operator check digit', () {
+      expect(Validators.luhnDigit('8925263790000824160'), 9);
+      expect(Validators.luhnValid('89252637900008241609'), isTrue);
+      expect(Validators.luhnValid('89252637900008241608'), isFalse);
     });
   });
 

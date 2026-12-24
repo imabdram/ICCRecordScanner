@@ -1,0 +1,88 @@
+/**
+ * The five inventory metrics, identical in the web console and the phone app.
+ *
+ * Source of truth: `v_rep_stock_stats` (security_invoker view over stock_units,
+ * stock_movements and users, filtered by RLS). The columns map as follows:
+ *   given      -> Total Given (historical, not current stock)
+ *   remaining  -> Available   (issued to the rep, unscanned)
+ *   registered -> Scanned     (completed customer form)
+ *   returned   -> Returned    (sent back, waiting for resolution)
+ *   damaged    -> Damaged     (confirmed unusable)
+ *
+ * Returned, damaged and scanned cards are no longer in the rep's holding, so
+ * they are never part of Available. Never add last_issue or held here: they are
+ * technical counts, not one of the five metrics.
+ */
+export const INVENTORY_METRICS = Object.freeze([
+  {
+    key: 'totalGiven',
+    label: 'Total Given',
+    history: true,
+    foot: 'Cards ever assigned · history only',
+    empty: 'No cards have been assigned yet.',
+  },
+  {
+    key: 'available',
+    label: 'Available',
+    foot: 'Unscanned cards ready to scan',
+    empty: 'No cards ready to scan.',
+  },
+  {
+    key: 'scanned',
+    label: 'Scanned',
+    foot: 'Cards with a completed customer form',
+    empty: 'No cards scanned yet.',
+  },
+  {
+    key: 'returned',
+    label: 'Returned',
+    foot: 'Sent back, waiting for resolution',
+    empty: 'No returned cards waiting.',
+  },
+  {
+    key: 'damaged',
+    label: 'Damaged',
+    foot: 'Confirmed unusable · view only',
+    empty: 'No damaged cards.',
+  },
+]);
+
+export const emptyInventorySummary = () => ({
+  totalGiven: 0,
+  available: 0,
+  scanned: 0,
+  returned: 0,
+  damaged: 0,
+});
+
+/** One `v_rep_stock_stats` row -> the five metrics. */
+export function inventorySummaryFromRow(row = {}) {
+  return {
+    totalGiven: Number(row.given ?? 0),
+    available: Number(row.remaining ?? 0),
+    scanned: Number(row.registered ?? 0),
+    returned: Number(row.returned ?? 0),
+    damaged: Number(row.damaged ?? 0),
+  };
+}
+
+/** Scope total for supervisors and admins; the five metrics are additive. */
+export function sumInventorySummaries(rows = []) {
+  return rows.reduce((total, row) => {
+    const one = inventorySummaryFromRow(row);
+    for (const { key } of INVENTORY_METRICS) total[key] += one[key];
+    return total;
+  }, emptyInventorySummary());
+}
+
+/**
+ * A rep or team leader sees their own cards, so the web and mobile numbers are
+ * the same person. Managers see the total across their scope.
+ */
+export function inventorySummaryFor(rows = [], profile = {}) {
+  if (profile.role === 'sales_rep' || profile.role === 'team_leader') {
+    const own = rows.find((r) => r.user_id === profile.user_id);
+    if (own) return { summary: inventorySummaryFromRow(own), scope: 'Your cards' };
+  }
+  return { summary: sumInventorySummaries(rows), scope: 'Across your scope' };
+}

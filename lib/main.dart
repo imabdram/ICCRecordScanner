@@ -69,7 +69,8 @@ class AppConfig {
 }
 
 class Validators {
-  static final iccidRe = RegExp(r'^89[0-9]{16,20}$');
+  /// 89 + 18 digits = 20 digits. The last digit must also pass Luhn.
+  static final iccidRe = RegExp(r'^89[0-9]{18}$');
   /// 071 followed by 7 digits (10 total), e.g. 0716736063.
   static final primaryRe = RegExp(r'^071[0-9]{7}$');
   /// 10 digits starting 090, 061 or 063, e.g. 0905736063.
@@ -77,12 +78,36 @@ class Validators {
 
   static String digits(String v) => v.replaceAll(RegExp(r'[^0-9]'), '');
 
+  /// The digit that completes a Luhn-valid number for this 19-digit payload.
+  static int luhnDigit(String payload) {
+    var sum = 0;
+    var double = true;
+    for (var i = payload.length - 1; i >= 0; i -= 1) {
+      var digit = int.parse(payload[i]);
+      if (double) {
+        digit *= 2;
+        if (digit > 9) digit -= 9;
+      }
+      sum += digit;
+      double = !double;
+    }
+    return (10 - (sum % 10)) % 10;
+  }
+
+  /// A 20-digit ICCID is valid only when its last digit is the Luhn digit.
+  static bool luhnValid(String value) {
+    if (value.length != 20) return false;
+    return luhnDigit(value.substring(0, 19)) == int.parse(value[19]);
+  }
+
   static String? iccid(String raw) {
     final v = digits(raw);
     if (v.isEmpty) return 'Enter the ICCID';
     if (!iccidRe.hasMatch(v)) {
-      return 'ICCID must start with 89 and be 18-22 digits';
+      if (!v.startsWith('89')) return 'ICCID must start with 89';
+      return 'ICCID must be 20 digits';
     }
+    if (!luhnValid(v)) return 'ICCID check digit is invalid';
     return null;
   }
 
@@ -101,6 +126,21 @@ class Validators {
     }
     return null;
   }
+}
+
+/// The only reasons a rep may give when returning a card.
+const returnReasons = ['Damaged', 'Normal return', 'Other'];
+
+/// Null when the reason (and the explanation for Other) is usable.
+String? returnReasonProblem(String? reason, String? note) {
+  final r = (reason ?? '').trim();
+  if (!returnReasons.contains(r)) {
+    return 'Choose Damaged, Normal return, or Other';
+  }
+  if (r == 'Other' && (note ?? '').trim().isEmpty) {
+    return 'Explain the return when you choose Other';
+  }
+  return null;
 }
 
 // =============================================================================
@@ -123,6 +163,10 @@ class ScanRecord {
   final String primary;
   final String secondary;
   final DateTime createdAt;
+
+  /// False when the stored timestamp was missing or malformed. Such a record
+  /// is locked rather than being treated as freshly created.
+  final bool createdAtKnown;
   final SyncState state;
   final String? serverId;
 
@@ -133,6 +177,7 @@ class ScanRecord {
     required this.primary,
     required this.secondary,
     required this.createdAt,
+    this.createdAtKnown = true,
     this.state = SyncState.pending,
     this.serverId,
   });
@@ -144,6 +189,7 @@ class ScanRecord {
     String? primary,
     String? secondary,
     DateTime? createdAt,
+    bool? createdAtKnown,
     SyncState? state,
     String? serverId,
   }) =>
@@ -154,6 +200,7 @@ class ScanRecord {
         primary: primary ?? this.primary,
         secondary: secondary ?? this.secondary,
         createdAt: createdAt ?? this.createdAt,
+        createdAtKnown: createdAtKnown ?? this.createdAtKnown,
         state: state ?? this.state,
         serverId: serverId ?? this.serverId,
       );
@@ -169,17 +216,118 @@ class ScanRecord {
         'server_id': serverId,
       };
 
-  factory ScanRecord.fromMap(Map<String, Object?> m) => ScanRecord(
-        id: m['id'] as int?,
-        iccid: (m['icc_id'] ?? '') as String,
-        fullName: (m['full_name'] ?? '') as String,
-        primary: (m['primary_number'] ?? '') as String,
-        secondary: (m['secondary_number'] ?? '') as String,
-        createdAt:
-            DateTime.tryParse((m['created_at'] ?? '') as String) ?? DateTime.now(),
-        state: syncStateFrom(m['sync_status'] as String?),
-        serverId: m['server_id'] as String?,
-      );
+  factory ScanRecord.fromMap(Map<String, Object?> m) {
+    final createdAt = parseStoredDate(m['created_at']);
+    return ScanRecord(
+      id: m['id'] as int?,
+      iccid: (m['icc_id'] ?? '') as String,
+      fullName: (m['full_name'] ?? '') as String,
+      primary: (m['primary_number'] ?? '') as String,
+      secondary: (m['secondary_number'] ?? '') as String,
+      // An unreadable timestamp must not make an old record look new.
+      createdAt:
+          createdAt ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      createdAtKnown: createdAt != null,
+      state: syncStateFrom(m['sync_status'] as String?),
+      serverId: m['server_id'] as String?,
+    );
+  }
+}
+
+/// Parses a stored timestamp, or returns null when it is missing or malformed.
+///
+/// Server rows carry a `Z`/offset and parse as UTC. Rows written by this phone
+/// are naive local time, so they parse as local. Comparisons convert both to
+/// UTC; an unknown timestamp is handled as locked by the edit rules.
+DateTime? parseStoredDate(Object? raw) {
+  if (raw is! String) return null;
+  final text = raw.trim();
+  if (text.isEmpty) return null;
+  return DateTime.tryParse(text);
+}
+
+/// ICCID and customer details may only be edited for this long after saving.
+const recordEditWindow = Duration(hours: 24);
+
+const recordLockedMessage =
+    'ICCID and customer details are locked 24 hours after this record was saved.';
+
+/// Why this record can no longer be edited, or null while the window is open.
+///
+/// Both timestamps are normalised to UTC first. A missing/malformed timestamp
+/// or one in the future is locked (fail closed).
+String? recordEditBlockedReason(ScanRecord record, {DateTime? now}) {
+  if (!record.createdAtKnown) return recordLockedMessage;
+  final current = (now ?? DateTime.now()).toUtc();
+  final created = record.createdAt.toUtc();
+  final elapsed = current.difference(created);
+  if (elapsed.isNegative) return recordLockedMessage;
+  if (elapsed >= recordEditWindow) return recordLockedMessage;
+  return null;
+}
+
+bool canEditRecord(ScanRecord record, {DateTime? now}) =>
+    recordEditBlockedReason(record, now: now) == null;
+
+/// The existing 24-hour delete-request rule, kept separate from editing.
+bool canRequestDelete(ScanRecord record, {DateTime? now}) {
+  if (record.serverId == null) return false;
+  return (now ?? DateTime.now()).difference(record.createdAt) <
+      recordEditWindow;
+}
+
+enum RecordSaveStatus { saved, locked, serverRejected, localRejected }
+
+typedef RecordSaveResult = ({RecordSaveStatus status, Object? error});
+
+/// Customer fields and ICCID may be edited during the 24-hour correction window.
+Map<String, Object?> serverFieldsFor(ScanRecord original, ScanRecord edited) =>
+    {
+      'customer_name': edited.fullName,
+      'primary_number': edited.primary,
+      'secondary_number': edited.secondary,
+      if (edited.iccid != original.iccid) 'iccid': edited.iccid,
+    };
+
+/// Saves an edit without letting SQLite and Supabase diverge.
+///
+/// A synced row is written to the server first. If that update is rejected,
+/// the local row (and especially its ICCID) is left untouched. If the local
+/// write fails after a successful server write, the server is put back.
+Future<RecordSaveResult> saveRecordEdit({
+  required ScanRecord original,
+  required ScanRecord edited,
+  required Future<void> Function(ScanRecord) writeLocal,
+  required Future<void> Function(Map<String, Object?> fields) writeServer,
+  DateTime? now,
+}) async {
+  final blocked = recordEditBlockedReason(original, now: now);
+  if (blocked != null) {
+    return (status: RecordSaveStatus.locked, error: blocked);
+  }
+
+  final synced =
+      original.state == SyncState.synced && original.serverId != null;
+  if (synced) {
+    try {
+      await writeServer(serverFieldsFor(original, edited));
+    } catch (error) {
+      return (status: RecordSaveStatus.serverRejected, error: error);
+    }
+  }
+
+  try {
+    await writeLocal(edited);
+  } catch (error) {
+    if (synced) {
+      // Best effort: do not leave the office with values this phone rejected.
+      try {
+        await writeServer(serverFieldsFor(edited, original));
+      } catch (_) {}
+    }
+    return (status: RecordSaveStatus.localRejected, error: error);
+  }
+  return (status: RecordSaveStatus.saved, error: null);
 }
 
 /// What to do with a row that came down from the server.
@@ -406,13 +554,15 @@ class SyncService {
         final iccid = (row['iccid'] ?? '') as String;
         if (iccid.isEmpty) continue;
 
+        final createdAt = parseStoredDate(row['created_at']);
         final remote = ScanRecord(
           iccid: iccid,
           fullName: (row['customer_name'] ?? '') as String,
           primary: (row['primary_number'] ?? '') as String,
           secondary: (row['secondary_number'] ?? '') as String,
-          createdAt: DateTime.tryParse((row['created_at'] ?? '') as String) ??
-              DateTime.now(),
+          createdAt:
+              createdAt ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+          createdAtKnown: createdAt != null,
           state: SyncState.synced,
           serverId: row['id'] as String?,
         );
@@ -1353,11 +1503,13 @@ class StockService {
   }
 
   /// The rep reports his own card as damaged or returned.
-  Future<void> reportCard(String identifier, String status, String reason) async {
+  Future<void> reportCard(String identifier, String status, String reason,
+      {String? note}) async {
     await Supabase.instance.client.rpc('report_card', params: {
       'p_identifier': identifier,
       'p_status': status,
       'p_reason': reason,
+      'p_note': note,
     });
   }
 
@@ -1398,13 +1550,16 @@ class StockService {
     await Supabase.instance.client.rpc('cancel_card_request', params: {'p_request': id});
   }
 
-  /// Reports several cards at once.
-  Future<void> reportCards(List<String> identifiers, String status, String reason) async {
-    await Supabase.instance.client.rpc('report_cards', params: {
+  /// Reports several cards at once. Returns the per-card outcome.
+  Future<Map<String, dynamic>> reportCards(List<String> identifiers,
+      String status, String reason, {String? note}) async {
+    final result = await Supabase.instance.client.rpc('report_cards', params: {
       'p_identifiers': identifiers,
       'p_status': status,
       'p_reason': reason,
+      'p_note': note,
     });
+    return (result as Map?)?.cast<String, dynamic>() ?? {};
   }
 
   /// Asks the team leader to delete a scan (24 hour window, server enforced).
@@ -1546,8 +1701,7 @@ class _ScannerTabState extends State<ScannerTab> {
       final raw = barcode.rawValue;
       if (raw == null) continue;
       final digits = Validators.digits(raw);
-      if (digits.length < 18 || digits.length > 22) continue;
-      if (!digits.startsWith('89')) continue;
+      if (Validators.iccid(digits) != null) continue;
       _lastHit = DateTime.now();
 
       // Copy the scanned number to the clipboard so it can be pasted straight
@@ -1927,7 +2081,7 @@ class _NewRecordPageState extends State<NewRecordPage> {
     final text = Validators.digits(_iccid.text);
     if (text.isEmpty) return null;
     if (Validators.iccid(text) == null) return 'Looks right · ${text.length} digits';
-    if (text.length < 19) return '${text.length} of 20 digits so far';
+    if (text.length < 20) return '${text.length} of 20 digits so far';
     return null;
   }
 
@@ -2157,7 +2311,7 @@ class _RescanPageState extends State<_RescanPage> {
       final raw = b.rawValue;
       if (raw == null) continue;
       final digits = Validators.digits(raw);
-      if (digits.length >= 18 && digits.length <= 22 && digits.startsWith('89')) {
+      if (Validators.iccid(digits) == null) {
         _done = true;
         Navigator.pop(context, digits);
         return;
@@ -2192,6 +2346,7 @@ class _LabeledField extends StatelessWidget {
     this.validator,
     this.keyboard,
     this.trailing,
+    this.enabled = true,
     this.textCapitalization = TextCapitalization.none,
   });
 
@@ -2202,6 +2357,7 @@ class _LabeledField extends StatelessWidget {
   final String? Function(String?)? validator;
   final TextInputType? keyboard;
   final Widget? trailing;
+  final bool enabled;
   final TextCapitalization textCapitalization;
 
   @override
@@ -2223,6 +2379,7 @@ class _LabeledField extends StatelessWidget {
               controller: controller,
               keyboardType: keyboard,
               validator: validator,
+              enabled: enabled,
               textCapitalization: textCapitalization,
               style: const TextStyle(fontSize: 15),
               decoration: InputDecoration(
@@ -2484,6 +2641,15 @@ class _MeTabState extends State<MeTab> {
                               final imsi = (c['imsi'] ?? '') as String;
                               final holder =
                                   (c['holder_name'] ?? '') as String;
+                              final cardStatus = (c['status'] ?? '') as String;
+                              final mine = mode == 'return' || mode == 'damage';
+                              final badge = holder.isNotEmpty
+                                  ? 'with $holder'
+                                  : mine
+                                      ? (cardStatus == 'registered'
+                                          ? 'scanned'
+                                          : 'unscanned')
+                                      : 'in outlet stock';
                               final on = selected.contains(id);
                               return InkWell(
                                 onTap: () => setDialogState(() {
@@ -2569,19 +2735,17 @@ class _MeTabState extends State<MeTab> {
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 8, vertical: 3),
                                           decoration: BoxDecoration(
-                                            color: holder.isEmpty
+                                            color: holder.isEmpty && !mine
                                                 ? const Color(0xFFFFF3F3)
                                                 : const Color(0xFFF6F7F9),
                                             borderRadius:
                                                 BorderRadius.circular(20),
                                           ),
                                           child: Text(
-                                            holder.isEmpty
-                                                ? 'in outlet stock'
-                                                : 'with $holder',
+                                            badge,
                                             style: TextStyle(
                                               fontSize: 10.5,
-                                              color: holder.isEmpty
+                                              color: holder.isEmpty && !mine
                                                   ? AppConfig.brandRed
                                                   : AppConfig.muted,
                                             ),
@@ -2670,8 +2834,53 @@ class _MeTabState extends State<MeTab> {
     );
   }
 
-  /// Damaged is immediate (the card is broken either way); a return is a request
-  /// the team leader approves, and the card stays with the rep until then.
+  /// One of the three return reasons, plus the note required for Other.
+  Future<({String reason, String? note})?> _pickReturnReason() async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => SimpleDialog(
+        title: const Text('Why is the card coming back?'),
+        children: returnReasons
+            .map((r) => SimpleDialogOption(
+                  onPressed: () => Navigator.pop(dialogContext, r),
+                  child: Text(r),
+                ))
+            .toList(),
+      ),
+    );
+    if (reason == null) return null;
+    if (reason != 'Other') return (reason: reason, note: null);
+    if (!mounted) return null;
+
+    var text = '';
+    final note = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Explain the return'),
+        content: TextField(
+          autofocus: true,
+          maxLines: 3,
+          onChanged: (value) => text = value,
+          decoration: const InputDecoration(hintText: 'What happened to the card?'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, text.trim()),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (note == null) return null;
+    return (reason: reason, note: note);
+  }
+
+  /// A return goes into the Returned Cards quarantine, not back to available
+  /// stock. The reason is required; Other also needs an explanation.
   Future<void> _report(String status) async {
     final ids = await _pickMyCards(
       status == 'damaged' ? 'Which cards are damaged?' : 'Which cards are coming back?',
@@ -2680,38 +2889,43 @@ class _MeTabState extends State<MeTab> {
     if (ids.isEmpty) return;
     if (!mounted) return;
 
-    // A return needs nobody's approval: the card goes straight back to outlet stock
-    // and the team leader sees it in the returns list.
+    String reason;
+    String? note;
     if (status == 'returned') {
-      setState(() => _busy = true);
-      final messenger = ScaffoldMessenger.of(context);
-      try {
-        await StockService.instance.reportCards(ids, 'returned', 'returned by the rep');
-        messenger.showSnackBar(SnackBar(
-          content: Text('${ids.length} card(s) returned to outlet stock'),
-        ));
-        await _load();
-      } catch (error) {
-        messenger.showSnackBar(SnackBar(
-          content: Text(error.toString().replaceFirst('Exception: ', '')),
-        ));
-      } finally {
-        if (mounted) setState(() => _busy = false);
+      final picked = await _pickReturnReason();
+      if (picked == null) return;
+      final problem = returnReasonProblem(picked.reason, picked.note);
+      if (problem != null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(problem)));
+        return;
       }
-      return;
+      reason = picked.reason;
+      note = picked.note;
+    } else {
+      final picked = await _pickReason();
+      if (picked == null) return;
+      reason = picked;
     }
-
-    final reason = await _pickReason();
-    if (reason == null) return;
     if (!mounted) return;
 
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await StockService.instance.reportCards(ids, status, reason);
-      messenger.showSnackBar(SnackBar(
-        content: Text('${ids.length} card(s) marked $status'),
-      ));
+      final out =
+          await StockService.instance.reportCards(ids, status, reason, note: note);
+      final done = (out['reported'] as num?)?.toInt() ?? ids.length;
+      final failed = (out['failed'] as List?) ?? const [];
+      final errors = (out['errors'] as Map?)?.cast<String, dynamic>() ?? const {};
+      final firstError = errors.isEmpty ? null : errors.values.first.toString();
+      final base = status == 'returned'
+          ? '$done card(s) moved to Returned Cards'
+          : '$done card(s) marked damaged';
+      final failure = failed.isEmpty
+          ? ''
+          : ' · ${failed.length} failed${firstError == null ? '' : ': $firstError'}';
+      messenger.showSnackBar(SnackBar(content: Text('$base$failure')));
       await _load();
     } catch (error) {
       messenger.showSnackBar(SnackBar(
@@ -4441,11 +4655,28 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
   }
 
   Future<void> _rescan() async {
+    final rec = _record;
+    if (rec == null) {
+      setState(() => _error = recordLockedMessage);
+      return;
+    }
+    final blocked = recordEditBlockedReason(rec);
+    if (blocked != null) {
+      setState(() => _error = blocked);
+      return;
+    }
     final value = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => const _RescanPage()),
     );
-    if (value != null && mounted) setState(() => _iccid.text = value);
+    if (value == null || !mounted) return;
+    // The window can close while the scanner is open.
+    final lateBlocked = recordEditBlockedReason(rec);
+    if (lateBlocked != null) {
+      setState(() => _error = lateBlocked);
+      return;
+    }
+    setState(() => _iccid.text = value);
   }
 
   /// Call button for a phone number, shown beside the copy button.
@@ -4480,12 +4711,14 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
       );
 
   Future<void> _update() async {
-    if (!(_formKey.currentState?.validate() ?? false)) return;
     final rec = _record!;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    // The UI is disabled when locked, but never trust it: the handler checks.
+    final blocked = recordEditBlockedReason(rec);
+    if (blocked != null) {
+      setState(() => _error = blocked);
+      return;
+    }
+    if (!(_formKey.currentState?.validate() ?? false)) return;
 
     final updated = rec.copyWith(
       iccid: Validators.digits(_iccid.text),
@@ -4494,38 +4727,50 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
       secondary: Validators.digits(_secondary.text),
     );
 
-    try {
-      await RecordStore.instance.update(updated);
 
-      // Already on the server: push the correction too (allowed for own rows).
-      if (rec.state == SyncState.synced && rec.serverId != null) {
-        try {
-          await Supabase.instance.client.from('scans').update({
-            'customer_name': updated.fullName,
-            'primary_number': updated.primary,
-            'secondary_number': updated.secondary,
-          }).eq('id', rec.serverId!);
-        } on PostgrestException catch (e) {
-          if (e.code == '23505') {
-            setState(() => _error = 'That ICCID is already registered.');
-            setState(() => _busy = false);
-            await _load();
-            return;
-          }
-          rethrow;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+
+    final result = await saveRecordEdit(
+      original: rec,
+      edited: updated,
+      writeLocal: (record) => RecordStore.instance.update(record),
+      writeServer: (fields) => Supabase.instance.client
+          .from('scans')
+          .update(fields)
+          .eq('id', rec.serverId!),
+    );
+
+    if (!mounted) return;
+    switch (result.status) {
+      case RecordSaveStatus.saved:
+        if (rec.state == SyncState.pending || rec.state == SyncState.failed) {
+          SyncService.instance.pushSoon();
         }
-      } else if (rec.state == SyncState.pending ||
-          rec.state == SyncState.failed) {
-        SyncService.instance.pushSoon();
-      }
-
-      if (!mounted) return;
-      Navigator.pop(context, true);
-    } catch (e) {
-      setState(() {
-        _busy = false;
-        _error = e.toString();
-      });
+        Navigator.pop(context, true);
+      case RecordSaveStatus.locked:
+        setState(() {
+          _busy = false;
+          _error = result.error?.toString() ?? recordLockedMessage;
+        });
+        await _load();
+      case RecordSaveStatus.serverRejected:
+        final error = result.error;
+        setState(() {
+          _busy = false;
+          _error = error is PostgrestException && error.code == '23505'
+              ? 'That ICCID is already registered.'
+              : 'The office rejected this change. Nothing was changed on this phone.';
+        });
+        await _load();
+      case RecordSaveStatus.localRejected:
+        setState(() {
+          _busy = false;
+          _error = 'Could not save this change on the phone.';
+        });
+        await _load();
     }
   }
 
@@ -4558,6 +4803,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final synced = rec.state == SyncState.synced;
+    final canEdit = canEditRecord(rec);
 
     return Scaffold(
       backgroundColor: AppConfig.pageBg,
@@ -4583,6 +4829,11 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
           children: [
             _StatusStrip(state: rec.state),
             const SizedBox(height: 16),
+            if (!canEdit) ...[
+              const _Banner(
+                  text: recordLockedMessage, tone: _BannerTone.warn),
+              const SizedBox(height: 14),
+            ],
             if (_error != null) ...[
               _Banner(text: _error!, tone: _BannerTone.error),
               const SizedBox(height: 14),
@@ -4591,18 +4842,16 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               label: 'ICCID',
               controller: _iccid,
               keyboard: TextInputType.number,
-              // A synced row is already on the server under this ICCID; changing
-              // it locally would diverge, so the field is locked.
+              enabled: canEdit,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _copyField('ICCID', () => Validators.digits(_iccid.text)),
-                  if (!synced)
-                    IconButton(
-                      tooltip: 'Scan again',
-                      icon: const Icon(Icons.qr_code_scanner, size: 20),
-                      onPressed: _rescan,
-                    ),
+                  IconButton(
+                    tooltip: canEdit ? 'Scan again' : 'Locked after 24 hours',
+                    icon: const Icon(Icons.qr_code_scanner, size: 20),
+                    onPressed: canEdit ? _rescan : null,
+                  ),
                 ],
               ),
               validator: (v) => Validators.iccid(v ?? ''),
@@ -4610,6 +4859,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
             _LabeledField(
               label: 'CUSTOMER NAME',
               controller: _name,
+              enabled: canEdit,
               trailing: _copyField('Name', () => _name.text.trim()),
               validator: (v) =>
                   (v ?? '').trim().isEmpty ? 'Enter the customer name' : null,
@@ -4618,6 +4868,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               label: 'PRIMARY NUMBER',
               controller: _primary,
               keyboard: TextInputType.phone,
+              enabled: canEdit,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -4631,6 +4882,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               label: 'BACKUP NUMBER',
               controller: _secondary,
               keyboard: TextInputType.phone,
+              enabled: canEdit,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -4643,9 +4895,10 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
             const SizedBox(height: 4),
             _MetaLine(
                 label: 'Recorded',
-                value: DateFormat('d MMM yyyy, HH:mm').format(rec.createdAt)),
-            if (rec.serverId != null &&
-                DateTime.now().difference(rec.createdAt) < const Duration(hours: 24))
+                value: rec.createdAtKnown
+                    ? DateFormat('d MMM yyyy, HH:mm').format(rec.createdAt)
+                    : 'Unknown'),
+            if (canRequestDelete(rec))
               Padding(
                 padding: const EdgeInsets.only(top: 10),
                 child: OutlinedButton.icon(
@@ -4707,7 +4960,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
                 ),
-                onPressed: _busy ? null : _update,
+                onPressed: _busy || !canEdit ? null : _update,
                 child: _busy
                     ? const SizedBox(
                         width: 20,

@@ -2,10 +2,12 @@ import { barChart, banner, card, h, mount, pill, roleName, skeletonPanel, table,
 import {
   fetchPendingCardRequests,
   fetchRepCounts,
+  fetchRepStockStats,
   fetchStockUnassigned,
   fetchTree,
   summarise,
 } from '../data.js';
+import { INVENTORY_METRICS, inventorySummaryFor } from '../inventory-summary.js';
 
 /**
  * "How many SIMs has each sales rep opened?" — the console's main question.
@@ -18,11 +20,12 @@ export async function renderDashboard(root, { profile, go }) {
   mount(root, h('div', {}, skeletonPanel(5), skeletonPanel(3)));
 
   try {
-    const [rows, tree, pendingRequests, unassigned] = await Promise.all([
+    const [rows, tree, pendingRequests, unassigned, stockStats] = await Promise.all([
       fetchRepCounts(),
       fetchTree(),
       fetchPendingCardRequests().catch(() => 0),
       fetchStockUnassigned().catch(() => []),
+      fetchRepStockStats().catch(() => []),
     ]);
 
     const outletName = new Map(tree.outlets.map((o) => [o.id, o.name]));
@@ -42,6 +45,7 @@ export async function renderDashboard(root, { profile, go }) {
     }));
 
     const totals = summarise(labelled);
+    const { summary: inventory, scope: inventoryScope } = inventorySummaryFor(stockStats, profile);
     const reps = labelled
       .filter((r) => r.role === 'sales_rep' || r.role === 'team_leader')
       .sort((a, b) => Number(b.scans_total) - Number(a.scans_total));
@@ -141,6 +145,27 @@ export async function renderDashboard(root, { profile, go }) {
               accent: 'accent-amber',
               foot: `${supervisors.length} supervisor(s)`,
             }),
+          ),
+        ),
+
+        h(
+          'section',
+          { class: 'panel' },
+          h(
+            'div',
+            { class: 'panel-head' },
+            h('h2', {}, 'Inventory summary'),
+            h('span', { class: 'hint' }, `${inventoryScope} · five metrics`),
+          ),
+          h(
+            'div',
+            { class: 'cards inventory-summary' },
+            ...INVENTORY_METRICS.map((metric) =>
+              card(metric.label, inventory[metric.key], {
+                accent: metric.history ? 'history' : '',
+                foot: inventory[metric.key] ? metric.foot : metric.empty,
+              }),
+            ),
           ),
         ),
 

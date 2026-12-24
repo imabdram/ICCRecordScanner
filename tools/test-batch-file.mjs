@@ -32,20 +32,28 @@ ok('no pairs, since the sheet has no ICCID column', parsed.pairs.length === 0, S
 // 2. a file with IMSI and ICCID
 const withIccid = parseBatchRows([
   ['IMSI', 'ICCID', 'MSISDN'],
-  ['637900001057585', '89252637900105758504', '717983373'],
-  ['637900001057586', '89252637900105758602', '717983371'],
+  ['637900001057585', '89252637900010575853', '717983373'],
+  ['637900001057586', '89252637900010575861', '717983371'],
 ]);
 ok('IMSI+ICCID rows become pairs', withIccid.pairs.length === 2, JSON.stringify(withIccid.pairs));
 ok('the ICCID is preferred as the identifier', withIccid.ids[0].length === 20, withIccid.ids[0]);
 
+// 2b. a bad Luhn digit is not silently loaded from a labelled ICCID column
+const badLuhn = parseBatchRows([
+  ['IMSI', 'ICCID'],
+  ['637900001057585', '89252637900105758504'],
+]);
+ok('a bad Luhn ICCID is not paired', badLuhn.pairs.length === 0, JSON.stringify(badLuhn.pairs));
+ok('a bad Luhn ICCID is reported as bad', badLuhn.bad.includes('89252637900105758504'), JSON.stringify(badLuhn.bad));
+
 // 3. a headerless paste still works by shape
 const headerless = parseBatchRows([
   ['637900001057585'],
-  ['89252637900105758602'],
+  ['89252637900010575861'],
   ['717983373'],
 ]);
 ok('headerless IMSIs are read', headerless.ids.includes('637900001057585'));
-ok('headerless ICCIDs are read', headerless.ids.includes('89252637900105758602'));
+ok('headerless ICCIDs are read', headerless.ids.includes('89252637900010575861'));
 ok('a lone phone number is ignored', !headerless.ids.includes('717983373'), JSON.stringify(headerless.ids));
 
 // 4. an empty file yields nothing rather than throwing

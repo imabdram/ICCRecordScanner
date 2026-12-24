@@ -45,7 +45,8 @@ an administrator sets a new password.
 
 | Field | Rule |
 | --- | --- |
-| ICCID | starts `89`, 18“22 digits, unique in the whole system |
+| ICCID | starts `89`, exactly 20 digits, valid Luhn check digit, unique in the whole system |
+| IMSI | exactly 15 digits; a separate identifier, no Luhn rule |
 | Primary number | `71` + 7 digits (9 total) |
 | Backup number | 7“12 digits |
 

@@ -1,6 +1,6 @@
 import { banner, h, icon, schemaHint, table, errorText } from '../ui.js';
 import { fetchUnitHistory, pairStockUnits, writeOffStock } from '../data.js';
-import { deriveIccid } from '../iccid.js';
+import { deriveIccid, isIccid, isImsi } from '../iccid.js';
 
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
 
@@ -12,8 +12,8 @@ export function parsePairs(text) {
     if (!line) continue;
     const parts = line.split(/[,;\t|]+/).map(digits).filter(Boolean);
     if (parts.length < 2) continue;
-    const imsi = parts.find((p) => p.length <= 17);
-    const iccid = parts.find((p) => p.length >= 18);
+    const imsi = parts.find((p) => isImsi(p));
+    const iccid = parts.find((p) => isIccid(p));
     if (imsi && iccid) out.push({ imsi, iccid });
   }
   return out;

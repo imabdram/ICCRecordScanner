@@ -7,6 +7,7 @@ import {
   submitStockRequest,
   fetchUsers,
 } from '../data.js';
+import { isIccid, isImsi } from '../iccid.js';
 
 /** Minimal dialog: same look as the Users dialogs, but local to this panel. */
 function openModal({ title, subtitle, body }) {
@@ -69,9 +70,10 @@ export function parseRecords(text) {
     if (!parts.length) continue;
     const digits = parts.map((p) => p.replace(/\D/g, '')).filter(Boolean);
     if (!digits.length) continue;
-    // 18-22 digits = ICCID, 10-17 = IMSI; a pair keeps both.
-    const imsi = digits.find((d) => d.length <= 17) ?? null;
-    const iccid = digits.find((d) => d.length >= 18) ?? null;
+    // One rule everywhere: 20 digits starting 89 with a valid check digit is an
+    // ICCID; 15 digits is an IMSI. A pair keeps both.
+    const imsi = digits.find((d) => isImsi(d)) ?? null;
+    const iccid = digits.find((d) => isIccid(d)) ?? null;
     if (!imsi && !iccid) continue;
     out.push({ imsi, iccid });
   }
@@ -90,7 +92,10 @@ export function buildSeries(from, to) {
   const out = [];
   for (let v = start; v <= end && out.length < 5000; v += 1n) {
     const id = v.toString().padStart(width, '0');
-    out.push(id.length >= 18 ? { iccid: id } : { imsi: id });
+    // A numeric series can only include the numbers that pass the ICCID rule;
+    // consecutive 20-digit values mostly fail Luhn, so they are dropped here.
+    if (isIccid(id)) out.push({ iccid: id });
+    else if (isImsi(id)) out.push({ imsi: id });
   }
   return out;
 }

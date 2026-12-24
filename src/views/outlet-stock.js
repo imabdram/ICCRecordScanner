@@ -210,7 +210,7 @@ export function outletStockPanel({ profile, onChanged = null }) {
     const input = h('textarea', {
       class: 'mono-input paste-list',
       rows: 5,
-      placeholder: 'One ICCID per line (or separated by commas):\n89252637900010595001',
+      placeholder: 'One ICCID per line (or separated by commas):\n89252637900010581588',
     });
     const feedback = h('div', { style: { marginTop: '8px' } });
 

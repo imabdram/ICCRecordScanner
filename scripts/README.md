@@ -9,7 +9,7 @@ editor output.
 1. `schema_v2_greenfield.sql` then `seed_v2.sql`
 2. `schema_v5_login_only.sql`
 3. `schema_v10_vouchers.sql`
-4. `schema_v11_supervisor_region.sql` … in numeric order through `v66`
+4. `schema_v11_supervisor_region.sql` … in numeric order through `v91`
 5. `notify pgrst, 'reload schema';`
 
 ## The inventory rules, and where they live
@@ -29,8 +29,13 @@ editor output.
 | `v62` | `stock_issues` + `last_issue` (replaces "In hand") |
 | `v63` | pool cards can be paired with their ICCID |
 | `v64` | repair cards whose ICCID column held an IMSI (`imsi_to_iccid`) |
-| `v65` | ICCID must be 19–22 digits |
+| `v65` | historical: ICCID digit-count check (superseded by `v86`) |
 | `v66` | IMSI must be exactly 15 digits |
+| `v79` | current list load; IMSI stays at exactly 15 digits |
+| `v83` | leader adds scanned cards to stock |
+| `v85` | approval adopts scanned cards |
+| `v86` | ICCID is only 20 digits starting `89` with a valid Luhn digit; existing rows are left alone |
+| `v91` | returned cards keep their scan/reason/scope; fixed cards return to their outlet pool; damaged/returned cards cannot be paired |
 
 ## One-off repairs
 
@@ -52,6 +57,7 @@ node tools/test-iccid.mjs            # 24 rules for IMSI <-> ICCID
 node tools/test-batch-file.mjs       # the operator's sample file parses
 node tools/validate-v61.mjs          # scan rules
 node tools/validate-v57.mjs          # outlet pool
+node tools/validate-v91.mjs          # returned-card quarantine
 node tools/validate-legacy-pool.mjs  # the legacy migration
 flutter analyze --no-pub && flutter test --no-pub
 ```

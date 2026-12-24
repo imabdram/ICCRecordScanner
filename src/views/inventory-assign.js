@@ -3,6 +3,7 @@ import {
   fetchAvailableStock,
   fetchRepStockHistory,
   fetchRepStockStats,
+  fetchAssignableSalesReps,
   fetchRepHeldCards,
   fetchRepRequests,
   issueStockByIdentifiers,
@@ -10,6 +11,7 @@ import {
   returnAllFrom,
 } from '../data.js';
 import { deriveIccid } from '../iccid.js';
+import { INVENTORY_METRICS, inventorySummaryFromRow } from '../inventory-summary.js';
 import { identifierPicker } from './identifier-picker.js';
 
 const num = (v) => (v === undefined || v === null ? '0' : String(v));
@@ -134,17 +136,16 @@ export function openAssignDialog({ rep, holderId, outletId, onDone }) {
 export function openRepDetail({ rep, onChanged }) {
   const body = h('div', {});
 
+  const summary = inventorySummaryFromRow(rep);
   const stats = h(
     'div',
-    { class: 'cards', style: { marginBottom: '14px' } },
-    card('Given', num(rep.given), { accent: 'accent-red', foot: 'ever handed to him' }),
-    card('Last issue', num(rep.last_issue), {
-      foot: 'cards given last time',
-    }),
-    card('Remaining', num(rep.remaining), { accent: 'accent-amber', foot: 'not scanned yet' }),
-    card('Scanned', num(rep.registered), { accent: 'accent-green', foot: 'registered with a customer' }),
-    card('Damaged', num(rep.damaged), { accent: 'accent-red', foot: 'written off' }),
-    card('Returned', num(rep.returned), { accent: '', foot: 'back to stock' }),
+    { class: 'cards inventory-summary', style: { marginBottom: '14px' } },
+    ...INVENTORY_METRICS.map((metric) =>
+      card(metric.label, summary[metric.key], {
+        accent: metric.history ? 'history' : '',
+        foot: summary[metric.key] ? metric.foot : metric.empty,
+      }),
+    ),
   );
 
   // -------------------------------------------------- cards with him now --
@@ -394,7 +395,7 @@ export function openRepDetail({ rep, onChanged }) {
   return openModal({
     size: 'wide',
     title: rep.full_name || rep.username,
-    subtitle: `Given ${num(rep.given)} · remaining ${num(rep.remaining)} · scanned ${num(rep.registered)}`,
+    subtitle: `Total Given ${num(summary.totalGiven)} · Available ${num(summary.available)} · Scanned ${num(summary.scanned)} · Returned ${num(summary.returned)} · Damaged ${num(summary.damaged)}`,
     body,
   });
 }
@@ -409,7 +410,15 @@ export async function assignPanel({ profile, onChanged }) {
     try {
       // The view filters inactive reps; this keeps the page right even if an
       // older view is still deployed.
-      reps = (await fetchRepStockStats()).filter((r) => r.active !== false);
+      const regional = profile?.role === 'team_leader' || profile?.role === 'supervisor';
+      const [people, stats] = await Promise.all([
+        regional ? fetchAssignableSalesReps() : Promise.resolve([]),
+        fetchRepStockStats(),
+      ]);
+      const byUser = new Map(stats.map((s) => [s.user_id, s]));
+      reps = (regional ? people : stats)
+        .filter((r) => r.active !== false)
+        .map((r) => ({ ...r, ...inventorySummaryFromRow(byUser.get(r.user_id) ?? {}) }));
     } catch (error) {
       status.replaceChildren(banner('error', schemaHint(error, 'scripts/schema_v31_active_reps.sql')));
       reps = [];
@@ -418,16 +427,10 @@ export async function assignPanel({ profile, onChanged }) {
   };
 
   const draw = () => {
-    const totals = reps.reduce(
-      (acc, r) => ({
-        given: acc.given + Number(r.given ?? 0),
-        remaining: acc.remaining + Number(r.remaining ?? 0),
-        registered: acc.registered + Number(r.registered ?? 0),
-        damaged: acc.damaged + Number(r.damaged ?? 0),
-        returned: acc.returned + Number(r.returned ?? 0),
-      }),
-      { given: 0, remaining: 0, registered: 0, damaged: 0, returned: 0 },
-    );
+    const totals = reps.reduce((acc, r) => {
+      for (const { key } of INVENTORY_METRICS) acc[key] += Number(r[key] ?? 0);
+      return acc;
+    }, Object.fromEntries(INVENTORY_METRICS.map((m) => [m.key, 0])));
 
     const count = (value) =>
       h('span', { class: 'num-cell' + (Number(value ?? 0) === 0 ? ' zero' : '') }, num(value));
@@ -436,12 +439,9 @@ export async function assignPanel({ profile, onChanged }) {
       'div',
       { class: 'team-totals' },
       h('span', {}, 'Team · ', h('b', {}, num(reps.length)), ' reps'),
-      h('span', {}, 'Given ', h('b', {}, num(totals.given))),
-
-      h('span', {}, 'Remaining ', h('b', {}, num(totals.remaining))),
-      h('span', {}, 'Scanned ', h('b', {}, num(totals.registered))),
-      h('span', {}, 'Damaged ', h('b', {}, num(totals.damaged))),
-      h('span', {}, 'Returned ', h('b', {}, num(totals.returned))),
+      ...INVENTORY_METRICS.map((metric) =>
+        h('span', {}, `${metric.label} `, h('b', {}, num(totals[metric.key]))),
+      ),
     );
 
     const exportCsv = h(
@@ -451,16 +451,11 @@ export async function assignPanel({ profile, onChanged }) {
         type: 'button',
         onclick: () => {
           const rows = [
-            ['Sales rep', 'Outlet', 'Given', 'Last issue', 'Remaining', 'Scanned', 'Damaged', 'Returned'],
+            ['Sales rep', 'Outlet', ...INVENTORY_METRICS.map((m) => m.label)],
             ...reps.map((r) => [
               r.full_name || r.username,
               r.outlet_name ?? '',
-              r.given ?? 0,
-              r.last_issue ?? '',
-              r.remaining ?? 0,
-              r.registered ?? 0,
-              r.damaged ?? 0,
-              r.returned ?? 0,
+              ...INVENTORY_METRICS.map((m) => r[m.key] ?? 0),
             ]),
           ];
           const csv = rows
@@ -501,19 +496,10 @@ export async function assignPanel({ profile, onChanged }) {
               ),
           },
           { label: 'Outlet', value: (r) => h('span', { class: 'cell-sub' }, r.outlet_name ?? '—') },
-          { label: 'Given', value: (r) => count(r.given) },
-          {
-            // How many cards he was given the last time.
-            label: 'Last issue',
-            value: (r) =>
-              r.last_issue == null
-                ? h('span', { class: 'cell-sub' }, '—')
-                : count(r.last_issue),
-          },
-          { label: 'Remaining', value: (r) => count(r.remaining) },
-          { label: 'Scanned', value: (r) => count(r.registered) },
-          { label: 'Damaged', value: (r) => count(r.damaged) },
-          { label: 'Returned', value: (r) => count(r.returned) },
+          ...INVENTORY_METRICS.map((metric) => ({
+            label: metric.label,
+            value: (r) => count(r[metric.key]),
+          })),
           {
             label: '',
             value: (r) =>

@@ -161,7 +161,7 @@ export function identifierPicker({
     h(
       'p',
       { class: 'hint', style: { marginTop: '6px' } },
-      'ICCIDs (19-20 digits) or IMSIs (15 digits). Anything else is counted and shown, never loaded.',
+      'ICCIDs (20 digits, start with 89, valid check digit) or IMSIs (15 digits). Anything else is counted and shown, never loaded.',
     ),
   );
 
@@ -234,7 +234,7 @@ export function identifierPicker({
     const a = digits(from.value);
     const b = digits(to.value);
     if (!a) return '';
-    const looksIccid = a.length >= 18;
+    const looksIccid = a.length === 20;
     const expected = looksIccid ? '892526379' : '63790';
     if (!a.startsWith(expected)) {
       return `From should start with ${expected} for an ${looksIccid ? 'ICCID' : 'IMSI'}.`;
@@ -380,7 +380,7 @@ export function identifierPicker({
               'div',
               {
                 class: 'pick-row' + (broken ? ' pick-row-bad' : ''),
-                title: broken ? 'This value has the wrong number of digits — do not assign it' : null,
+                title: broken ? 'This is not a valid 20-digit ICCID starting 89 — do not assign it' : null,
                 onclick: (event) => {
                   if (broken || event.target === box) return;
                   box.checked = !box.checked;
@@ -393,7 +393,7 @@ export function identifierPicker({
                 'span',
                 { class: 'pick-imsi mono' },
                 broken
-                  ? `${row.imsi ?? '—'} · ${row.iccid.length} digits, not an ICCID`
+                  ? `${row.imsi ?? '—'} · ${row.iccid.length} digits, not a valid ICCID`
                   : (row.imsi ?? '—'),
               ),
               h('span', { class: 'pick-outlet' }, row.outlet_name ?? '—'),
@@ -457,7 +457,7 @@ export function identifierPicker({
       // silently dropping the row.
       const badList = parsed.bad ?? [];
       const badNote = badList.length
-        ? ` · ${badList.length} row(s) skipped, wrong number of digits (${badList
+        ? ` · ${badList.length} row(s) skipped, not a valid ICCID or IMSI (${badList
             .slice(0, 3)
             .map((v) => v + ' = ' + v.length)
             .join(', ')}${badList.length > 3 ? '…' : ''})`
