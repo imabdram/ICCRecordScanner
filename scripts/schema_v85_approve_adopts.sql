@@ -108,10 +108,10 @@ begin
               else public.iccid_to_imsi(scan.iccid)
             end,
             null,
-            'registered'::public.stock_status,
-            scan.id,
-            requester.id,
-            scan.created_at,
+            'issued'::public.stock_status,
+            null,
+            null,
+            null,
             requester.id,
             requester.outlet_id,
             coalesce(requester.region_id,
@@ -124,10 +124,10 @@ begin
              set holder_user_id = requester.id,
                  holder_outlet_id = requester.outlet_id,
                  region_id = requester.region_id,
-                 scan_id = scan.id,
-                 scanned_by = requester.id,
-                 scanned_at = coalesce(scan.created_at, scanned_at),
-                 status = 'registered'
+                 scan_id = null,
+                 scanned_by = null,
+                 scanned_at = null,
+                 status = 'issued'
            where id = unit.id;
           moved := moved + 1;
         elsif unit.holder_user_id = requester.id then
