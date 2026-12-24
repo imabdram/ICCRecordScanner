@@ -34,6 +34,9 @@ import {
   receiveStock,
   receiveStockList,
 } from '../data.js';
+import { useRealtime, getCached, setCached, invalidateCache } from '../realtime.js';
+
+const REALTIME_TTL_MS = 60_000; // 60 seconds cache
 
 const num = (v) => (v === undefined || v === null ? '—' : String(v));
 
@@ -103,12 +106,25 @@ export async function renderInventory(root, { profile }) {
       ),
     ]);
 
+  let lastUpdated = new Date();
+  let refreshScheduled = false;
+
   async function load() {
     statusSlot.replaceChildren();
     loadError = null;
     const started = Date.now();
     try {
-      [reps, outlets, unassigned, assignments, writtenOff, users, stockStats] = await Promise.all([
+      // Use cached values immediately, then fetch from server
+      const cachedReps = getCached('inventory_reps');
+      const cachedOutlets = getCached('inventory_outlets');
+      const cachedUnassigned = getCached('inventory_unassigned');
+      const cachedAssignments = getCached('inventory_assignments');
+      const cachedWrittenOff = getCached('inventory_written_off');
+      const cachedUsers = getCached('inventory_users');
+      const cachedStockStats = getCached('inventory_stock_stats');
+
+      // Start server fetches in background
+      const serverPromise = Promise.all([
         withDeadline('stock by rep', fetchStockByRep()).catch(() => []),
         withDeadline('stock by outlet', fetchStockByOutlet()).catch(() => []),
         withDeadline('reconciliation', fetchStockUnassigned()).catch(() => []),
@@ -117,8 +133,30 @@ export async function renderInventory(root, { profile }) {
         withDeadline('users', fetchUsers()).catch(() => []),
         withDeadline('inventory summary', fetchRepStockStats()).catch(() => []),
       ]);
+
+      [reps, outlets, unassigned, assignments, writtenOff, users, stockStats] = await serverPromise;
+
+      // Cache the freshly fetched data
+      setCached('inventory_reps', reps);
+      setCached('inventory_outlets', outlets);
+      setCached('inventory_unassigned', unassigned);
+      setCached('inventory_assignments', assignments);
+      setCached('inventory_written_off', writtenOff);
+      setCached('inventory_users', users);
+      setCached('inventory_stock_stats', stockStats);
+
+      lastUpdated = new Date();
     } catch (error) {
       loadError = error;
+      statusSlot.replaceChildren(banner('error', errorText(error)));
+      // Fall back to cached data if available
+      if (cachedReps) reps = cachedReps;
+      if (cachedOutlets) outlets = cachedOutlets;
+      if (cachedUnassigned) unassigned = cachedUnassigned;
+      if (cachedAssignments) assignments = cachedAssignments;
+      if (cachedWrittenOff) writtenOff = cachedWrittenOff;
+      if (cachedUsers) users = cachedUsers;
+      if (cachedStockStats) stockStats = cachedStockStats;
       statusSlot.replaceChildren(banner('error', errorText(error)));
     } finally {
       // A quiet note when the data arrives late, so "empty" is never a mystery.
@@ -129,6 +167,14 @@ export async function renderInventory(root, { profile }) {
       }
     }
   }
+
+  /** Re-render the "Last updated" timestamp in the page head. */
+  function rerenderTimestamp() {
+    const timestampEl = root?.querySelector?.('.page-head-actions .muted');
+    if (timestampEl) {
+      timestampEl.textContent = lastUpdated.toLocaleTimeString();
+    }
+  };
 
   /** Re-reads only the numbers that change after an action. */
   async function refreshLive() {
@@ -144,9 +190,88 @@ export async function renderInventory(root, { profile }) {
     assignments = a;
     writtenOff = w;
     stockStats = s;
+    // Refresh cache so realtime subscribers also get the new values
+    setCached('inventory_reps', reps);
+    setCached('inventory_stock_stats', stockStats);
     drawCards();
     await loadOutletPool();
     await draw();
+  }
+
+  /** Set up realtime subscriptions for live inventory updates.
+   *  Subscribes to stock_units, scans, card_requests, and stock_movements.
+   *  Updates UI incrementally when changes occur.
+   *  Returns a cleanup function to unsubscribe when the view unmounts.
+   */
+  function setupRealtime() {
+    // Cache fetches for faster tab navigation
+    const unsubscribeStockUnits = useRealtime({
+      onStockUnits: (rows) => {
+        // stock_units changes affect the rep's holding counts
+        fetchStockByRep().then((rows) => {
+          setCached('inventory_reps', rows);
+          drawCards();
+        });
+      },
+    });
+
+    const unsubscribeScans = useRealtime({
+      onScans: (rows) => {
+        // scans changes affect the dashboard and assigned counts
+        fetchRepStockStats().then((rows) => {
+          setCached('inventory_stock_stats', rows);
+          drawCards();
+        });
+      },
+    });
+
+    const unsubscribeCardRequests = useRealtime({
+      onCardRequests: (rows) => {
+        // card_requests changes affect the requests panel
+        fetchPendingCardRequests().then((count) => {
+          // update badge visible in dashboard
+          if (window.__ICC_REQ_Badge) {
+            window.__ICC_REQ_Badge.textContent = String(count ?? 0);
+          }
+        });
+      },
+    });
+
+    const unsubscribeStockMovements = useRealtime({
+      onStockMovements: (rows) => {
+        // stock_movements changes affect written off / returned views
+        fetchWrittenOff().then((rows) => {
+          setCached('inventory_written_off', rows);
+          drawnWrittenOffView();
+        });
+      },
+    });
+
+    // Schedule automatic fallback refresh every 60 seconds
+    if (!refreshScheduled) {
+      refreshScheduled = true;
+      setInterval(async () => {
+        // Only refresh if no tab interaction is happening
+        try { await refreshLive(); } catch (_) {}
+      }, REALTIME_TTL_MS);
+    }
+
+    // Return cleanup function
+    return () => {
+      unsubscribeStockUnits();
+      unsubscribeScans();
+      unsubscribeCardRequests();
+      unsubscribeStockMovements();
+      refreshScheduled = false;
+      // Clear cache when view unmounts
+      invalidateCache('inventory_reps');
+      invalidateCache('inventory_outlets');
+      invalidateCache('inventory_unassigned');
+      invalidateCache('inventory_assignments');
+      invalidateCache('inventory_written_off');
+      invalidateCache('inventory_users');
+      invalidateCache('inventory_stock_stats');
+    };
   }
 
   let outletPool = 0;
@@ -1276,6 +1401,9 @@ export async function renderInventory(root, { profile }) {
     await load();
     drawCards();
 
+    // Set up realtime subscriptions and caching
+    const cleanup = setupRealtime();
+
     mount(
       root,
       h(
@@ -1290,7 +1418,32 @@ export async function renderInventory(root, { profile }) {
               canRequest
                 ? 'Load the cards you received, then assign them to your team.'
                 : 'Cards, assignment and reconciliation.',
-            ),),
+            ),
+            // Refresh button and last updated timestamp
+            h(
+              'div',
+              { class: 'page-head-actions' },
+              h(
+                'button',
+                {
+                  class: 'btn ghost sm',
+                  type: 'button',
+                  onclick: async () => {
+                    await refreshLive();
+                    lastUpdated = new Date();
+                    rerenderTimestamp();
+                  },
+                },
+                'Refresh',
+              ),
+              h(
+                'span',
+                { class: 'muted' },
+                'Last updated: ',
+                lastUpdated.toLocaleTimeString(),
+              ),
+            ),
+          ),
         ),
         stripSlot,
         cardsSlot,
@@ -1343,5 +1496,8 @@ export async function renderInventory(root, { profile }) {
         h('p', { class: 'hint' }, 'Open the browser console for the full stack.'),
       ),
     );
+  } finally {
+    // Clean up realtime subscriptions when the view unmounts
+    cleanup();
   }
 }

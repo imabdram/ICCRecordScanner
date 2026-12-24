@@ -1545,6 +1545,10 @@ tbody td { padding-top: 10px; padding-bottom: 10px; }
 /* Total Given is historical context, not current stock: keep it visually smaller. */
 .inventory-summary .card.history::after { background: var(--muted); }
 .inventory-summary .card.history .card-value { font-size: 20px; color: var(--muted); }
+/* Real-time panel: refresh button and last updated timestamp */
+.page-head-actions { align-items: center; display: flex; gap: 8px; margin-left: auto; }
+.page-head-actions .btn { flex-shrink: 0; }
+.page-head-actions .muted { color: var(--muted); font-size: 11px; }
 @media (max-width: 1200px) {
   .cards { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
   .cards .card-value { font-size: 23px; }

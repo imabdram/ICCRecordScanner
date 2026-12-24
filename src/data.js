@@ -12,6 +12,7 @@
  * different, because both expose the same PostgREST API.
  */
 import { supabase, unwrap } from './supabase.js';
+import { getCached, setCached, invalidateCache } from './realtime.js';
 
 /**
  * The signed-in user's own scope (outlet / region / zone names).
@@ -190,6 +191,44 @@ export async function fetchStockByRep() {
         .order('issued', { ascending: false }),
     ) ?? []
   );
+}
+
+/** Realtime-aware: returns cached value immediately, then updates on subscribe. */
+export async function fetchStockByRepRealtime(onUpdate) {
+  // Return cached value first for instant UI
+  const cached = getCached('stock_by_rep');
+  if (cached) {
+    // Schedule a refetch in background after render
+    setTimeout(fetchStockByRep, 2000);
+  }
+  // Subscribe to realtime changes for stock_units view
+  // The view filters by RLS automatically
+  const channel = supabase().channel('icc_stock_units');
+  channel
+    .on(
+      'postgres_changes',
+      {
+        event: '*', // INSERT, UPDATE, DELETE
+        schema: 'public',
+        table: 'stock_units',
+      },
+      (payload) => {
+        // Refresh the view data
+        fetchStockByRep().then((rows) => {
+          setCached('stock_by_rep', rows);
+          if (onUpdate) onUpdate(rows);
+        });
+      },
+    )
+    .subscribe((status) => {
+      if (status !== 'CONNECTED') {
+        console.warn('Realtime stock_units subscription status:', status);
+      }
+    });
+  return () => {
+    channel.unsubscribe();
+    invalidateCache('stock_by_rep');
+  };
 }
 
 /** Per-outlet stock position. */
