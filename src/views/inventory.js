@@ -477,7 +477,7 @@ export async function renderInventory(root, { profile }) {
       const ids = [...selected];
       if (!ids.length || !window.confirm(`Add ${ids.length} card(s) to stock?`)) return;
       bulk.disabled = true;
-      try { await leaderAddToStock(ids); statusSlot.replaceChildren(banner('ok', `${ids.length} card(s) added to stock.`)); await refreshLive(); }
+      try { await Promise.all(ids.map((id) => adoptScan(id))); statusSlot.replaceChildren(banner('ok', `${ids.length} card(s) added to stock.`)); await refreshLive(); }
       catch (error) { bulk.disabled = false; statusSlot.replaceChildren(banner('error', errorText(error))); }
     });
     const root = h('div', {}, toolbar);
