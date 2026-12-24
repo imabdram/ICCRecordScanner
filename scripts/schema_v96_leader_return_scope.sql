@@ -20,7 +20,7 @@ begin
     if scan_time is null or now()-scan_time >= interval '24 hours' then raise exception 'A scanned card can only be returned within 24 hours' using errcode='22023'; end if;
   end if;
   insert into public.stock_movements(unit_id,iccid,imsi,from_status,to_status,from_user_id,from_outlet_id,to_outlet_id,actor_id,actor_name,reason)
-  values(unit.id,unit.iccid,unit.imsi,unit.status,case when p_status='returned' then 'returned' else 'damaged' end,unit.holder_user_id,unit.holder_outlet_id,unit.holder_outlet_id,me.id,coalesce(me.full_name,me.username),coalesce(nullif(btrim(p_note),''),p_reason));
+  values(unit.id,unit.iccid,unit.imsi,unit.status,case when p_status='returned' then 'returned'::public.stock_status else 'damaged'::public.stock_status end,unit.holder_user_id,unit.holder_outlet_id,unit.holder_outlet_id,me.id,coalesce(me.full_name,me.username),coalesce(nullif(btrim(p_note),''),p_reason));
   update public.stock_units set status=case when p_status='returned' then 'returned'::public.stock_status else 'damaged'::public.stock_status end,holder_user_id=null where id=unit.id;
   return jsonb_build_object('ok',true,'status',p_status);
 end; $$;
