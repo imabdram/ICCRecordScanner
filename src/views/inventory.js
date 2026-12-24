@@ -213,7 +213,7 @@ export async function renderInventory(root, { profile }) {
           drawCards();
         });
       },
-    });
+    }).cleanup;
 
     const unsubscribeScans = useRealtime({
       onScans: (rows) => {
@@ -223,7 +223,7 @@ export async function renderInventory(root, { profile }) {
           drawCards();
         });
       },
-    });
+    }).cleanup;
 
     const unsubscribeCardRequests = useRealtime({
       onCardRequests: (rows) => {
@@ -235,7 +235,7 @@ export async function renderInventory(root, { profile }) {
           }
         });
       },
-    });
+    }).cleanup;
 
     const unsubscribeStockMovements = useRealtime({
       onStockMovements: (rows) => {
@@ -245,7 +245,7 @@ export async function renderInventory(root, { profile }) {
           drawnWrittenOffView();
         });
       },
-    });
+    }).cleanup;
 
     // Schedule automatic fallback refresh every 60 seconds
     if (!refreshScheduled) {
