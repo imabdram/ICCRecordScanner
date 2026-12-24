@@ -6,10 +6,10 @@
  *   given      -> Total Given (historical, not current stock)
  *   remaining  -> Available   (issued to the rep, unscanned)
  *   registered -> Scanned     (completed customer form)
- *   returned   -> Returned    (sent back, waiting for resolution)
+ *   returned   -> Returned    (ever returned / taken back; no longer his)
  *   damaged    -> Damaged     (confirmed unusable)
  *
- * Returned, damaged and scanned cards are no longer in the rep's holding, so
+ * Total Given = Available + Scanned + Damaged + Returned (they partition every\n * card ever given).\n * Returned, damaged and scanned cards are no longer in the rep's holding, so
  * they are never part of Available. Never add last_issue or held here: they are
  * technical counts, not one of the five metrics.
  */
@@ -36,8 +36,8 @@ export const INVENTORY_METRICS = Object.freeze([
   {
     key: 'returned',
     label: 'Returned',
-    foot: 'Sent back, waiting for resolution',
-    empty: 'No returned cards waiting.',
+    foot: 'Returned or taken back · no longer with him',
+    empty: 'No card has been returned.',
   },
   {
     key: 'damaged',
