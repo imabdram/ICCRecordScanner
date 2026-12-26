@@ -395,7 +395,7 @@ export function openRepDetail({ rep, onChanged }) {
   return openModal({
     size: 'wide',
     title: rep.full_name || rep.username,
-    subtitle: `Total Given ${num(summary.totalGiven)} · Available ${num(summary.available)} · Scanned ${num(summary.scanned)} · Returned ${num(summary.returned)} · Damaged ${num(summary.damaged)}`,
+    subtitle: `Assigned ${num(summary.totalGiven)} · Available ${num(summary.available)} · Scanned ${num(summary.scanned)} · Returned ${num(summary.returned)} · Damaged ${num(summary.damaged)}`,
     body,
   });
 }

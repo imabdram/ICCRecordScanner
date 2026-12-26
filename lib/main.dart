@@ -1578,7 +1578,7 @@ class StockService {
 
   /// Reports several cards at once. Returns the per-card outcome.
   Future<Map<String, dynamic>> reportCards(List<String> identifiers,
-      String status, String reason, {String? note}) async {
+      String status, String? reason, {String? note}) async {
     final result = await Supabase.instance.client.rpc('report_cards', params: {
       'p_identifiers': identifiers,
       'p_status': status,
@@ -2841,75 +2841,8 @@ class _MeTabState extends State<MeTab> {
     return result ?? const [];
   }
 
-  Future<String?> _pickReason() async {
-    const reasons = [
-      'Cracked or broken',
-      'Lost',
-      'Not working',
-      'Wrong card',
-      'Other',
-    ];
-    return showDialog<String>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Reason'),
-        children: reasons
-            .map((r) => SimpleDialogOption(
-                  onPressed: () => Navigator.pop(dialogContext, r),
-                  child: Text(r),
-                ))
-            .toList(),
-      ),
-    );
-  }
-
-  /// One of the three return reasons, plus the note required for Other.
-  Future<({String reason, String? note})?> _pickReturnReason() async {
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => SimpleDialog(
-        title: const Text('Why is the card coming back?'),
-        children: returnReasons
-            .map((r) => SimpleDialogOption(
-                  onPressed: () => Navigator.pop(dialogContext, r),
-                  child: Text(r),
-                ))
-            .toList(),
-      ),
-    );
-    if (reason == null) return null;
-    if (reason != 'Other') return (reason: reason, note: null);
-    if (!mounted) return null;
-
-    var text = '';
-    final note = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Explain the return'),
-        content: TextField(
-          autofocus: true,
-          maxLines: 3,
-          onChanged: (value) => text = value,
-          decoration: const InputDecoration(hintText: 'What happened to the card?'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, text.trim()),
-            child: const Text('Continue'),
-          ),
-        ],
-      ),
-    );
-    if (note == null) return null;
-    return (reason: reason, note: note);
-  }
-
-  /// A return goes into the Returned Cards quarantine, not back to available
-  /// stock. The reason is required; Other also needs an explanation.
+  /// Return puts an unscanned card straight back in the outlet stock; damage moves
+  /// the card to the damaged list. Both take an optional typed reason.
   Future<void> _report(String status) async {
     final ids = await _pickMyCards(
       status == 'damaged' ? 'Which cards are damaged?' : 'Which cards are coming back?',
@@ -2918,38 +2851,50 @@ class _MeTabState extends State<MeTab> {
     if (ids.isEmpty) return;
     if (!mounted) return;
 
-    String reason;
-    String? note;
-    if (status == 'returned') {
-      final picked = await _pickReturnReason();
-      if (picked == null) return;
-      final problem = returnReasonProblem(picked.reason, picked.note);
-      if (problem != null) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(problem)));
-        return;
-      }
-      reason = picked.reason;
-      note = picked.note;
-    } else {
-      final picked = await _pickReason();
-      if (picked == null) return;
-      reason = picked;
-    }
+    // Reason is optional free text for both a return and a damage report.
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        var text = '';
+        return AlertDialog(
+          title: Text(status == 'returned'
+              ? 'Reason for return (optional)'
+              : 'What is wrong with the card? (optional)'),
+          content: TextField(
+            autofocus: true,
+            maxLines: 2,
+            onChanged: (value) => text = value,
+            decoration: const InputDecoration(
+              hintText: 'Leave empty if you do not want to add one',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, text.trim()),
+              child: const Text('Continue'),
+            ),
+          ],
+        );
+      },
+    );
+    if (reason == null) return;
     if (!mounted) return;
 
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final out =
-          await StockService.instance.reportCards(ids, status, reason, note: note);
+      final out = await StockService.instance
+          .reportCards(ids, status, reason.isEmpty ? null : reason);
       final done = (out['reported'] as num?)?.toInt() ?? ids.length;
       final failed = (out['failed'] as List?) ?? const [];
       final errors = (out['errors'] as Map?)?.cast<String, dynamic>() ?? const {};
       final firstError = errors.isEmpty ? null : errors.values.first.toString();
       final base = status == 'returned'
-          ? '$done card(s) moved to Returned Cards'
+          ? '$done card(s) returned to outlet stock'
           : '$done card(s) marked damaged';
       final failure = failed.isEmpty
           ? ''
@@ -3872,7 +3817,7 @@ class _MeTabState extends State<MeTab> {
             ),
           ),
           Row(children: [
-            stat('Total Given', _summary.assigned),
+            stat('Assigned', _summary.assigned),
             stat('Available', _summary.remaining,
                 onTap: () => _showCardList('Cards in your hand', 'held')),
           ]),

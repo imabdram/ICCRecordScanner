@@ -5,7 +5,7 @@ import { outletStockPanel } from './outlet-stock.js';
 import { requestsPanel } from './inventory-requests.js';
 import { deriveIccid, isIccid, isImsi } from '../iccid.js';
 import { INVENTORY_METRICS, inventorySummaryFor, inventorySummaryFromRow } from '../inventory-summary.js';
-import { historyPanel, writeOffPanel } from './inventory-tools.js';
+import { historyPanel } from './inventory-tools.js';
 import {
   adoptScan,
   leaderAddToStock,
@@ -24,6 +24,7 @@ import {
   issueStockByIdentifiers,
   deleteStockBatch,
   fetchBatchUnitsAll,
+  fetchDamagedCards,
   fetchWrittenOff,
   restoreStock,
   resolveReturnedCard,
@@ -320,7 +321,7 @@ export async function renderInventory(root, { profile }) {
         { label: 'Role', value: (r) => rolePill(r.role) },
         { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
         { label: 'Region', value: (r) => r.region_name ?? '—' },
-        { label: 'Total Given', value: (r) => num(r.totalGiven) },
+        { label: 'Assigned', value: (r) => num(r.totalGiven) },
         {
           label: 'Available',
           value: (r) =>
@@ -394,87 +395,18 @@ export async function renderInventory(root, { profile }) {
     );
   }
 
-  function writtenOffView() {
-    const rows = writtenOff.map((r) => ({
-      ...r,
-      status: r.to_status,
-    }));
-
-    return table(
-      [
-        { label: 'When', value: (r) => new Date(r.created_at).toLocaleString() },
-        { label: 'ICCID', value: (r) => h('span', { class: 'mono' }, r.iccid ?? '—') },
-        { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
-        {
-          label: 'Outcome',
-          value: (r) =>
-            pill(r.status === 'damaged' ? 'damaged' : 'returned', r.status === 'damaged' ? 'off' : 'neutral'),
-        },
-        { label: 'Reason', value: (r) => r.reason ?? '—' },
-        { label: 'By', value: (r) => r.actor_name ?? '—' },
-        {
-          label: '',
-          value: (r) => {
-            if (r.status === 'returned') {
-              return canResolveReturns
-                ? h(
-                    'button',
-                    {
-                      class: 'btn ghost sm',
-                      type: 'button',
-                      onclick: () => {
-                        tab = 'returnedCards';
-                        renderTabs();
-                        draw();
-                      },
-                    },
-                    'Open Returned Cards',
-                  )
-                : h('span', { class: 'hint' }, 'Quarantined');
-            }
-            return h(
-              'button',
-              {
-                class: 'btn ghost sm',
-                type: 'button',
-                onclick: async (event) => {
-                  const button = event.currentTarget;
-                  if (!window.confirm('Put this card back into stock?')) return;
-                  button.disabled = true;
-                  try {
-                    await restoreStock(r.iccid ?? r.imsi);
-                    await refreshLive();
-                    statusSlot.replaceChildren(
-                      banner('ok', `${r.iccid ?? r.imsi} is back in stock.`),
-                    );
-                  } catch (error) {
-                    button.disabled = false;
-                    statusSlot.replaceChildren(banner('error', errorText(error)));
-                  }
-                },
-              },
-              'Back to stock',
-            );
-          },
-        },
-      ],
-      rows,
-      'Nothing damaged or returned yet.',
-    );
-  }
-
   /**
-   * Returns: cards a rep handed back. Tick several and resolve them together —
-   * "Return to stock" puts each card straight into its original outlet's stock.
+   * Damaged: cards a rep reported damaged. They stay here, out of stock, until a
+   * leader marks them fixed (back to the outlet stock) or leaves them damaged.
    */
-  function returnedCardsView() {
-    const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading returned cards…'));
+  function damagedView() {
+    const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading damaged cards…'));
     const status = h('div', { style: { marginBottom: '12px' } });
-    const count = h('div', { class: 'hint', style: { marginBottom: '10px' } });
     const selected = new Set();
+    const count = h('div', { class: 'hint', style: { marginBottom: '10px' } });
+    const toolbarSlot = h('div', {});
     let rowsNow = [];
     let toolbar = null;
-    let headerBox = null;
 
     const keyOf = (r) => r.iccid || r.imsi || '';
 
@@ -489,19 +421,9 @@ export async function renderInventory(root, { profile }) {
             class: 'btn sm',
             type: 'button',
             disabled: !n || !canResolveReturns,
-            onclick: (event) => bulk('fixed', event.currentTarget),
+            onclick: (event) => bulkFix(event.currentTarget),
           },
-          'Return selected to stock',
-        ),
-        h(
-          'button',
-          {
-            class: 'btn ghost sm',
-            type: 'button',
-            disabled: !n || !canResolveReturns,
-            onclick: (event) => bulk('unfixable', event.currentTarget),
-          },
-          'Mark selected damaged',
+          'Mark selected fixed · back to stock',
         ),
         h(
           'button',
@@ -511,8 +433,7 @@ export async function renderInventory(root, { profile }) {
             disabled: !n,
             onclick: () => {
               selected.clear();
-              if (headerBox) headerBox.checked = false;
-              refreshBoxes();
+              reloadBoxes();
               paintToolbar();
             },
           },
@@ -521,70 +442,45 @@ export async function renderInventory(root, { profile }) {
       );
     };
 
-    let refreshBoxes = () => {};
+    let reloadBoxes = () => {};
 
-    const bulk = async (outcome, button) => {
+    const bulkFix = async (button) => {
       const ids = [...selected].filter(Boolean);
       if (!ids.length) return;
-      const verb =
-        outcome === 'fixed'
-          ? `Return ${ids.length} card(s) to their outlet stock?`
-          : `Mark ${ids.length} card(s) as damaged? They cannot be used again.`;
-      if (!window.confirm(verb)) return;
-
+      if (!window.confirm(`Mark ${ids.length} card(s) as fixed and return them to the outlet stock?`)) return;
       button.disabled = true;
       let done = 0;
       const failed = [];
-      const reasonText =
-        outcome === 'fixed' ? 'Checked and returned to stock' : 'Damaged on inspection';
       for (const identifier of ids) {
         try {
-          await resolveReturnedCard(identifier, outcome, reasonText);
+          await resolveReturnedCard(identifier, 'fixed', 'Fixed');
           done += 1;
           selected.delete(identifier);
         } catch (error) {
           failed.push(identifier);
         }
       }
-
       status.replaceChildren(
         banner(
           failed.length ? 'error' : 'ok',
-          outcome === 'fixed'
-            ? `${done} card(s) back in the outlet stock${failed.length ? ' · failed: ' + failed.join(', ') : ''}`
-            : `${done} card(s) marked damaged${failed.length ? ' · failed: ' + failed.join(', ') : ''}`,
+          `${done} card(s) back in the outlet stock${failed.length ? ' · failed: ' + failed.join(', ') : ''}`,
         ),
       );
-      await loadReturns();
+      await loadDamaged();
       await refreshLive();
     };
 
-    const act = async (r, outcome, button) => {
+    const fix = async (r, button) => {
       const identifier = keyOf(r);
       if (!identifier) return;
       const outlet = r.outlet_name ? `the ${r.outlet_name} outlet stock` : 'outlet stock';
-      const question =
-        outcome === 'fixed'
-          ? `Return ${identifier} to ${outlet}?`
-          : `Mark ${identifier} as damaged? It cannot be used again.`;
-      if (!window.confirm(question)) return;
+      if (!window.confirm(`Mark ${identifier} as fixed and return it to ${outlet}?`)) return;
       button.disabled = true;
       try {
-        await resolveReturnedCard(
-          identifier,
-          outcome,
-          outcome === 'fixed' ? 'Checked and returned to stock' : 'Damaged on inspection',
-        );
-        status.replaceChildren(
-          banner(
-            'ok',
-            outcome === 'fixed'
-              ? `${identifier} is back in ${outlet}.`
-              : `${identifier} is marked damaged.`,
-          ),
-        );
+        await resolveReturnedCard(identifier, 'fixed', 'Fixed');
+        status.replaceChildren(banner('ok', `${identifier} is back in ${outlet}.`));
         selected.delete(identifier);
-        await loadReturns();
+        await loadDamaged();
         await refreshLive();
       } catch (error) {
         button.disabled = false;
@@ -592,155 +488,146 @@ export async function renderInventory(root, { profile }) {
       }
     };
 
-    const loadReturns = () => {
-      return fetchReturnedCards(300)
+    const loadDamaged = () =>
+      fetchDamagedCards(300)
         .then((rows) => {
           rowsNow = rows;
-          // drop ticks for cards that are no longer waiting
           for (const key of [...selected]) {
             if (!rows.some((r) => keyOf(r) === key)) selected.delete(key);
           }
-
           count.textContent = rows.length
-            ? `${rows.length} returned card(s) waiting for a decision`
+            ? `${rows.length} damaged card(s) — mark fixed to return to stock, or leave here`
             : '';
 
-          headerBox = canResolveReturns
-            ? h('input', {
-                type: 'checkbox',
-                'aria-label': 'Select all',
-                title: 'Select all',
-                checked: rows.length > 0 && selected.size === rows.length,
-                onchange: (event) => {
-                  if (event.target.checked) {
-                    rows.forEach((r) => selected.add(keyOf(r)));
-                  } else {
-                    selected.clear();
-                  }
-                  rows.forEach((r) => {
-                    const box = document.querySelector(`input[data-ret="${CSS.escape(keyOf(r))}"]`);
-                    if (box) box.checked = event.target.checked;
-                  });
-                  paintToolbar();
-                },
-              })
-            : '';
+          let headerBox = null;
+          if (canResolveReturns) {
+            headerBox = h('input', {
+              type: 'checkbox',
+              'aria-label': 'Select all',
+              title: 'Select all',
+              checked: rows.length > 0 && selected.size === rows.length,
+              onchange: (event) => {
+                if (event.target.checked) rows.forEach((r) => selected.add(keyOf(r)));
+                else selected.clear();
+                reloadBoxes();
+                if (headerBox) headerBox.checked = event.target.checked;
+                paintToolbar();
+              },
+            });
+          }
 
           toolbar = canResolveReturns ? h('div', { class: 'returns-toolbar' }) : null;
           toolbarSlot.replaceChildren(toolbar ?? '');
 
           const columns = [];
           if (canResolveReturns) {
-            columns.push({ label: headerBox, value: () => '' });
-          }
-          columns.push(
-            {
-              label: 'Returned',
-              value: (r) =>
-                r.returned_at ? new Date(r.returned_at).toLocaleString() : '—',
-            },
-            { label: 'ICCID', value: (r) => h('span', { class: 'mono cell-strong' }, r.iccid ?? '—') },
-            { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
-            {
-              label: 'Returned from',
-              value: (r) =>
-                r.rep_name
-                  ? h('span', { class: 'cell-strong' }, r.rep_name)
-                  : h('span', { class: 'hint' }, 'Outlet stock'),
-            },
-            {
-              label: 'Handled by',
-              value: (r) =>
-                r.actor_name && r.actor_name !== r.rep_name ? r.actor_name : '—',
-            },
-            { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
-            { label: 'Why', value: (r) => r.reason ?? '—' },
-            {
-              label: 'Scan',
-              value: (r) =>
-                pill(r.scanned ? 'scanned' : 'not scanned', r.scanned ? 'neutral' : 'off'),
-            },
-            {
-              label: 'Action',
-              value: (r) => {
-                const identifier = keyOf(r);
-                if (!identifier) return h('span', { class: 'hint' }, 'No identifier');
-                if (!canResolveReturns) {
-                  return h('span', { class: 'hint' }, 'Waiting for a leader');
-                }
-                return h(
-                  'div',
-                  { class: 'row-actions' },
-                  h(
-                    'button',
-                    {
-                      class: 'btn sm',
-                      type: 'button',
-                      onclick: (event) => act(r, 'fixed', event.currentTarget),
-                    },
-                    'Return to stock',
-                  ),
-                  h(
-                    'button',
-                    {
-                      class: 'btn ghost sm',
-                      type: 'button',
-                      onclick: (event) => act(r, 'unfixable', event.currentTarget),
-                    },
-                    'Mark damaged',
-                  ),
-                );
-              },
-            },
-          );
-
-          // The tick column: rebuild the value per row after the table is made.
-          if (canResolveReturns) {
-            columns[0] = {
+            columns.push({
               label: headerBox,
               value: (r) => {
                 const identifier = keyOf(r);
                 return h('input', {
                   type: 'checkbox',
-                  dataset: { ret: identifier },
+                  dataset: { dmg: identifier },
                   'aria-label': `Select ${identifier}`,
                   checked: selected.has(identifier),
                   onchange: (event) => {
-                    if (event.target.checked) {
-                      selected.add(identifier);
-                    } else {
-                      selected.delete(identifier);
-                    }
-                    if (headerBox) {
-                      headerBox.checked =
-                        rowsNow.length > 0 && selected.size === rowsNow.length;
-                    }
+                    if (event.target.checked) selected.add(identifier);
+                    else selected.delete(identifier);
+                    if (headerBox) headerBox.checked = rowsNow.length > 0 && selected.size === rowsNow.length;
                     paintToolbar();
                   },
                 });
               },
-            };
+            });
           }
+          columns.push(
+            {
+              label: 'Damaged',
+              value: (r) => (r.damaged_at ? new Date(r.damaged_at).toLocaleString() : '—'),
+            },
+            { label: 'ICCID', value: (r) => h('span', { class: 'mono cell-strong' }, r.iccid ?? '—') },
+            { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
+            {
+              label: 'Reported by',
+              value: (r) => h('span', { class: 'cell-strong' }, r.rep_name ?? r.actor_name ?? '—'),
+            },
+            { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
+            { label: 'Why', value: (r) => r.reason ?? '—' },
+            {
+              label: 'Scan',
+              value: (r) => pill(r.scanned ? 'scanned' : 'not scanned', r.scanned ? 'neutral' : 'off'),
+            },
+            {
+              label: 'Action',
+              value: (r) => {
+                if (!canResolveReturns) return h('span', { class: 'hint' }, 'Waiting for a leader');
+                const identifier = keyOf(r);
+                return h(
+                  'div',
+                  { class: 'row-actions' },
+                  h(
+                    'button',
+                    { class: 'btn sm', type: 'button', onclick: (event) => fix(r, event.currentTarget) },
+                    'Mark fixed · back to stock',
+                  ),
+                  h('span', { class: 'hint' }, 'or leave damaged'),
+                );
+              },
+            },
+          );
 
-          refreshBoxes = () => {
+          reloadBoxes = () => {
             rowsNow.forEach((r) => {
-              const box = slot.querySelector(`input[data-ret="${CSS.escape(keyOf(r))}"]`);
+              const box = slot.querySelector(`input[data-dmg="${CSS.escape(keyOf(r))}"]`);
               if (box) box.checked = selected.has(keyOf(r));
             });
-            if (headerBox) {
-              headerBox.checked = rowsNow.length > 0 && selected.size === rowsNow.length;
-            }
+            if (headerBox) headerBox.checked = rowsNow.length > 0 && selected.size === rowsNow.length;
           };
 
-          slot.replaceChildren(table(columns, rows, 'No returned cards are waiting.'));
+          slot.replaceChildren(table(columns, rows, 'No damaged cards.'));
           paintToolbar();
         })
         .catch((error) => slot.replaceChildren(banner('error', errorText(error))));
-    };
 
-    const toolbarSlot = h('div', {});
-    loadReturns();
+    loadDamaged();
     return h('div', {}, status, count, toolbarSlot, slot);
+  }
+
+  /** Returns: an info log — cards a rep handed back to the office. No action. */
+  function returnedCardsView() {
+    const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading returns…'));
+
+    fetchReturnedCards(300)
+      .then((rows) =>
+        slot.replaceChildren(
+          table(
+            [
+              {
+                label: 'Returned',
+                value: (r) => (r.returned_at ? new Date(r.returned_at).toLocaleString() : '—'),
+              },
+              { label: 'ICCID', value: (r) => h('span', { class: 'mono cell-strong' }, r.iccid ?? '—') },
+              { label: 'IMSI', value: (r) => h('span', { class: 'mono' }, r.imsi ?? '—') },
+              {
+                label: 'Returned from',
+                value: (r) =>
+                  r.rep_name ? h('span', { class: 'cell-strong' }, r.rep_name) : h('span', { class: 'hint' }, 'Outlet stock'),
+              },
+              {
+                label: 'Handled by',
+                value: (r) => (r.actor_name && r.actor_name !== r.rep_name ? r.actor_name : '—'),
+              },
+              { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
+              { label: 'Why', value: (r) => r.reason ?? '—' },
+            ],
+            rows,
+            'No card has been returned yet.',
+          ),
+        ),
+      )
+      .catch((error) => slot.replaceChildren(banner('error', errorText(error))));
+
+    return slot;
   }
 
   function assignmentsView() {
@@ -1425,9 +1312,8 @@ export async function renderInventory(root, { profile }) {
     ]);
   }
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
-  if (canIssue) entries.push(['writeoff', 'Write off', () => writeOffPanel({ onChanged: load })]);
   entries.push(['returns', 'Returns', returnedCardsView]);
-  entries.push(['writtenOff', 'Damaged / returned', writtenOffView]);
+  entries.push(['damaged', 'Damaged', damagedView]);
   /** Region stock: what every outlet in the region is holding in its outlet stock. */
   function regionStockView() {
     const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading the region…'));

@@ -1,25 +1,25 @@
 /**
  * The five inventory metrics, identical in the web console and the phone app.
  *
- * Source of truth: `v_rep_stock_stats` (security_invoker view over stock_units,
- * stock_movements and users, filtered by RLS). The columns map as follows:
- *   given      -> Total Given (historical, not current stock)
- *   remaining  -> Available   (issued to the rep, unscanned)
- *   registered -> Scanned     (completed customer form)
- *   returned   -> Returned    (ever returned / taken back; no longer his)
- *   damaged    -> Damaged     (confirmed unusable)
+ * Source: `v_rep_stock_stats` (security_invoker view over stock_units,
+ * stock_movements and users, filtered by RLS). Columns:
+ *   given      -> Assigned   (cards he holds now = Available + Scanned)
+ *   remaining  -> Available  (issued to the rep, unscanned)
+ *   registered -> Scanned    (completed customer form, still his)
+ *   returned   -> Returned   (returned to the office, still in outlet stock)
+ *   damaged    -> Damaged    (reported damaged, not yet fixed)
  *
- * Total Given = Available + Scanned + Damaged + Returned (they partition every\n * card ever given).\n * Returned, damaged and scanned cards are no longer in the rep's holding, so
- * they are never part of Available. Never add last_issue or held here: they are
- * technical counts, not one of the five metrics.
+ * Assigned = Available + Scanned. Returned and Damaged are separate current
+ * counters: a returned card stays in Returned only while it sits in outlet
+ * stock, and a damaged card stays in Damaged until it is marked fixed.
+ * Never add last_issue or held here: they are technical counts.
  */
 export const INVENTORY_METRICS = Object.freeze([
   {
     key: 'totalGiven',
-    label: 'Total Given',
-    history: true,
-    foot: 'Cards ever assigned · history only',
-    empty: 'No cards have been assigned yet.',
+    label: 'Assigned',
+    foot: 'Cards assigned to him now · Available + Scanned',
+    empty: 'No cards assigned yet.',
   },
   {
     key: 'available',
@@ -36,13 +36,13 @@ export const INVENTORY_METRICS = Object.freeze([
   {
     key: 'returned',
     label: 'Returned',
-    foot: 'Returned or taken back · no longer with him',
-    empty: 'No card has been returned.',
+    foot: 'Returned to the office · still in outlet stock',
+    empty: 'Nothing returned.',
   },
   {
     key: 'damaged',
     label: 'Damaged',
-    foot: 'Confirmed unusable · view only',
+    foot: 'Damaged · waiting to be fixed',
     empty: 'No damaged cards.',
   },
 ]);

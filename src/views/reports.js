@@ -78,7 +78,7 @@ export async function renderReports(root, { profile }) {
           [
             { label: 'Rep', value: (r) => h('span', { class: 'cell-strong' }, r.full_name || r.username) },
             { label: 'Outlet', value: (r) => r.outlet_name ?? '—' },
-            { label: 'Total Given', value: (r) => money(r.given) },
+            { label: 'Assigned', value: (r) => money(r.given) },
             { label: 'Available', value: (r) => money(r.remaining) },
             { label: 'Scanned', value: (r) => money(r.registered) },
             { label: 'Returned', value: (r) => money(r.returned) },
@@ -87,7 +87,7 @@ export async function renderReports(root, { profile }) {
           reps,
           'No reps in scope.',
           'cards-by-rep.csv',
-          ['Rep', 'Outlet', 'Total Given', 'Available', 'Scanned', 'Returned', 'Damaged'],
+          ['Rep', 'Outlet', 'Assigned', 'Available', 'Scanned', 'Returned', 'Damaged'],
           reps.map((r) => [
             JSON.stringify(r.full_name || r.username),
             JSON.stringify(r.outlet_name ?? ''),

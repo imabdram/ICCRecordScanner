@@ -835,3 +835,11 @@ export async function fetchLastIssueCards() {
   if (error) throw new Error(error.message);
   return data ?? [];
 }
+
+
+/** Cards currently in the damaged list (waiting to be fixed or left damaged). */
+export async function fetchDamagedCards(limit = 300) {
+  const { data, error } = await supabase().rpc('damaged_cards', { p_limit: limit });
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}

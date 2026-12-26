@@ -41,6 +41,8 @@ editor output.
 | `v98` | returned_cards aggregates all return movements (reason/actor survive the audit row) |
 | `v99` | the five metrics add up: Total Given = Available + Scanned + Damaged + Returned |
 | `v100` | a scanned pool card becomes the scanner's card (no approval); scope_stock_stats() for app totals |
+| `v101` | Assigned = Available + Scanned; Returned and Damaged are current-state counters |
+| `v102` | return is instant (unscanned only); damaged list with fix; returned_cards = history; damaged_cards() |
 
 ## One-off repairs
 
