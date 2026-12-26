@@ -2478,7 +2478,7 @@ class _MeTabState extends State<MeTab> {
   List<Map<String, dynamic>> _requests = const [];
   List<Map<String, dynamic>> _pendingCards = const [];
   List<Map<String, dynamic>> _pendingDeletes = const [];
-  Map<String, int> _lastFulfilledPerRequest = {};
+  final Map<String, int> _lastFulfilledPerRequest = {};
   bool _busy = false;
 
   @override
@@ -3294,7 +3294,10 @@ class _MeTabState extends State<MeTab> {
 
   Future<void> _orderBatch() async {
     int quantity = 10;
-    final scanned = <String>{};
+    var noted = '';
+
+    final outletStock = await StockService.instance.outletStockCount();
+    if (!mounted) return;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -3334,6 +3337,30 @@ class _MeTabState extends State<MeTab> {
                         icon: const Icon(Icons.close, size: 20),
                         onPressed: () => Navigator.pop(dialogContext, false),
                       ),
+                    ],
+                  ),
+                ),
+
+                // ---- outlet stock now --------------------------------------------
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.inventory, color: AppConfig.muted),
+                      const SizedBox(width: 6),
+                      Text('Outlet stock now: $outletStock',
+                          style: const TextStyle(
+                              fontSize: 12, color: AppConfig.muted)),
+                      if (quantity > outletStock) const Spacer(),
+                      if (quantity > outletStock)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 4),
+                          child: Text(
+                            'Only $outletStock in outlet stock now — the rest stays waiting.',
+                            style: const TextStyle(
+                                fontSize: 11, color: AppConfig.brandRed),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -3402,61 +3429,36 @@ class _MeTabState extends State<MeTab> {
                   ),
                 ),
 
-                const SizedBox(height: 16),
-                const Divider(height: 1),
-
-                // ---- cards he already holds ------------------------------
-                InkWell(
-                  onTap: () async {
-                    final value = await Navigator.push<String>(
-                      context,
-                      MaterialPageRoute(builder: (_) => const _RescanPage()),
-                    );
-                    if (value == null) return;
-                    setDialogState(() => scanned.add(value));
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 12, 16, 12),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF6F7F9),
-                            borderRadius: BorderRadius.circular(9),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Text('Note (optional):',
+                            style: TextStyle(
+                                fontSize: 11, color: AppConfig.muted)),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          maxLines: 1,
+                          decoration: InputDecoration(
+                            hintText: 'Why do you need them? (optional)',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
                           ),
-                          child: const Icon(Icons.qr_code_scanner,
-                              size: 18, color: AppConfig.muted),
+                          onChanged: (val) =>
+                              setDialogState(() => noted = val.trim()),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text('Cards I already have',
-                                  style: TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w600)),
-                              Text(
-                                scanned.isEmpty
-                                    ? 'Scan them so they can be approved'
-                                    : '${scanned.length} scanned',
-                                style: const TextStyle(
-                                    fontSize: 11.5, color: AppConfig.muted),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(Icons.chevron_right,
-                            size: 20, color: AppConfig.muted),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
 
-                const Divider(height: 1),
-
+                const SizedBox(height: 16),
+                // Removed: the "Cards I already have" scanned picker per spec.
+                // The app only sends kind='wait'; 'scan' kind is not sent.
+                const SizedBox(height: 16),
                 // ---- actions ---------------------------------------------
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -3489,20 +3491,11 @@ class _MeTabState extends State<MeTab> {
 
     if (ok != true) return;
 
-    if (scanned.isNotEmpty) {
-      await _sendRequest(
-        kind: 'scan',
-        quantity: scanned.length,
-        identifiers: scanned.toList(),
-        done: '${scanned.length} scanned card(s) sent for approval',
-      );
-      return;
-    }
-
     await _sendRequest(
       kind: 'wait',
       quantity: quantity,
       done: '$quantity card(s) requested',
+      purpose: noted.isNotEmpty ? noted : null,
     );
   }
 
@@ -3511,6 +3504,7 @@ class _MeTabState extends State<MeTab> {
     required int quantity,
     required String done,
     String? purpose,
+    String? note,
     List<String> identifiers = const [],
   }) async {
     setState(() => _busy = true);
@@ -3520,6 +3514,7 @@ class _MeTabState extends State<MeTab> {
         kind,
         quantity,
         identifiers: identifiers,
+        note: note,
         purpose: purpose,
       );
       messenger.showSnackBar(SnackBar(content: Text(done)));

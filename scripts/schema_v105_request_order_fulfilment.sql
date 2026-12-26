@@ -1,38 +1,20 @@
 -- =============================================================================
--- v105: request order fulfilment
--- (numbered v105: v104 is schema_v104_damaged_record_forever.sql, run that first)
+-- v105: requests for cards are fulfilled over time, and never lose the remainder
 --
+--   card_requests.fulfilled   how many cards have actually been given for the request
+--   review_card_request       kind 'wait': give min(remaining, outlet stock for the
+--                             requester's outlet); add fulfilled; status 'approved'
+--                             only when fulfilled >= quantity, otherwise it stays
+--                             'pending'. Empty stock is not an error. One stock_issues
+--                             row per give, so "Last issue" updates.
+--                             kind 'scan' / 'return': unchanged from v85.
+--   outlet_stock_count()      how many cards sit in the caller's outlet stock.
 --
--- 1. Add card_requests.fulfilled integer not null default 0
---    Backfill pending 'wait' rows: fulfilled = 0.
---    Already approved rows leave them approved (history).
---
--- 2. Replace review_card_request:
---    - kind = 'wait': leader/admin fulfils from outlet stock.
---      take = min(p_quantity - fulfilled, available cards at requester's outlet).
---      Assign cards, write ONE stock_issues row per take.
---      fulfilled := fulfilled + take.
---      If fulfilled >= quantity -> status 'approved'.
---      Else -> status stays 'pending', partial review recorded, NOT rejected.
---      If pool empty (take = 0) -> no error, jsonb with waiting: true.
---    - kind = 'return': unchanged (return cards to pool).
---    - kind = 'scan': unchanged (adopt scanned cards).
---    - one-pending-request-per-kind rule kept, message improved.
---    - outlet_stock_count() new RPC.
---
--- Run after v103. Safe to re-run (fulfilled default 0, approved rows unchanged).
+-- Supersedes the earlier v105 (an unfinished draft). Run after v104. Safe to re-run.
 -- =============================================================================
 
--- 1. Add fulfilled column with default 0, backfill pending wait rows
-alter table public.card_requests
-  add column fulfilled integer not null default 0;
+alter table public.card_requests add column if not exists fulfilled integer not null default 0;
 
--- Backfill: pending 'wait' rows get fulfilled = 0
-update public.card_requests
-   set fulfilled = 0
- where status = 'pending' and kind = 'wait';
-
--- 2. Replace review_card_request function
 create or replace function public.review_card_request(
   p_request uuid,
   p_approve boolean,
@@ -47,13 +29,17 @@ declare
   me        public.users;
   req       public.card_requests;
   requester public.users;
-  take      integer := 0;
-  available integer := 0;
   v_id      text;
-  v_status  text;
-  v_outlet  uuid;
+  scan      public.scans;
+  unit      public.stock_units;
+  moved     integer := 0;
+  adopted   integer := 0;
+  unknown   text[] := '{}';
+  picked    uuid[];
+  avail     integer := 0;
+  new_ful   integer := 0;
+  new_stat  text;
 begin
-  -- 1. Auth + permission check
   select * into me from public.users where auth_user_id = auth.uid() and active limit 1;
   if me.id is null then
     raise exception 'No active profile' using errcode = '42501';
@@ -62,7 +48,6 @@ begin
     raise exception 'Your role cannot review requests' using errcode = '42501';
   end if;
 
-  -- 2. Lock the request
   select * into req from public.card_requests where id = p_request for update;
   if req.id is null then
     raise exception 'That request does not exist' using errcode = '22023';
@@ -76,78 +61,21 @@ begin
     raise exception 'That rep is not in your team' using errcode = '42501';
   end if;
 
-  -- 3. Identify the requester
   select * into requester from public.users where id = req.requested_by;
 
-  -- 4. Handle kind = 'wait' on approve
-  if p_approve and req.kind = 'wait' then
-    -- Count available outlet-stock cards for this requester's outlet:
-    -- status 'issued', holder_user_id null, holder_outlet_id = request's outlet
-    select count(*) into available
-    from public.stock_units
-    where status = 'issued'
-      and holder_user_id is null
-      and holder_outlet_id = req.outlet_id;
-
-    -- take = min(requested - fulfilled, available)
-    take := greatest(least(req.quantity - req.fulfilled, available), 0);
-
-    -- Assign takecards to the requester (same rules as issue_stock)
-    -- Assign cards: set holder_user_id, holder_outlet_id, region_id
-    if take > 0 then
-      update public.stock_units
-         set holder_user_id = requester.id,
-             holder_outlet_id = requester.outlet_id,
-             region_id = requester.region_id
-       where id in (
-         select s.id from public.stock_units s
-         where s.status = 'issued'
-           and s.holder_user_id is null
-           and s.holder_outlet_id = req.outlet_id
-         order by s.iccid
-         limit take
-       );
-      -- Write ONE stock_issues row
-      insert into public.stock_issues (id, to_user, actor_id, quantity, created_at)
-      values (gen_random_uuid(), requester.id, me.id, take, now());
-    end if;
-
-    -- Update fulfilled and status
-    -- Note: we need to be careful here - this is a partial review if take < quantity - fulfilled
-    -- But the spec says: "fulfilled := fulfilled + take"
-    -- And if fulfilled >= quantity -> approved, else pending with partial review
-
-    -- First, compute new fulfilled
-    declare new_fulfilled integer := req.fulfilled + take;
-    declare new_status text;
-
-    if new_fulfilled >= req.quantity then
-      new_status := 'approved';
-    else
-      new_status := 'pending';
-    end if;
-
-    -- Update the request
+  if not p_approve then
     update public.card_requests
-       set fulfilled = new_fulfilled,
-           status = new_status,
-           reviewed_by = me.id,
-           reviewed_at = now(),
-           reject_reason = case when new_status = 'approved' then null else p_reason end
+       set status = 'rejected', reviewed_by = me.id, reviewed_at = now(),
+           reject_reason = p_reason
      where id = req.id;
-
     return jsonb_build_object(
-      'status', new_status,
-      'quantity', req.quantity,
-      'fulfilled', new_fulfilled,
-      'remaining', req.quantity - new_fulfilled,
-      'assigned', take,
-      'waiting', new_status = 'pending' and take = 0
+      'status', 'rejected', 'quantity', req.quantity,
+      'fulfilled', req.fulfilled, 'remaining', req.quantity - req.fulfilled,
+      'assigned', 0, 'adopted', 0, 'not_found', to_jsonb(unknown)
     );
   end if;
 
-  -- 5. Handle kind = 'return' (unchanged from original v85)
-  if p_approve and req.kind = 'return' then
+  if req.kind = 'return' then
     for unit in
       select * from public.stock_units
        where holder_user_id = requester.id
@@ -163,12 +91,9 @@ begin
       raise exception 'Nothing to return: those cards are no longer with %',
         coalesce(requester.full_name, requester.username) using errcode = '22023';
     end if;
-  end if;
 
-  -- 6. Handle kind = 'scan' (unchanged from original v85)
-  if p_approve and req.kind = 'scan' then
+  elsif req.kind = 'scan' then
     foreach v_id in array req.identifiers loop
-      -- the scan the rep made for this identifier
       select * into scan from public.scans
        where (iccid = v_id or iccid = public.imsi_to_iccid(v_id))
          and sales_rep_id = requester.id
@@ -176,8 +101,6 @@ begin
        limit 1;
 
       if scan.id is null then
-        -- A request may contain a card the rep physically has but has not
-        -- submitted through the customer scan form yet. Approve it as issued.
         select * into unit from public.stock_units
          where iccid = v_id or imsi = v_id;
         if unit.id is null then
@@ -186,18 +109,18 @@ begin
                   case when length(v_id)=15 then v_id else null end,
                   'issued'::public.stock_status, requester.id, requester.outlet_id,
                   coalesce(requester.region_id, (select o.region_id from public.outlets o where o.id=requester.outlet_id)));
+        else
+          update public.stock_units set status='issued', holder_user_id=requester.id,
+            holder_outlet_id=requester.outlet_id, region_id=coalesce(requester.region_id,region_id)
+            where id=unit.id;
+        end if;
         moved := moved + 1;
-        continue;
-      end if;
-      if scan.id is null then
-        unknown := unknown || v_id;
         continue;
       end if;
 
       select * into unit from public.stock_units where iccid = scan.iccid;
 
       if unit.id is null then
-        -- adopt: the card is real, it was simply never loaded
         insert into public.stock_units (
           iccid, imsi, batch_id, status, scan_id, scanned_by, scanned_at,
           holder_user_id, holder_outlet_id, region_id
@@ -213,11 +136,8 @@ begin
           end,
           null,
           'issued'::public.stock_status,
-          null,
-          null,
-          null,
-          requester.id,
-          requester.outlet_id,
+          null, null, null,
+          requester.id, requester.outlet_id,
           coalesce(requester.region_id,
                    (select o.region_id from public.outlets o where o.id = requester.outlet_id))
         );
@@ -228,14 +148,11 @@ begin
            set holder_user_id = requester.id,
                holder_outlet_id = requester.outlet_id,
                region_id = requester.region_id,
-               scan_id = null,
-               scanned_by = null,
-               scanned_at = null,
+               scan_id = null, scanned_by = null, scanned_at = null,
                status = 'issued'
          where id = unit.id;
         moved := moved + 1;
       elsif unit.holder_user_id = requester.id then
-        -- already his: nothing to do, but not a failure
         moved := moved + 1;
       end if;
     end loop;
@@ -244,114 +161,122 @@ begin
       raise exception 'Nothing was assigned: no scan of those cards is on record for %',
         coalesce(requester.full_name, requester.username) using errcode = '22023';
     end if;
-  end if;
 
-  -- 7. One-pending-request-per-kind rule (improved message)
-  -- Check if there's another pending request of the same kind for the same requester
-  -- This is informational; the exception is raised in request_cards if needed
-  if not p_approve then
-    -- For rejections, just proceed
-    null;
-  end if;
+  else
+    -- kind 'wait': give what the outlet stock has, keep the rest waiting
+    select count(*) into avail
+      from public.stock_units
+     where status = 'issued' and holder_user_id is null
+       and holder_outlet_id = req.outlet_id;
 
-  -- 8. Final status update if not already handled (for non-wait kinds)
-  if p_approve and not (req.kind = 'wait' and true) then
-    -- This branch handles kind='return' and kind='scan' approval already above
-    -- But we ensure the request is marked approved/rejected
+    moved := greatest(least(req.quantity - req.fulfilled, avail), 0);
+
+    if moved > 0 then
+      select array_agg(id) into picked from (
+        select id from public.stock_units
+         where status = 'issued' and holder_user_id is null
+           and holder_outlet_id = req.outlet_id
+         order by iccid
+         limit moved
+         for update
+      ) s;
+
+      update public.stock_units
+         set holder_user_id = requester.id,
+             holder_outlet_id = requester.outlet_id,
+             region_id = coalesce(requester.region_id, region_id)
+       where id = any (picked);
+
+      moved := coalesce(array_length(picked, 1), 0);
+
+      insert into public.stock_issues (to_user, actor_id, quantity)
+      values (requester.id, me.id, moved);
+    end if;
+
+    new_ful := req.fulfilled + moved;
+    new_stat := case when new_ful >= req.quantity then 'approved' else 'pending' end;
+
     update public.card_requests
-       set status = case when p_approve then 'approved' else 'rejected' end,
+       set fulfilled = new_ful,
+           status = new_stat,
            reviewed_by = me.id,
            reviewed_at = now(),
-           reject_reason = case when p_approve then null else p_reason end
+           reject_reason = null
      where id = req.id;
-  end if;
 
-  -- Return status for kind='wait'; for other kinds return original format
-  if req.kind = 'wait' then
-    -- Already returned the jsonb inside the wait branch above
-    -- This is just a fallback return
     return jsonb_build_object(
-      'status', case when req.fulfilled >= req.quantity then 'approved' else 'pending' end,
+      'status', new_stat,
       'quantity', req.quantity,
-      'fulfilled', req.fulfilled,
-      'remaining', req.quantity - req.fulfilled,
-      'assigned', 0,
-      'waiting', req.fulfilled < req.quantity and req.fulfilled > 0
+      'fulfilled', new_ful,
+      'remaining', req.quantity - new_ful,
+      'assigned', moved,
+      'adopted', 0,
+      'not_found', to_jsonb(unknown),
+      'waiting', new_stat = 'pending'
     );
   end if;
 
+  update public.card_requests
+     set status = 'approved', reviewed_by = me.id, reviewed_at = now(), reject_reason = null
+   where id = req.id;
+
   return jsonb_build_object(
-    'status', case when p_approve then 'approved' else 'rejected' end,
+    'status', 'approved',
+    'quantity', req.quantity,
+    'fulfilled', case when req.kind = 'wait' then req.fulfilled else req.quantity end,
+    'remaining', 0,
     'requested', req.quantity,
-    'assigned', case when p_approve then (select count(*) from public.stock_units where holder_user_id = requester.id and holder_outlet_id = requester.outlet_id) else 0 end
+    'assigned', moved,
+    'adopted', adopted,
+    'not_found', to_jsonb(unknown)
   );
 end;
 $$;
 
 grant execute on function public.review_card_request(uuid, boolean, text) to authenticated;
 
--- 3. Add outlet_stock_count RPC
+-- ------------------------------------------------ outlet_stock_count ---------
 create or replace function public.outlet_stock_count(p_outlet uuid default null)
 returns integer
 language plpgsql
 security definer
+stable
 set search_path = public, pg_temp
 as $$
 declare
-  me     public.users;
-  count  integer;
-  my_reg uuid;
+  me      public.users;
+  my_reg  uuid;
+  v_outlet uuid := coalesce(p_outlet, me.outlet_id);
 begin
   select * into me from public.users where auth_user_id = auth.uid() and active limit 1;
   if me.id is null then
     raise exception 'No active profile' using errcode = '42501';
   end if;
-
   my_reg := coalesce(me.region_id,
     (select o.region_id from public.outlets o where o.id = me.outlet_id));
+  v_outlet := coalesce(p_outlet, me.outlet_id);
 
-  -- Check permissions
-  if me.role = 'admin' then
-    -- admin can count any outlet
-    select count(*) into count
-    from public.stock_units
-    where status = 'issued' and holder_user_id is null;
-  elsif me.role = 'supervisor' then
-    -- supervisor counts outlets in his region
-    select count(*) into count
-    from public.stock_units s
-    join public.outlets o on o.id = s.holder_outlet_id
-    where s.status = 'issued' and s.holder_user_id is null
-      and o.region_id = my_reg;
-  elsif me.role = 'team_leader' then
-    -- team leader counts only his outlet
-    select count(*) into count
-    from public.stock_units
-    where status = 'issued' and holder_user_id is null
-      and holder_outlet_id = me.outlet_id;
-  else
-    -- sales rep counts only his own outlet (default)
-    if p_outlet is null then
-      p_outlet := me.outlet_id;
-    end if;
-    -- rep can only count his own outlet
-    if p_outlet != me.outlet_id then
-      raise exception 'A sales rep can only count their own outlet' using errcode = '42501';
-    end if;
-    select count(*) into count
-    from public.stock_units
-    where status = 'issued' and holder_user_id is null
-      and holder_outlet_id = p_outlet;
+  if me.role = 'team_leader' and v_outlet is distinct from me.outlet_id then
+    raise exception 'That outlet is outside your scope' using errcode = '42501';
+  end if;
+  if me.role = 'supervisor'
+     and (select coalesce(o.region_id, my_reg) from public.outlets o where o.id = v_outlet)
+         is distinct from my_reg then
+    raise exception 'That outlet is outside your region' using errcode = '42501';
+  end if;
+  if me.role = 'sales_rep' and v_outlet is distinct from me.outlet_id then
+    raise exception 'That outlet is outside your scope' using errcode = '42501';
   end if;
 
-  return count;
+  return (select count(*)::int from public.stock_units
+           where status = 'issued' and holder_user_id is null
+             and holder_outlet_id = v_outlet);
 end;
 $$;
 
 grant execute on function public.outlet_stock_count(uuid) to authenticated;
 
--- 4. Final notice
 do $$
 begin
-  raise notice 'v105 OK: request order fulfilment, fulfilled column, review_card_request replacement, outlet_stock_count RPC.';
+  raise notice 'v105 OK: partial orders stay pending; stock_issues written; outlet_stock_count ready.';
 end $$;

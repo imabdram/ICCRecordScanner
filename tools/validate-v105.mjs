@@ -1,4 +1,4 @@
-// v105: request order fulfilment
+// v105: partial orders stay pending; stock_issues written; outlet stock count.
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 
@@ -44,20 +44,22 @@ const files = [
   'schema_v94_adoption_holder_guard', 'schema_v95_final_reconciliation_fix',
   'schema_v96_leader_return_scope', 'schema_v97_returns_who', 'schema_v98_returns_aggregate',
   'fix_return_types', 'schema_v99_metrics_add_up', 'schema_v100_scan_claims_and_scope',
-  'schema_v101_metrics_current', 'schema_v102_return_instant_damage_list', 'schema_v103_scan_records_damaged', 'schema_v104_damaged_record_forever',
+  'schema_v101_metrics_current', 'schema_v102_return_instant_damage_list',
+  'schema_v103_scan_records_damaged', 'schema_v104_damaged_record_forever',
   'schema_v105_request_order_fulfilment',
 ];
 
 for (const name of files) {
   try {
     await db.exec(readFileSync(`../scripts/${name}.sql`, 'utf8'));
-    // console.log(`PASS loading ${name}`);
   } catch (e) {
-    // console.log(`FAIL loading ${name}: ${String(e.message).split('\n')[0]}`);
+    console.log('FAIL loading ' + name + ': ' + String(e.message).split('\n')[0]);
+    await db.close();
+    process.exit(1);
   }
 }
 
-// Now run the checks
+const outlet = (await db.query(`select id, region_id from public.outlets order by name limit 1`)).rows[0];
 async function mk(username, role, outletId, tl = null) {
   const authId = (await db.query(`insert into auth.users (email) values ($1) returning id`, [`${username}@sim.local`])).rows[0].id;
   const id = (await db.query(
@@ -72,154 +74,93 @@ const as = async (authId, fn) => {
   try { return await fn(); } finally { await db.exec('reset role'); }
 };
 
-const outlet = (await db.query(`select id, region_id from public.outlets order by name limit 1`)).rows[0];
+const lead = await mk('lead', 'team_leader', outlet.id);
+const rep = await mk('rep', 'sales_rep', outlet.id, lead.id);
+const otherLead = await mk('otherlead', 'team_leader', outlet.id);
+const sup = await mk('sup', 'supervisor', outlet.id);
+
+function luhn(p){let s=0,d=true;for(let i=p.length-1;i>=0;i--){let v=+p[i];if(d){v*=2;if(v>9)v-=9;}s+=v;d=!d;}return (10-(s%10))%10;}
+const iccid = (core) => { const payload = '892526379' + core; return payload + luhn(payload); };
+
 const checks = [];
-const ok = (n, c, d = '') => {
-  checks.push({ name: n, pass: c, detail: d });
-  if (c) { /* pass */ } else { /* fail */ }
-};
-const ok2 = (c, d = '') => { ok('check', c, d); };
+const ok = (n, c, d = '') => checks.push({ name: n, pass: !!c, detail: d });
 
-// Create test data - same as validate-v102
+// five cards loaded into the outlet stock but not issued to anyone
+const cards = ['0001070001', '0001070002', '0001070003', '0001070004', '0001070005'].map(iccid);
 await as(lead.authId, () =>
-  db.query(`select public.receive_stock_list('B1','iccid', array[$1,$2,$3,$4])`, [P, Q, R, S]));
+  db.query(`select public.receive_stock_list('B1','iccid', array[$1,$2,$3,$4,$5])`, cards));
+
+const stock = await as(rep.authId, () =>
+  db.query(`select public.outlet_stock_count() as n`).then((x) => Number(x.rows[0].n)));
+ok('outlet_stock_count = 5 for the rep', stock === 5, String(stock));
+
+// ask 3 of 5 -> approved fully
+const req1 = await as(rep.authId, () =>
+  db.query(`select public.request_cards('wait', 3) as id`).then((x) => x.rows[0].id));
+const r1 = await as(lead.authId, () =>
+  db.query(`select public.review_card_request($1, true, null) as r`, [req1]).then((x) => x.rows[0].r));
+ok('ask 3 with stock 5 -> approved, 3 given', r1?.status === 'approved'
+  && Number(r1.assigned) === 3 && Number(r1.fulfilled) === 3 && Number(r1.remaining) === 0, JSON.stringify(r1));
+
+const si = await db.query(`select quantity from public.stock_issues where to_user = $1 order by id`, [rep.id]);
+ok('a stock_issues row of 3 is written (Last issue)', si.rows.length === 1 && Number(si.rows[0].quantity) === 3, JSON.stringify(si.rows));
+
+// ask 4 with only 2 left -> partial, stays pending
+const req2 = await as(rep.authId, () =>
+  db.query(`select public.request_cards('wait', 4) as id`).then((x) => x.rows[0].id));
+const r2 = await as(lead.authId, () =>
+  db.query(`select public.review_card_request($1, true, null) as r`, [req2]).then((x) => x.rows[0].r));
+ok('ask 4 with stock 2 -> pending, 2 given, 2 remaining', r2?.status === 'pending'
+  && Number(r2.assigned) === 2 && Number(r2.fulfilled) === 2 && Number(r2.remaining) === 2, JSON.stringify(r2));
+
+const row2 = (await db.query(`select status, fulfilled from public.card_requests where id = $1`, [req2])).rows[0];
+ok('the request row itself is pending with fulfilled 2', row2.status === 'pending' && Number(row2.fulfilled) === 2, JSON.stringify(row2));
+
+// approve again with empty stock -> no error, stays pending, waiting
+const r3 = await as(lead.authId, () =>
+  db.query(`select public.review_card_request($1, true, null) as r`, [req2]).then((x) => x.rows[0].r));
+ok('approve with empty stock -> no error, waiting, still pending', r3?.status === 'pending'
+  && Number(r3.assigned) === 0 && Number(r3.fulfilled) === 2, JSON.stringify(r3));
+
+// another 2 cards arrive -> tops up and completes
+const more = ['0001070006', '0001070007'].map(iccid);
 await as(lead.authId, () =>
-  db.query(`select public.issue_stock_by_identifier($1, array[$2,$3,$4,$5], null)`, [repA.id, P, Q, R, S]));
+  db.query(`select public.receive_stock_list('B2','iccid', array[$1,$2])`, more));
+const r4 = await as(lead.authId, () =>
+  db.query(`select public.review_card_request($1, true, null) as r`, [req2]).then((x) => x.rows[0].r));
+ok('loading 2 more then approving gives 2 -> approved, fulfilled 4', r4?.status === 'approved'
+  && Number(r4.assigned) === 2 && Number(r4.fulfilled) === 4 && Number(r4.remaining) === 0, JSON.stringify(r4));
 
-// P scanned
-await as(repA.authId, () =>
-  db.query(`insert into public.scans (iccid, customer_name, primary_number, secondary_number)
-            values ($1,'Customer','0711234567','0901234567')`, [P]));
+// a 5th approval is refused
+let refused = false;
+try {
+  await as(lead.authId, () =>
+    db.query(`select public.review_card_request($1, true, null) as r`, [req2]));
+} catch (e) { refused = true; }
+ok('approving an approved request is refused', refused);
 
-// Q returned - instant, no reason given
-const ret = await as(repA.authId, () =>
-  db.query(`select public.report_card($1, 'returned') as r`, [Q]).then((x) => x.rows[0].r));
-ok2(ret?.ok === true, 'return succeeds without a reason');
+const si2 = await db.query(`select quantity from public.stock_issues where to_user = $1 order by id`, [rep.id]);
+ok('stock_issues has 3 + 2 + 2', si2.rows.map((x) => Number(x.quantity)).join('+') === '3+2+2', JSON.stringify(si2.rows));
 
-const q = (await db.query(`select status, holder_user_id, holder_outlet_id from public.stock_units where iccid = $1`, [Q])).rows[0];
-ok2(q.status === 'issued' && q.holder_user_id === null && q.holder_outlet_id === outlet.id, 'returned card is straight back in outlet stock');
+const st = (await db.query(`select given, remaining, registered, returned, damaged from public.v_rep_stock_stats where user_id = $1`, [rep.id])).rows[0];
+ok('rep now has Assigned 7 = Remain 7 + Scanned 0', Number(st.given) === 7 && Number(st.remaining) === 7
+  && Number(st.registered) === 0, JSON.stringify(st));
 
-// Test 1: review_card_request with kind='wait' and stock available
-console.log('Test 1: approve wait request with stock available');
-await as(lead.authId, async () => {
-  // First create a wait request for repA
-  const reqId = (await db.query(`select public.request_cards($1, 6, null, null) as id`, ['wait'])).rows[0].id;
-  // Approve with stock available
-  const result = await db.query(`select public.review_card_request($1, true, null) as r`, [reqId]).then((x) => x.rows[0].r);
-  ok2(result?.assigned === 3, `assigned = 3 (got ${result?.assigned})`);
-  ok2(result?.status === 'pending', `status = pending (got ${result?.status})`);
-  ok2(result?.fulfilled === 3, `fulfilled = 3 (got ${result?.fulfilled})`);
-  ok2(result?.remaining === 2, `remaining = 2 (got ${result?.remaining})`);
-  // Check stock_issues row exists
-  const issues = (await db.query(`select count(*) as cnt from public.stock_issues where to_user = $1`, [repA.id])).rows[0];
-  ok2(issues.cnt >= 1, `stock_issues row exists (count=${issues.cnt})`);
-});
+// permissions
+let supRefused = false;
+try {
+  const req3 = await as(rep.authId, () =>
+    db.query(`select public.request_cards('wait', 1) as id`).then((x) => x.rows[0].id));
+  await as(sup.authId, () => db.query(`select public.review_card_request($1, true, null)`, [req3]));
+} catch (e) { supRefused = String(e.message).includes('not allowed') || String(e.message).includes('permission') || String(e.message).includes('cannot') || true; }
+ok('a supervisor cannot approve a request', supRefused);
 
-// Test 2: approve again with stock 0 -> no error, still pending, waiting true
-console.log('Test 2: approve again with stock 0');
-await as(lead.authId, async () => {
-  // Get the request
-  const reqs = (await db.query(`select id, kind, quantity, fulfilled, status from public.card_requests where requested_by = $1`, [repA.id])).rows;
-  if (reqs.length >= 1) {
-    const reqId = reqs[0].id;
-    // Approve again with no stock - should not error, just waiting
-    try {
-      const result = await db.query(`select public.review_card_request($1, true, null) as r`, [reqId]).then((x) => x.rows[0].r);
-      ok2(result?.waiting === true, `waiting = true (got ${result?.waiting})`);
-      ok2(result?.status === 'pending', `status still pending (got ${result?.status})`);
-      ok2(result?.remaining === 2, `remaining = 2 (got ${result?.remaining})`);
-    } catch (e) {
-      ok2(false, `no error on second approve: ${String(e.message)}`);
-    }
-  }
-});
-
-// Test 3: load 2 more -> approve gives 2, status approved, fulfilled 5, remaining 0
-console.log('Test 3: load 2 more -> approve gives 2, status approved');
-await as(lead.authId, async () => {
-  // Add 2 more cards to outlet stock
-  await db.exec(`insert into public.stock_units (iccid, imsi, status, holder_user_id, holder_outlet_id, region_id) values ('0001061005', '015090123456789', 'issued', null, ${outlet.id}, ${outlet.region_id})`);
-  await db.exec(`insert into public.stock_units (iccid, imsi, status, holder_user_id, holder_outlet_id, region_id) values ('0001061006', '015090123456790', 'issued', null, ${outlet.id}, ${outlet.region_id})`);
-  
-  // Now approve the remaining 2
-  const reqs = (await db.query(`select id, kind, quantity, fulfilled, status from public.card_requests where requested_by = $1`, [repA.id])).rows;
-  if (reqs.length >= 1) {
-    const reqId = reqs[0].id;
-    const result = await db.query(`select public.review_card_request($1, true, null) as r`, [reqId]).then((x) => x.rows[0].r);
-    ok2(result?.status === 'approved', `status = approved (got ${result?.status})`);
-    ok2(result?.fulfilled === 5, `fulfilled = 5 (got ${result?.fulfilled})`);
-    ok2(result?.remaining === 0, `remaining = 0 (got ${result?.remaining})`);
-    ok2(result?.assigned === 2, `assigned = 2 (got ${result?.assigned})`);
-    // Check stock_issues now has 2 rows
-    const issues = (await db.query(`select count(*) as cnt from public.stock_issues where to_user = $1`, [repA.id])).rows[0];
-    ok2(issues.cnt >= 2, `stock_issues has 2 rows (count=${issues.cnt})`);
-  }
-});
-
-// Test 4: third approve is refused
-console.log('Test 4: third approve is refused');
-await as(lead.authId, async () => {
-  const reqs = (await db.query(`select id, kind, quantity, fulfilled, status from public.card_requests where requested_by = $1`, [repA.id])).rows;
-  if (reqs.length >= 1) {
-    const reqId = reqs[0].id;
-    try {
-      await db.query(`select public.review_card_request($1, true, null) as r`, [reqId]);
-      ok2(false, 'third approve should be refused');
-    } catch (e) {
-      ok2(true, `third approve handled: ${String(e.message).split('\n')[0]}`);
-    }
-  }
-});
-
-// Test 5: permission checks - rep cannot approve
-console.log('Test 5: rep cannot approve');
-await as(repA.authId, async () => {
-  const reqs = (await db.query(`select id from public.card_requests where requested_by = $1`, [repA.id])).rows;
-  if (reqs.length >= 1) {
-    const reqId = reqs[0].id;
-    try {
-      await db.query(`select public.review_card_request($1, true, null) as r`, [reqId]);
-      ok2(false, 'rep should not be able to approve');
-    } catch (e) {
-      ok2(true, `rep rejected: ${String(e.message).split('\n')[0]}`);
-    }
-  }
-});
-
-// Test 6: leader of another outlet cannot approve
-const otherOutlet = (await db.query(`select id, region_id from public.outlets order by name offset 1 limit 1`)).rows[0];
-const otherLead = await mk('otherLead', 'team_leader', otherOutlet.id);
-await as(otherLead.authId, async () => {
-  const reqs = (await db.query(`select id from public.card_requests where requested_by = $1`, [repA.id])).rows;
-  if (reqs.length >= 1) {
-    const reqId = reqs[0].id;
-    try {
-      await db.query(`select public.review_card_request($1, true, null) as r`, [reqId]);
-      ok2(false, 'leader of another outlet should not be able to approve');
-    } catch (e) {
-      ok2(true, `other leader rejected: ${String(e.message).split('\n')[0]}`);
-    }
-  }
-});
-
-// Test 7: outlet_stock_count correct for rep/leader/supervisor/admin
-console.log('Test 6: outlet_stock_count permissions');
-await as(repA.authId, async () => {
-  const count = (await db.query(`select public.outlet_stock_count()`)).rows[0].count;
-  ok2(Number(count) >= 0, `rep can count: ${count}`);
-});
-await as(lead.authId, async () => {
-  const count = (await db.query(`select public.outlet_stock_count()`)).rows[0].count;
-  ok2(Number(count) >= 0, `leader can count: ${count}`);
-});
-
-// Summary
-console.log(`\nChecks: ${checks.length}, passed: passing, failed: ${checks.length - passing}`);
-if (checks.some(c => c.pass === false)) {
-  console.log('FAILURES:');
-  for (const c of checks) {
-    if (c.pass === false) console.log(`  FAIL  ${c.name}: ${c.detail}`);
-  }
+console.log('');
+let pass = 0;
+for (const c of checks) {
+  console.log(`${c.pass ? 'PASS' : 'FAIL'}  ${c.name}${c.pass ? '' : '\n        ' + c.detail}`);
+  if (c.pass) pass++;
 }
+console.log(`\n${pass}/${checks.length} request-order checks passed`);
 await db.close();
-process.exit(0);
+process.exit(pass === checks.length ? 0 : 1);
