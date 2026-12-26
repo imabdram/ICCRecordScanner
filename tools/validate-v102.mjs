@@ -44,7 +44,7 @@ const files = [
   'schema_v94_adoption_holder_guard', 'schema_v95_final_reconciliation_fix',
   'schema_v96_leader_return_scope', 'schema_v97_returns_who', 'schema_v98_returns_aggregate',
   'fix_return_types', 'schema_v99_metrics_add_up', 'schema_v100_scan_claims_and_scope',
-  'schema_v101_metrics_current', 'schema_v102_return_instant_damage_list', 'schema_v103_scan_records_damaged',
+  'schema_v101_metrics_current', 'schema_v102_return_instant_damage_list', 'schema_v103_scan_records_damaged', 'schema_v104_damaged_record_forever',
 ];
 
 for (const name of files) {
@@ -159,6 +159,26 @@ ok('a damaged card is flagged on its scan record',
   JSON.stringify(vr.rows));
 const vr2 = await db.query(`select card_damaged from public.v_scan_records where iccid = $1`, [P]);
 ok('the record still exists (kept, not deleted)', vr2.rows.length === 1);
+
+// v104: damaged stays on the record after the card is fixed and reused
+await as(lead.authId, () => db.query(`select public.resolve_return($1, 'fixed', 'Fixed')`, [P]));
+const pf = (await db.query(`select status, holder_user_id, scan_id from public.stock_units where iccid = $1`, [P])).rows[0];
+ok('fixed registered card is back in outlet stock with no scan link',
+  pf.status === 'issued' && pf.holder_user_id === null && pf.scan_id === null, JSON.stringify(pf));
+const recOld = await db.query(`select id, card_damaged, card_damaged_at, card_damaged_reason from public.v_scan_records where iccid = $1`, [P]);
+ok('old record STILL marked damaged after the fix',
+  recOld.rows.length === 1 && recOld.rows[0].card_damaged === true && !!recOld.rows[0].card_damaged_at,
+  JSON.stringify(recOld.rows));
+
+// the fixed card goes to repB and is scanned again for a new customer
+await as(lead.authId, () => db.query(`select public.issue_stock_by_identifier($1, array[$2], null)`, [repB.id, P]));
+await as(repB.authId, () =>
+  db.query(`insert into public.scans (iccid, customer_name, primary_number, secondary_number)
+            values ($1,'New Customer','0711234567','0901234567')`, [P]));
+const recs = await db.query(`select customer_name, card_damaged from public.v_scan_records where iccid = $1 order by created_at`, [P]);
+ok('the new scan is a separate live record; the old one stays damaged',
+  recs.rows.length === 2 && recs.rows[0].card_damaged === true && recs.rows[0].customer_name === 'Customer'
+  && recs.rows[1].card_damaged === false && recs.rows[1].customer_name === 'New Customer', JSON.stringify(recs.rows));
 
 console.log('');
 let pass = 0;

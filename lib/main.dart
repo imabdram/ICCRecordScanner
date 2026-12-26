@@ -1559,6 +1559,18 @@ class StockService {
     }
   }
 
+  /// Shows the outlet stock count for the caller's outlet (or null for admin).
+  Future<int> outletStockCount() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return 0;
+    try {
+      final result = await client.rpc('outlet_stock_count', params: {'p_outlet': null});
+      return (result as num?)?.toInt() ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
   /// Asks his team leader for cards. kind = 'wait' (order) or 'scan' (approve).
   Future<void> requestCards(String kind, int quantity,
       {List<String> identifiers = const [], String? note, String? purpose}) async {
@@ -2466,6 +2478,7 @@ class _MeTabState extends State<MeTab> {
   List<Map<String, dynamic>> _requests = const [];
   List<Map<String, dynamic>> _pendingCards = const [];
   List<Map<String, dynamic>> _pendingDeletes = const [];
+  Map<String, int> _lastFulfilledPerRequest = {};
   bool _busy = false;
 
   @override
@@ -2500,6 +2513,13 @@ class _MeTabState extends State<MeTab> {
         _takenByOthers = takenByOthers;
         _reconciliation = reconciliation;
         _requests = requests;
+        // Track last seen fulfilled for arrival notifications.
+        for (var r in _requests) {
+          final rid = r['id'] as String;
+          if (!_lastFulfilledPerRequest.containsKey(rid)) {
+            _lastFulfilledPerRequest[rid] = r['fulfilled'] as int;
+          }
+        }
         // Orders are just a notification for the leader: he fills them from the
         // website. Only approvals and deletions need a decision in the app.
         _pendingCards =

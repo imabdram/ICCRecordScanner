@@ -43,7 +43,7 @@ Authoritative as of migration **v102** (2026-12-26). Supersedes the earlier life
 5. Leader chooses:
    - **Mark fixed** -> `resolve_return('fixed')`: movement `damaged -> issued`, status `issued`, scan cleared, **back to outlet stock**; or
    - leave it damaged (stays in the list for future reports).
-6. The old customer record stays and is marked damaged; the rep scans the replacement card as a normal new scan.
+6. The old customer record stays marked damaged **forever** (`scans.damaged_at`, v104) — even after the card is marked fixed — and is never exported. A fixed card is a fresh card: it can be given to a new customer, and that scan is a new live record for the same ICCID (one live scan per ICCID; old damaged records stay).
 7. The Write off page is removed.
 
 ## Scanning

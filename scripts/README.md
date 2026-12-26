@@ -43,6 +43,7 @@ editor output.
 | `v100` | a scanned pool card becomes the scanner's card (no approval); scope_stock_stats() for app totals |
 | `v101` | Assigned = Available + Scanned; Returned and Damaged are current-state counters |
 | `v102` | return is instant (unscanned only); damaged list with fix; returned_cards = history; damaged_cards() |
+| `v104` | request order fulfilment: fulfilled column, review_card_request replacement, outlet_stock_count RPC |
 
 `fix_return_types.sql` reinstalls report_card / report_cards / resolve_return with the enum casts; run it after v88 if v88 was ever applied last.
 
