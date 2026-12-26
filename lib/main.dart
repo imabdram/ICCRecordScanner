@@ -1329,6 +1329,7 @@ class StockSummary {
     required this.returned,
     this.lastIssue,
     required this.notMine,
+    this.scope = 'Your cards',
   });
 
   final int assigned;
@@ -1338,6 +1339,9 @@ class StockSummary {
   final int returned;
   final int? lastIssue;
   final int notMine;
+
+  /// 'Your cards', 'Your outlet', 'Your region' or 'Across your scope'.
+  final String scope;
 
   /// What he physically holds: unscanned plus scanned-but-his.
   int get inHand => remaining + registered;
@@ -1498,6 +1502,28 @@ class StockService {
       );
     } catch (_) {
       // Offline or an unapplied view: the strip simply stays hidden.
+      return StockSummary.empty;
+    }
+  }
+
+  /// The five metrics for the caller's scope, computed on the server:
+  /// rep = own cards, team leader = outlet, supervisor = region, admin = all.
+  Future<StockSummary> scopeSummary() async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return StockSummary.empty;
+    try {
+      final result = await client.rpc('scope_stock_stats');
+      final map = (result as Map?)?.cast<String, dynamic>() ?? const {};
+      return StockSummary(
+        assigned: (map['totalGiven'] as num?)?.toInt() ?? 0,
+        registered: (map['scanned'] as num?)?.toInt() ?? 0,
+        remaining: (map['available'] as num?)?.toInt() ?? 0,
+        damaged: (map['damaged'] as num?)?.toInt() ?? 0,
+        returned: (map['returned'] as num?)?.toInt() ?? 0,
+        notMine: 0,
+        scope: (map['scope'] as String?) ?? 'Your cards',
+      );
+    } catch (_) {
       return StockSummary.empty;
     }
   }
@@ -2449,7 +2475,10 @@ class _MeTabState extends State<MeTab> {
   }
 
   Future<void> _load() async {
-    final summary = await StockService.instance.summary(widget.profile.userId);
+    // A rep sees his own cards; a leader sees his outlet / region (same as web).
+    final summary = widget.profile.role == 'sales_rep'
+        ? await StockService.instance.summary(widget.profile.userId)
+        : await StockService.instance.scopeSummary();
     final totals = widget.profile.role == 'team_leader'
         ? await StockService.instance.outletTotals()
         : (0, 0);
@@ -3287,14 +3316,6 @@ class _MeTabState extends State<MeTab> {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.pop(sheetContext, 'order'),
             ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.qr_code_scanner, color: AppConfig.brandRed),
-              title: const Text('Approve cards I have scanned'),
-              subtitle: const Text('Pick or scan cards that are not yours yet'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.pop(sheetContext, 'ask'),
-            ),
             const SizedBox(height: 8),
           ],
         ),
@@ -3303,8 +3324,6 @@ class _MeTabState extends State<MeTab> {
 
     if (choice == 'order') {
       await _orderBatch();
-    } else if (choice == 'ask') {
-      await _askApproval();
     }
   }
 
@@ -3519,18 +3538,6 @@ class _MeTabState extends State<MeTab> {
       kind: 'wait',
       quantity: quantity,
       done: '$quantity card(s) requested',
-    );
-  }
-
-  Future<void> _askApproval() async {
-    final ids = await _pickMyCards('Cards I scanned but do not own', 'unassigned');
-    if (ids.isEmpty) return;
-
-    await _sendRequest(
-      kind: 'scan',
-      quantity: ids.length,
-      identifiers: ids,
-      done: '${ids.length} card(s) sent for approval',
     );
   }
 
@@ -3854,25 +3861,32 @@ class _MeTabState extends State<MeTab> {
                 ),
               ),
             ),
+          Padding(
+            padding: const EdgeInsets.only(left: 6, top: 2, bottom: 2),
+            child: Text(
+              _summary.scope,
+              style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppConfig.muted),
+            ),
+          ),
           Row(children: [
-            stat('Given', _summary.assigned),
-            stat('Last issue', _summary.lastIssue ?? 0,
-                onTap: () => _showCardList('Cards from your last issue', 'last')),
+            stat('Total Given', _summary.assigned),
+            stat('Available', _summary.remaining,
+                onTap: () => _showCardList('Cards in your hand', 'held')),
           ]),
           Row(children: [
-            stat('Remaining', _summary.remaining,
-                onTap: () => _showCardList('Cards in your hand', 'held')),
             stat('Scanned', _summary.registered),
+            stat('Returned', _summary.returned),
           ]),
           Row(children: [
             stat('Damaged', _summary.damaged),
-            stat('Returned', _summary.returned),
-          ]),
-          if (_summary.notMine > 0)
-            Row(children: [
-              stat('Not mine', _summary.notMine),
+            if (_summary.notMine > 0)
+              stat('Not mine', _summary.notMine)
+            else
               const Spacer(),
-            ]),
+          ]),
           const SizedBox(height: 10),
           Container(
             decoration: BoxDecoration(

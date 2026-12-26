@@ -39,6 +39,8 @@ editor output.
 | `v96` | leaders can return cards held by reps in their scope (report_card scope checks) |
 | `v97` | returned_cards carries the rep and the person who handled the return |
 | `v98` | returned_cards aggregates all return movements (reason/actor survive the audit row) |
+| `v99` | the five metrics add up: Total Given = Available + Scanned + Damaged + Returned |
+| `v100` | a scanned pool card becomes the scanner's card (no approval); scope_stock_stats() for app totals |
 
 ## One-off repairs
 
