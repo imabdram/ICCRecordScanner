@@ -323,7 +323,7 @@ export async function renderInventory(root, { profile }) {
         { label: 'Region', value: (r) => r.region_name ?? '—' },
         { label: 'Assigned', value: (r) => num(r.totalGiven) },
         {
-          label: 'Available',
+          label: 'Remain',
           value: (r) =>
             h(
               'span',

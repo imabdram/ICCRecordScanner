@@ -3,13 +3,13 @@
  *
  * Source: `v_rep_stock_stats` (security_invoker view over stock_units,
  * stock_movements and users, filtered by RLS). Columns:
- *   given      -> Assigned   (cards he holds now = Available + Scanned)
- *   remaining  -> Available  (issued to the rep, unscanned)
+ *   given      -> Assigned   (cards he holds now = Remain + Scanned)
+ *   remaining  -> Remain     (issued to the rep, unscanned)
  *   registered -> Scanned    (completed customer form, still his)
  *   returned   -> Returned   (returned to the office, still in outlet stock)
  *   damaged    -> Damaged    (reported damaged, not yet fixed)
  *
- * Assigned = Available + Scanned. Returned and Damaged are separate current
+ * Assigned = Remain + Scanned. Returned and Damaged are separate current
  * counters: a returned card stays in Returned only while it sits in outlet
  * stock, and a damaged card stays in Damaged until it is marked fixed.
  * Never add last_issue or held here: they are technical counts.
@@ -18,12 +18,12 @@ export const INVENTORY_METRICS = Object.freeze([
   {
     key: 'totalGiven',
     label: 'Assigned',
-    foot: 'Cards assigned to him now · Available + Scanned',
+    foot: 'Cards assigned to him now · Remain + Scanned',
     empty: 'No cards assigned yet.',
   },
   {
     key: 'available',
-    label: 'Available',
+    label: 'Remain',
     foot: 'Unscanned cards ready to scan',
     empty: 'No cards ready to scan.',
   },

@@ -3818,7 +3818,7 @@ class _MeTabState extends State<MeTab> {
           ),
           Row(children: [
             stat('Assigned', _summary.assigned),
-            stat('Available', _summary.remaining,
+            stat('Remain', _summary.remaining,
                 onTap: () => _showCardList('Cards in your hand', 'held')),
           ]),
           Row(children: [
