@@ -1,4 +1,4 @@
-// v104: request order fulfilment
+// v105: request order fulfilment
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 
@@ -44,8 +44,8 @@ const files = [
   'schema_v94_adoption_holder_guard', 'schema_v95_final_reconciliation_fix',
   'schema_v96_leader_return_scope', 'schema_v97_returns_who', 'schema_v98_returns_aggregate',
   'fix_return_types', 'schema_v99_metrics_add_up', 'schema_v100_scan_claims_and_scope',
-  'schema_v101_metrics_current', 'schema_v102_return_instant_damage_list', 'schema_v103_scan_records_damaged',
-  'schema_v104_request_order_fulfilment',
+  'schema_v101_metrics_current', 'schema_v102_return_instant_damage_list', 'schema_v103_scan_records_damaged', 'schema_v104_damaged_record_forever',
+  'schema_v105_request_order_fulfilment',
 ];
 
 for (const name of files) {

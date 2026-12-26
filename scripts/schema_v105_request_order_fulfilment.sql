@@ -1,5 +1,7 @@
 -- =============================================================================
--- v104: request order fulfilment
+-- v105: request order fulfilment
+-- (numbered v105: v104 is schema_v104_damaged_record_forever.sql, run that first)
+--
 --
 -- 1. Add card_requests.fulfilled integer not null default 0
 --    Backfill pending 'wait' rows: fulfilled = 0.
@@ -351,5 +353,5 @@ grant execute on function public.outlet_stock_count(uuid) to authenticated;
 -- 4. Final notice
 do $$
 begin
-  raise notice 'v104 OK: request order fulfilment, fulfilled column, review_card_request replacement, outlet_stock_count RPC.';
+  raise notice 'v105 OK: request order fulfilment, fulfilled column, review_card_request replacement, outlet_stock_count RPC.';
 end $$;
