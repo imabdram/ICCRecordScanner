@@ -31,9 +31,9 @@ The browser and phone contain public connection details by design. The account a
 
 - SIM scans: local capture, validation, duplicate checks, sync, records and reports.
 - Accounts and geography: users are connected to outlets, regions and zones.
-- Inventory: ICCID/IMSI card units move through outlet pools and staff assignments; database functions record their history.
+- Inventory: ICCID/IMSI card units move through outlet stock and staff assignments; database functions record their history.
 - Requests and approvals: team leaders request stock and reps can ask for card or scan-related actions; authorized reviewers decide.
-- E-vouchers: described in the root README as an Android SMS feature, but no voucher parser, storage or screen was found in the current `lib/main.dart` or `lib/db_schema.dart`. Treat it as unverified/outdated documentation, not a confirmed working feature.
+- E-vouchers: removed from the app (commit `1adae69`); no voucher screen, parser or SMS permission remains. Old notes in the README are historical.
 - Auditing and reconciliation: deleted scans and stock movements are recorded; reports surface unassigned or mismatched stock.
 
 ## Owner's first steps when requesting a change

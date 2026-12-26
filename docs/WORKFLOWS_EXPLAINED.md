@@ -59,7 +59,7 @@ sequenceDiagram
 
 ## G–H. Approved cards enter leader stock and are assigned to reps
 
-1. Approval makes units available to the requester's/outlet stock according to current pool rules.
+1. Approval makes units available to the requester's outlet stock according to current outlet-stock rules.
 2. Leader opens outlet stock or rep assignment (`src/views/outlet-stock.js`, `inventory-assign.js`, or phone stock UI).
 3. The assignment action calls an issue RPC. It checks the leader's outlet/team and card availability.
 4. The transaction updates unit holder/status and writes movement/issue history. Reports derive held, scanned and remaining counts from these records.
@@ -80,18 +80,18 @@ sequenceDiagram
 
 Start with the screen, follow its call into `src/data.js` or a service in `lib/main.dart`, then find the exact RPC/view/table and the latest migration that defines it. For a permissions change, inspect both UI visibility and RLS/function authorization. For offline behavior, include `lib/db_schema.dart` and merge/sync tests. For stock, inspect movement triggers and reports as well as the button action.
 
-## Returned-card quarantine workflow (new agreed plan)
+## Return and damaged-card workflow (current model)
 
-1. Rep selects a card and chooses Return, whether the card is scanned or unscanned.
-2. The database removes the card from the rep immediately and writes a movement record.
-3. The card becomes `returned`; it is not available for assignment and is not shown in outlet stock.
-4. Team Leader opens the Returned Cards tab and checks the physical card.
-5. If fixed, the Team Leader changes it to outlet-pool `issued` and it can be assigned again.
-6. If unfixable, the Team Leader marks it `damaged`/write-off; it remains in damage and audit reports.
-7. A scanned card keeps its scan record. Return status is inventory state, not scan deletion.
+**Return (instant).**
+1. Rep opens Me -> Return a card, or a leader opens the rep's dialog and returns the card. Only an unscanned card (status `issued` held by that rep) can be returned.
+2. The database writes a `returned` movement (from the rep, actor = caller, optional reason) and sets the card to `issued` with no holder, keeping the outlet. It is back in the outlet stock at once.
+3. No approval, no quarantine. Another leader of that outlet can assign it again.
+4. Inventory -> Returns shows the read-only log; Inventory -> Damaged does not change.
 
-The return form requires one of three reasons: `Damaged`, `Normal return`, or `Other`. `Other` requires an explanation. Rep transfer is handled as an assignment/outlet workflow, never as a return reason.
+**Damage (waits for a decision).**
+1. Rep reports damaged (optional free-text reason), or a leader does it for a card in his outlet/region. An unscanned card is allowed; a scanned card only within 24 hours of the scan.
+2. The database writes a `damaged` movement and sets status `damaged`, clears the holder, keeps the outlet and the scan link.
+3. Inventory -> Damaged lists it. A leader either marks it **fixed** (`resolve_return('fixed')`: status `issued`, scan cleared, back in outlet stock) or leaves it damaged (stays for reports).
+4. The old scan record stays and is marked damaged; the rep scans the replacement card as a normal new scan.
 
-If the card was already scanned and registered, the return is allowed only during the first 24 hours after the scan. After that window, the database rejects it.
-
-This workflow still needs a migration, RPCs for resolve-fixed/mark-unfixable, a Returned Cards query/tab, and tests for both scanned and unscanned cards.
+**Scanning without approval.** If the scanned card is in the outlet stock (no holder), the scan makes it the scanner's card and registers it (v100). If it is held by another rep, the scan is recorded under the scanner and the card stays with its holder. A scan of a card not in inventory goes to Reconciliation for the leader.

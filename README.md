@@ -116,6 +116,8 @@ Run in the Supabase SQL editor, in this order:
 3. `scripts/schema_v5_login_only.sql` — removes the device/PIN model
 4. `scripts/schema_v6_numbers.sql` — primary number must be `71xxxxxxx`
 
+Then continue in numeric order through **v102** (`scripts/schema_v102_return_instant_damage_list.sql`); see `scripts/README.md` for what each later version does. `scripts/fix_return_types.sql` must be run after v88 if v88 is ever re-installed.
+
 `schema_v3_reps.sql` and `schema_v4_filing.sql` are history: v5 removes what v3
 added, and v4's filing rule is carried forward in v5's trigger. Skip v3/v4
 unless you are reproducing the earlier design.
@@ -135,42 +137,9 @@ Location is stamped server-side from the person the scan is attributed to —
 never from the client. Two triggers enforce what policies cannot:
 `scans_before_write` and `users_guard_privileges` (blocking self-escalation).
 
-## E-voucher (app only)
+## E-voucher (removed)
 
-The phone totals airtime vouchers from the operator's "913" SMS messages. It is
-**not** a tab: it lives in the drawer and opens a sheet.
-
-```
-913 SMS -> parse -> SQLite vouchers -> today / this month + a bar per day
-```
-
-Parsing is deliberately narrow. From
-
-```
-You received Airtime from 252710000040 - mfsuser on 22/11/2026 18:46:41,
-TransactionID is ...; Amount is $+6.00. And you received commission $+0.00.
-Now your balance is $+6.15.
-```
-
-only **`Amount is $+...`** is summed. The commission and balance lines are
-ignored — adding either would inflate the total.
-
-| Detail | Behaviour |
-| --- | --- |
-| Messages read | every message from 913 **or whose body mentions 252710000040**, still in the inbox |
-| Duplicates | keyed by the SMS id, so re-reading never double-counts |
-| Timestamp | taken from inside the message, which is what "today" must mean |
-| Permission | `READ_SMS`, asked once when the sheet is first opened |
-| Totals | today and this month; a bar per day of the current month |
-
-`READ_SMS` is a high-trust permission: acceptable for a sideloaded APK, not
-something Google Play would allow. Vouchers stay **on the phone** for now; they
-are not uploaded.
-
-```bash
-flutter test          # 10 parser/summary cases, including the commission trap
-```
-
+The SMS voucher sheet and its permission were removed from the app in commit `1adae69`. The old description below this line in history is obsolete; no voucher code or SMS permission remains.
 ### SIM cards opened
 
 The Regional Outlets page also reports SIM cards opened (rows in `scans`):

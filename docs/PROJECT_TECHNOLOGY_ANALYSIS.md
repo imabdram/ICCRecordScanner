@@ -29,6 +29,6 @@ Users are scoped by role, outlet, region, and active status. Database functions 
 
 ## Missing capabilities
 
-- Automated end-to-end tests for request approval, reconciliation, return quarantine, and offline conflicts.
+- Automated end-to-end tests for request approval, reconciliation, return/damage handling, and offline conflicts.
 - A migration ledger/checksum process.
 - A staging database and deployment smoke tests.

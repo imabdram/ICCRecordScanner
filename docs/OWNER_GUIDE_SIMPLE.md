@@ -51,9 +51,10 @@ For a numbered folder and file list, start with [PROJECT_INDEX.md](PROJECT_INDEX
 
 - **A scan saved on the phone may not be uploaded yet.** Check its sync status before reinstalling the app or changing phones.
 - **Inventory is tracked card by card.** A scan, an assignment and a stock movement can be connected. Changing stock rules can affect several reports and actions.
-- **Returned cards are planned to use quarantine.** When a rep returns a card, it is removed from that rep immediately but waits in a separate Returned Cards tab. It enters outlet stock only after a Team Leader marks it fixed. An unfixable card stays in damage/write-off reporting.
-- **Return reasons are limited to three:** `Damaged`, `Normal return`, or `Other`. `Other` must include a written explanation. There is no `Rep transfer` return reason.
-- A scanned card may be returned within 24 hours of scanning. After 24 hours, the return is rejected.
+- **Return is the reverse of assign.** A rep gives an unscanned card back; it goes straight into the outlet stock and can be given to another rep. No approval. Reason is optional typing. Inventory -> Returns is only a log of who returned what and when.
+- **Damage is a faulty card.** The rep reports it (optional reason). It leaves his hand and waits in Inventory -> Damaged, out of stock. A leader marks it fixed (back to outlet stock) or leaves it damaged. A scanned card can be reported damaged only within 24 hours of the scan; its old record stays marked damaged and the rep scans a new card for the customer.
+- **Numbers.** Assigned = Remain + Scanned (cards he holds now). Remain = unscanned with him. Scanned = registered with him. Returned = returned cards still in outlet stock. Damaged = damaged, not yet fixed. The old "Total Given" and "Available" labels are now Assigned and Remain. A team leader's cards show the whole outlet.
+- **No approval for scanned cards.** Scanning a card that is in the outlet stock gives it to the scanner directly; the old "Approve cards I have scanned" request is gone.
 - **Sign-in uses usernames.** The system connects each username to a special internal address; users do not need to use that address themselves.
 - **The current ICCID rule is strict.** The app, website and v86 database migration now target a 20-digit ICCID beginning with `89` and passing the Luhn check. IMSI remains a separate 15-digit identifier. Existing database rows are not automatically rewritten by v86.
 - **Scan transfer rules are enforced by v87.** ICCID and customer details can be corrected during the first 24 hours; after that, scan identity is locked. Same-region wrong-rep scans remain tied to the original stock holder for reconciliation; cross-region scans are rejected; deleted registered cards return to the outlet pool.
@@ -86,4 +87,4 @@ For changes to access, SIM validation, offline saving or stock, ask Codex to tra
 
 ## Current check results
 
-The strict ICCID, scan-transfer, return-quarantine and integrity changes are present in migrations v86–v89. Confirm all four migrations are applied to the target database. The website build, import/encoding checks and v86 validator passed previously; Flutter analysis/tests still need a working Flutter run. Local checks do not verify the live database.
+The database is now at migration v102. Confirm these are applied, in order: v86 (strict ICCID), v87–v91 (scan transfer, quarantine fixes), v96 (leader returns), v97–v98 (Returns names and aggregation), v99–v101 (metric definitions), v102 (instant return, damaged list, logs). `scripts/fix_return_types.sql` reinstalls report_card/report_cards/resolve_return if a v88 copy is ever installed again. Run `scripts/audit_integrity.sql` for a read-only health check. Local checks (web build, import/encoding checks, PGlite validators, Flutter analyze/tests) do not prove the live database is migrated.

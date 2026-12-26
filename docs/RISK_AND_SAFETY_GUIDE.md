@@ -38,7 +38,7 @@ Avoid copying real customer names, phone numbers, ICCIDs, database rows, SMS con
 - Local record field: Dart model + SQLite version migration + serialization + sync mapping + tests + server schema if uploaded.
 - Permission: navigation + server function authorization + RLS/policies + tests as multiple roles.
 - Inventory lifecycle: screen + RPC + stock unit state + movement/audit + reporting view + reconciliation.
-- Returned-card quarantine: return action + Returned Cards tab + fixed/unfixable resolution RPCs + stock availability filters + damaged/return reports. A partial change could make returned cards assignable too early.
+- Returns and damaged cards: instant return to outlet stock (Returns log), Damaged list with Mark fixed (v101-v102), damaged card keeps its scan record and must be excluded from customer reports. A partial change could make a damaged card assignable again or leave a returned card stuck.
 - Auth account state: profile row and Supabase Auth user must remain aligned through the Edge Function.
 
 Do not make a high or critical production change based only on a passing client build. Review SQL separately and test using a disposable project and role-specific accounts.

@@ -28,13 +28,16 @@ The guidance conflicts: root README lists base, seed, v5 and v6; `scripts/README
 | `stock_issues` | Later record of who was issued cards, including latest issue details (v62). | Supports assignment history and truthful balances. |
 | `stock_backups` | Backup snapshots of stock created through stock backup functions (v67). | Audit/recovery aid; not a substitute for a database backup. |
 
-### Returned cards
+### Returns and damaged cards (v101 and v102)
 
-The agreed workflow is to use `stock_units.status = 'returned'` as a quarantine state. On return, clear the rep holder, preserve the original outlet, write a movement, and keep the card out of available outlet stock. A Team Leader must later resolve it as fixed (move to outlet-pool `issued`) or unfixable (move to `damaged`/write-off). Do not let assignment, pairing or scanning use a `returned` card. The current repository still has an older immediate-return function, so this rule is a planned follow-up migration rather than a claim that production already behaves this way.
+**Return.** `report_card(card, 'returned', reason?)` accepts only an unscanned card held by the caller, or a card in the caller's outlet/region for a leader. It writes a `stock_movements` row with `to_status = 'returned'` (`from_user_id` = the rep, `actor_name` = who pressed it, optional reason) and sets `stock_units` back to `issued` with `holder_user_id = null`, keeping `holder_outlet_id`. No approval, no quarantine status. `returned_cards(limit)` is the history log (latest `returned` movement per card, scoped by RLS rules in the function).
 
-The database return reason must be one of `damaged`, `normal_return`, or `other`; `other` requires a non-empty explanation. There is no rep-transfer return reason.
+**Damage.** `report_card(card, 'damaged', reason?)` accepts a card in `issued` or `registered` state (a scanned card only when `now() - scan.created_at < interval '24 hours'`). It writes a `damaged` movement, sets `status = 'damaged'`, clears the holder, keeps the outlet and the scan link. `damaged_cards(limit)` lists the current damaged cards. `resolve_return(card, 'fixed'|'unfixable', reason?)` works only on a card with status `damaged`: `fixed` writes a movement back to `issued` (scan cleared, outlet kept, assignable again); `unfixable` leaves it damaged.
 
-For a registered card, the return function must require `now() - scan.created_at < interval '24 hours'`; otherwise it must reject the return.
+**Metrics (v101).** `v_rep_stock_stats`: `given = held` (Assigned), `remaining` (Remain), `registered` (Scanned), `damaged` = currently damaged and reported by that rep, `returned` = cards that rep returned which are still `issued` with no holder. Assigned = Remain + Scanned. `scope_stock_stats()` sums them for the caller's role (rep, outlet, region, all).
+
+**Scanning (v100).** A scan of a card with no holder in the outlet stock assigns it to the scanner and registers it directly. A scan of another rep's card is recorded under the scanner and the card stays with its holder. Scans of cards not in inventory wait in Reconciliation.
+
 
 ## Views, functions and triggers
 

@@ -52,19 +52,19 @@ Every database action still depends on the deployed Supabase schema being curren
 
 **What:** Card stock is tracked one card at a time. Team leaders can request ICCID/IMSI stock, admins review, leaders allocate to reps, and scans reconcile against assignments.
 
-**Where:** Website `src/views/inventory.js`, `inventory-requests.js`, `inventory-assign.js`, `outlet-stock.js`, `requests.js`; phone stock screens and `StockService` in `lib/main.dart`; client calls in `src/data.js`; database core `schema_v19_inventory.sql`, `schema_v20_stock_requests.sql` and later migrations through `schema_v85_approve_adopts.sql`.
+**Where:** Website `src/views/inventory.js`, `inventory-requests.js`, `inventory-assign.js`, `outlet-stock.js`, `requests.js`; phone stock screens and `StockService` in `lib/main.dart`; client calls in `src/data.js`; database core `schema_v19_inventory.sql`, `schema_v20_stock_requests.sql` and later migrations through `schema_v102_return_instant_damage_list.sql`.
 
 **How:** Requests and decisions are written through restricted database RPC functions. `stock_units` holds each unit's current status/holder/outlet; `stock_movements` records changes; scan triggers/functions connect a registration to a unit. Reports compare expected holder with the scanner. ICCID/IMSI pairing is operator-specific and must not be guessed. Latest migrations change pool ownership, returns, adoption and approval behavior, so use the current end of the migration chain, not old early-version examples.
 
-## Returned-card quarantine (agreed business rule; implementation pending)
+## Returns and damaged cards (current model, v101 and v102)
 
-When a rep returns a card, whether it was scanned or not, the card must immediately be removed from that rep's stock. It must not enter outlet stock immediately. Its status should be `returned` and it should appear in a separate Returned Cards tab. A Team Leader then chooses one outcome: **fixed**, which returns it to the outlet pool for reassignment, or **unfixable**, which changes it to damaged/write-off reporting. This keeps returned cards out of available stock while they are being checked.
+**Return = reverse of assign.** A rep returns an unscanned card (or a leader in the outlet takes it back). No approval is needed. The card goes straight back to its outlet's stock and can be assigned again. The reason is optional free text. Inventory -> Returns is a read-only log: when, which card, who returned it, who handled it, the outlet and the reason.
 
-Every return requires exactly one reason: `Damaged`, `Normal return`, or `Other`. `Other` also requires written notes. There is no Rep-transfer return reason.
+**Damage = faulty card report.** A rep (or a leader in scope) reports the card as damaged. The reason is optional free text. It works for an unscanned card, or a scanned card within 24 hours of the scan. The card leaves the rep and waits in Inventory -> Damaged: status `damaged`, the scan link is kept, the outlet is kept. A leader marks it **fixed** (it goes back to that outlet's stock) or leaves it damaged for future reports. The old customer record stays and is marked damaged; a replacement card is a normal new scan. The Write off page was removed; damaged cards are handled on the Damaged tab.
 
-A card that was already scanned and registered may be returned only within 24 hours of the scan. After 24 hours, the database must reject the return.
+**Scanning a card that sits in outlet stock (v100)** assigns it to the scanner and registers it directly; the "Approve cards I have scanned" request is gone. Another rep's card is recorded under the scanner but stays with its holder.
 
-The current code still contains the older immediate-return path in `lib/main.dart` and the `report_card`/`return_unit_to_pool` database functions. A future migration and UI change must replace that path consistently, including cards that already have a scan. A scanned card keeps its scan history; its inventory status changes separately.
+**Five metrics (v101).** Assigned = Remain + Scanned (cards the rep holds now). Remain = unscanned cards with him. Scanned = registered cards with him. Returned = cards he returned that are still in outlet stock. Damaged = cards he reported damaged that are not fixed yet. A card given to another rep counts for whoever holds it. A team leader's cards show the whole outlet; a supervisor's show the region.
 
 ## Regions, outlets and supervisor monitoring
 

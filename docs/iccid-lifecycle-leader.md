@@ -1,233 +1,76 @@
-# The life of one ICCID — team leader authority
+# The life of one ICCID (current model)
 
-The same lifecycle, redrawn with **no admin role**. The team leader of the outlet is
-the authority at every step: he loads, he hands out, he approves, he repairs, he
-writes off. Nobody sits above him.
+Authoritative as of migration **v102** (2026-12-26). Supersedes the earlier lifecycle notes.
 
-## The four states
+## States
 
-| State | Meaning | Holder | Outlet |
+| State | Holder | Outlet | Meaning |
 |---|---|---|---|
-| **`issued` · pool** | received, not yet handed out | — | the leader's outlet |
-| **`issued` · held** | in a rep's hand | the rep | the outlet |
-| **`registered`** | sold to a customer | the rep who scanned it | the outlet |
-| **damaged** | out of circulation | — | — |
-
-Two states disappear with the admin role:
-
-- **`in_stock`** — the warehouse existed only because an admin could load cards
-  nobody owned. With no admin, every card that enters belongs to an outlet's pool.
-- **`returned` (terminal)** — "returned to the company" was an admin write-off. A
-  leader's return sends the card back to the pool, which is state 1 again.
-
----
-
-## The diagram
-
-```
-                    TEAM LEADER LOADS
-                            │
-                            ▼
-                 ┌─────────────────────┐
-                 │  issued · the POOL  │◄──────────────┐
-                 │  holder = —         │               │
-                 │  outlet = his       │               │
-                 └──────────┬──────────┘               │
-                            │ leader assigns           │
-                            ▼                          │
-                 ┌─────────────────────┐               │
-                 │  issued · HIS REP   │               │
-                 └──┬────────┬─────────┴───────┬───────┘
-                    │        │                 │
-              he scans   someone else      he returns
-                    │     scans it            (no approval)
-                    ▼        │                 │
-        ┌───────────────────┐│                 │
-        │    registered     ││                 │
-        │  (sold, terminal) ││                 │
-        └─────────┬─────────┘│                 │
-                  │          │                 │
-        scan deleted (leader) │                 │
-                  │          ▼                 │
-                  │    recorded only,          │
-                  │    card stays              │
-                  │          │                 │
-                  │   leader approves ─────────┘
-                  │          │
-                  └──────────┴──────► back in the pool
-
-                    held by rep
-                         │ leader marks damaged
-                         ▼
-                    ┌──────────┐
-                    │ damaged  │
-                    └────┬─────┘
-                         │ leader repairs
-                         ▼
-                    back in the pool
-```
-
----
+| `issued` | the rep | the outlet | the rep holds it, unscanned |
+| `issued` | — | the outlet | **outlet stock** — anyone who can issue for that outlet may assign it |
+| `registered` | the rep | the outlet | scanned to a customer |
+| `damaged` | — | kept | reported faulty, waiting in the **Damaged** list |
+| `returned` | — | kept | legacy quarantine rows only; new returns no longer use this state |
 
 ## Who does what
 
-| Step | Who | What the system does |
+| Action | Who | Result |
 |---|---|---|
-| load a delivery | **team leader** | cards enter **his outlet's pool** |
-| assign | **team leader** | pool → a rep's hand |
-| scan | sales rep | his own card → **registered** |
-| approve a scanned card | **team leader** | pool card becomes the rep's, registered |
-| approve an order | **team leader** | N pool cards go to the rep |
-| return a card | sales rep | straight back to the pool, no approval |
-| take cards back | **team leader** | back to the pool |
-| mark damaged | sales rep | damaged, reason required |
-| repair a damaged card | **team leader** | back to the pool |
-| write off | **team leader** | terminal (damaged only) |
-| delete a scan | **team leader** | card free to scan again |
-| delete a batch | **team leader** | the cards leave inventory; scans stay |
-| reports, backup | **team leader** | read-only views of his outlet |
+| load a delivery | team leader / supervisor | cards enter that outlet's stock (`issued`, no holder) |
+| assign | team leader (outlet), supervisor (region), admin | card to a rep; `stock_issues` row updates Last issue |
+| scan | sales rep | own card or outlet-stock card: card becomes his and `registered`; another rep's card: scan recorded, card stays; unknown card: recorded, waits in Reconciliation |
+| return | sales rep, or leader in scope | **instant**: back to outlet stock, logged in Returns |
+| report damaged | sales rep, or leader in scope | card to Damaged list, waits for a decision |
+| mark fixed | leader / supervisor / admin | damaged card back to outlet stock |
+| adopt unknown scan | leader / supervisor | card created from the scan, given to the scanner, registered |
+| delete a scan | leader / supervisor | card returns to outlet stock, scan removed |
+| delete a batch | leader / admin | cards removed; scans stay |
 
----
+## Return — reverse of assign
 
-## Case 1 · A delivery arrives
+1. Only an **unscanned** card (`issued`, held by the rep) can be returned.
+2. No approval. Optional free-text reason (saved as "Returned" when empty).
+3. Movement `issued -> returned` (from the rep, actor = caller); the card is set to `issued` with no holder, outlet kept.
+4. It is in **Inventory -> Returns** as a read-only log: when, ICCID, IMSI, returned from (rep or "Outlet stock"), handled by, outlet, why.
+5. It can be assigned to any rep at once. If it is given to another rep, it leaves the first rep's Returned count and enters the second rep's Assigned count.
 
-```
-issued · holder = — · outlet = the leader's outlet
-```
-- every card belongs to the outlet the moment it is loaded
-- it shows in **Outlet cards**, and in the picker of **every leader of that outlet**
-- an IMSI file: the ICCID is derived and attached during the load
+## Damage — faulty card
 
-## Case 2 · He assigns a card
+1. Rep or leader in scope reports damaged. Optional free-text reason.
+2. Unscanned card: allowed. Scanned card: only within **24 hours** of the scan.
+3. Movement `issued/registered -> damaged`; `status = damaged`, holder cleared, outlet and **scan link kept**.
+4. It is in **Inventory -> Damaged** (`damaged_cards()`): reported by, outlet, why, scan flag.
+5. Leader chooses:
+   - **Mark fixed** -> `resolve_return('fixed')`: movement `damaged -> issued`, status `issued`, scan cleared, **back to outlet stock**; or
+   - leave it damaged (stays in the list for future reports).
+6. The old customer record stays and is marked damaged; the rep scans the replacement card as a normal new scan.
+7. The Write off page is removed.
 
-```
-issued · holder = the rep · outlet unchanged
-```
-- the rep's **Last issue** becomes the size of that assignment (one row in
-  `stock_issues`)
-- movement: `issued → issued`, `to_user_id = rep`
-- counters: **Given** +1 (first time for that card), **Remaining** +1, pool −1
+## Scanning
 
-## Case 3 · The rep scans his own card
+- card in outlet stock (`issued`, no holder) -> the scan assigns it to the scanner and registers it (v100). No approval request.
+- own card -> registered as before.
+- another rep's card -> scan recorded under the scanner, card stays with its holder (mismatch flag).
+- card not in inventory -> scan recorded, appears in Reconciliation; leader uses Add to stock / Not our card.
 
-```
-registered · holder = him · scan attached
-```
-- **Remaining** −1, **Scanned** +1, **Given** unchanged
-- this ICCID is now a customer's; it can never be reissued
+## The five metrics (v101)
 
-## Case 4 · He scans a card still in the pool
-
-```
-card: unchanged (issued, no holder)
-scan: recorded against him
-```
-- he asks his leader through **Request cards → cards I have scanned**
-- leader approves → `registered`, his, scan attached
-- leader rejects → the scan stays in Scan Records, flagged `≠`
-
-## Case 5 · He scans another rep's card
-
-```
-card: unchanged, still the other rep's
-scan: recorded, flagged "not yours"
-```
-- no approval exists for this; the leader decides by hand if it matters
-- the owner sees it under **Cards of mine scanned by others**
-
-## Case 6 · He returns a card
-
-```
-issued · holder = — · outlet kept
-```
-- immediately, no approval, no reason asked
-- movement: `issued → returned`, reason "returned by the rep"
-- **Returned** +1, **Remaining** −1, **Given** unchanged
-- the leader sees it in **Inventory → Returns**, and the card is in the pool again
-
-## Case 7 · The leader takes cards back
-
-Same result as Case 6, from the rep's dialog or **Return all**. A scanned card is
-refused: the customer owns it.
-
-## Case 8 · The rep reports it damaged
-
-```
-damaged · holder = — · outlet cleared
-```
-- **Remaining** −1, **Damaged** +1, **Given** unchanged
-- a reason is required; it is written on the movement
-
-## Case 9 · The leader repairs it
-
-```
-issued · holder = — · outlet recovered
-```
-- back in the pool, assignable again
-- **Damaged** −1
-- the outlet is recovered from the card, or from the movement that took it out
-
-## Case 10 · The leader writes it off
-
-```
-damaged (terminal)
-```
-- only damage is terminal now: there is no `returned` write-off, because a return
-  goes back to the pool instead
-- it can still be repaired later (Case 9)
-
-## Case 11 · A batch is deleted
-
-```
-cards deleted · movements cascade · scans remain
-```
-- Scan Records keeps the customer rows; the card column reads *not in stock*
-- the outlet's **Outlet cards** drops by the batch size
-
-## Case 12 · A scan is deleted
-
-```
-issued · holder = the rep · scan cleared
-```
-- approved by the leader; the customer row disappears and the card is free again
-
----
-
-## One card, end to end
-
-`89252637900010581570`, loaded by leader Yacquub:
-
-| # | Event | State | Holder | Given | Rem | Scan | Where |
-|---|---|---|---|---|---|---|---|
-| 1 | loaded | issued (pool) | — | 0 | 0 | 0 | Outlet cards 1 |
-| 2 | given to Abdi | issued | Abdi | 1 | 1 | 0 | Last issue 1 |
-| 3 | Abdi scans it | registered | Abdi | 1 | 0 | 1 | Scanned 1 |
-| 4 | Abdi tries to return | refused — customer owns it | | | | | |
-| 5 | second card, steps 1–2 | issued | Abdi | 2 | 1 | 1 | |
-| 6 | Abdi returns it | issued (pool) | — | 2 | 0 | 1 | Returns |
-| 7 | given to Maria | issued | Maria | 3 | 1 | 1 | Last issue 1 (Maria) |
-
----
-
-## Rules that hold in every case
-
-1. A **registered** ICCID never returns to stock — the customer owns it.
-2. A card has **one holder at a time**; issuing locks the row.
-3. **Given** never falls; it counts distinct cards ever issued to that person.
-4. A **returned** card is `issued` with no holder — never a terminal state.
-5. A **damaged** card has no holder and no outlet.
-6. The **outlet never changes** when a card changes hands.
-7. Every action is written to `stock_movements` with who, when and why.
-
----
-
-## What this removes from the code
-
-| Today | With leader authority |
+| Metric | Meaning |
 |---|---|
-| `in_stock` as a normal load result | loads always go to the leader's outlet pool |
-| admin bypass in `can_manage_unit`, `issue_*`, `write_off_stock`, `restore_stock` | leaders only, scoped to their outlet |
-| admin-only **Backup** and **Reports** | available to the team leader |
-| admin-only **Users & Team** | leaders manage their own reps |
-| `returned` as a write-off status | removed; returns go to the pool |
-| an admin account exists at all | one role above reps: team leader |
+| **Assigned** | cards the rep holds now = Remain + Scanned |
+| **Remain** | unscanned cards with him |
+| **Scanned** | registered cards with him |
+| **Returned** | cards he returned that are still in outlet stock (once given to another rep they leave this count) |
+| **Damaged** | cards he reported damaged that are not fixed yet |
+
+- One physical card is counted for whoever holds it; it never counts in two reps' Assigned at once.
+- A team leader's cards show the **whole outlet** (`scope_stock_stats()`); a supervisor's the region; a rep's his own. App and website read the same function/view.
+- The view `v_rep_stock_stats` column names: `given` = Assigned, `remaining` = Remain, `registered` = Scanned, `returned`, `damaged`.
+
+## What changed from the older docs
+
+- "In hand", "Last issue", "Total Given", "Available" labels are gone (Last issue exists only as a column in the view).
+- Return no longer waits in quarantine and no longer needs a reason from a fixed list.
+- Damage no longer needs a reason from a fixed list and no longer allows "repair" outside the Damaged tab.
+- "Approve cards I have scanned" request is gone.
+- The warehouse (`in_stock` as a load result) is gone (v79).

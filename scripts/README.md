@@ -9,7 +9,7 @@ editor output.
 1. `schema_v2_greenfield.sql` then `seed_v2.sql`
 2. `schema_v5_login_only.sql`
 3. `schema_v10_vouchers.sql`
-4. `schema_v11_supervisor_region.sql` … in numeric order through `v98`
+4. `schema_v11_supervisor_region.sql` … in numeric order through `v102`
 5. `notify pgrst, 'reload schema';`
 
 ## The inventory rules, and where they live
@@ -43,6 +43,8 @@ editor output.
 | `v100` | a scanned pool card becomes the scanner's card (no approval); scope_stock_stats() for app totals |
 | `v101` | Assigned = Available + Scanned; Returned and Damaged are current-state counters |
 | `v102` | return is instant (unscanned only); damaged list with fix; returned_cards = history; damaged_cards() |
+
+`fix_return_types.sql` reinstalls report_card / report_cards / resolve_return with the enum casts; run it after v88 if v88 was ever applied last.
 
 ## One-off repairs
 

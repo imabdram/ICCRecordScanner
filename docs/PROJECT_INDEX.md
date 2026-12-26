@@ -49,7 +49,7 @@ All paths are relative to the repository root. This is the quick index for the c
 | `src/views/inventory.js` | Stock, reconciliation, batches and inventory actions. |
 | `src/views/inventory-requests.js` | Team Leader inventory requests. |
 | `src/views/inventory-assign.js` | Assigning cards to sales representatives. |
-| `src/views/outlet-stock.js` | Outlet stock pool and assignments. |
+| `src/views/outlet-stock.js` | Outlet stock list: search, assign a card, add cards to stock. |
 | `src/views/requests.js` | Card requests and approvals. |
 | `src/views/login.js` / `src/views/settings.js` | Login and password/settings pages. |
 | `src/views/audit.js` | Deleted-record/audit view. |
@@ -71,7 +71,7 @@ All paths are relative to the repository root. This is the quick index for the c
 | `scripts/schema_v80_resolve_scans.sql` through `schema_v85_approve_adopts.sql` | Reconciliation, adoption, deletion, returns and approval behavior. |
 | `scripts/schema_v86_strict_iccid.sql` | Current ICCID rule: exactly 20 digits, starts `89`, valid Luhn; IMSI remains exactly 15 digits. It uses `NOT VALID` constraints so existing rows are not automatically rewritten. |
 | `scripts/schema_v87_scan_transfer_guards.sql` | Enforces the 24-hour ICCID correction window, rejects cross-region scans, registers same-region wrong-rep scans while preserving the stock holder, and returns deleted registered cards to the outlet pool. |
-| `scripts/schema_v88_return_quarantine.sql` | Quarantines returned cards until fixed or unfixable. |
+| `scripts/schema_v88_return_quarantine.sql` | Historical quarantine state; superseded by v102 (return is instant, damage waits for fix). |
 | `scripts/schema_v89_integrity_guards.sql` | Blocks unsafe outlet deletion and adds duplicate, location-gap and audit-gap checks. |
 | `scripts/schema_v90_assignment_status_guard.sql` | Blocks duplicate/invalid assignments; only fixed issued cards can be assigned again. |
 | `scripts/fix_*.sql` | One-off data repairs. Use only after checking the exact problem and backing up data. |
@@ -115,3 +115,5 @@ All paths are relative to the repository root. This is the quick index for the c
 ## Current status notes
 
 The current working tree includes strict ICCID validation and the v87 scan/transfer guards. The intended ICCID rule is 20 digits beginning with `89` and a valid Luhn check digit. IMSI remains exactly 15 digits. v86 does not rewrite old invalid rows; it blocks new invalid writes. Confirm v86 and v87 are applied to the target database before relying on these rules there.
+
+| `scripts/schema_v99_metrics_add_up.sql` .. `schema_v102_return_instant_damage_list.sql` | Final metrics definitions (Assigned / Remain / Scanned / Returned / Damaged), scan claims the pool card, instant return, damaged list and Returns log. v100–v102 are the current head. |

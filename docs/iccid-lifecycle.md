@@ -1,3 +1,5 @@
+> **Superseded.** This is the older lifecycle note. Current model: [iccid-lifecycle-leader.md](iccid-lifecycle-leader.md) (v102: instant return, Damaged list, metrics Assigned / Remain / Scanned / Returned / Damaged).
+
 # The life of one ICCID
 
 Everything an ICCID can go through, in the order it normally happens. One card is
