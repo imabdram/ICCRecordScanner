@@ -44,7 +44,7 @@ const files = [
   'schema_v94_adoption_holder_guard', 'schema_v95_final_reconciliation_fix',
   'schema_v96_leader_return_scope', 'schema_v97_returns_who', 'schema_v98_returns_aggregate',
   'fix_return_types', 'schema_v99_metrics_add_up', 'schema_v100_scan_claims_and_scope',
-  'schema_v101_metrics_current', 'schema_v102_return_instant_damage_list',
+  'schema_v101_metrics_current', 'schema_v102_return_instant_damage_list', 'schema_v103_scan_records_damaged',
 ];
 
 for (const name of files) {
@@ -151,6 +151,14 @@ const retLog = await as(lead.authId, () => db.query(`select iccid, rep_name, act
 ok('Returns log keeps Q with the rep who returned it',
   retLog.some((x) => x.iccid === Q && x.rep_name === 'repA' && x.reason === 'Returned'),
   JSON.stringify(retLog));
+
+// v103: a damaged card shows on its record as damaged
+const vr = await db.query(`select card_damaged, card_status from public.v_scan_records where iccid = $1`, [P]);
+ok('a damaged card is flagged on its scan record',
+  vr.rows.length === 1 && vr.rows[0].card_damaged === true && vr.rows[0].card_status === 'damaged',
+  JSON.stringify(vr.rows));
+const vr2 = await db.query(`select card_damaged from public.v_scan_records where iccid = $1`, [P]);
+ok('the record still exists (kept, not deleted)', vr2.rows.length === 1);
 
 console.log('');
 let pass = 0;

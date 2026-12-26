@@ -173,6 +173,9 @@ export async function renderRecords(root, { profile, go }) {
                           ` ≠ ${mismatches.get(s.id).assigned_to_name ?? 'another rep'}`,
                         )
                       : null,
+                    s.card_damaged
+                      ? h('span', { class: 'flag', title: 'Card reported damaged — kept out of exports' }, ' damaged')
+                      : null,
                   ),
                 ),
             },
@@ -764,58 +767,58 @@ function field(text, input, hint) {
  */
 async function exportExcel(rows) {
   const ExcelJS = (await import('exceljs')).default;
+
+  // A card reported damaged keeps its record but is not part of the customer
+  // report / Excel file.
+  const live = rows.filter((r) => !r.card_damaged);
+
   const wb = new ExcelJS.Workbook();
   wb.creator = 'SIM Management System';
   wb.created = new Date();
-  const ws = wb.addWorksheet('Customers', {
-    views: [{ state: 'frozen', ySplit: 1 }],
+  const ws = wb.addWorksheet('Customers');
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+
+  const headers = ['No', 'Name', 'Sales Rep', 'ICC ID', 'Golis Num', 'Amtel Num', 'Status', 'plan'];
+  const widths = [6, 34, 28, 16, 16, 16, 12, 10];
+  headers.forEach((label, i) => {
+    ws.getColumn(i + 1).width = widths[i];
   });
 
-  ws.columns = [
-    { header: 'No', width: 6, style: { alignment: { horizontal: 'center' } } },
-    { header: 'Name', width: 34 },
-    { header: 'Sales Rep', width: 28 },
-    { header: 'ICC ID', width: 16, style: { alignment: { horizontal: 'center' } } },
-    { header: 'Golis Num', width: 16, style: { alignment: { horizontal: 'center' } } },
-    { header: 'Amtel Num', width: 16, style: { alignment: { horizontal: 'center' } } },
-    { header: 'Status', width: 12, style: { alignment: { horizontal: 'center' } } },
-    { header: 'plan', width: 10, style: { alignment: { horizontal: 'center' } } },
-  ];
-
-  ws.getRow(1).height = 24;
-  ws.getRow(1).eachCell((cell) => {
+  // Header as a plain row, no column-level styles: Excel can sort/filter the
+  // result. Earlier files mixed column styles with autofilter and Excel
+  // complained when sorting.
+  const headerRow = ws.addRow(headers);
+  headerRow.height = 24;
+  for (let c = 1; c <= headers.length; c++) {
+    const cell = headerRow.getCell(c);
     cell.font = { bold: true, size: 11, color: { argb: 'FFFFFFFF' } };
-    cell.fill = {
-      type: 'pattern',
-      pattern: 'solid',
-      fgColor: { argb: 'FF1F4E78' },
-    };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E78' } };
     cell.alignment = { vertical: 'middle', horizontal: 'center' };
     cell.border = { bottom: { style: 'thin' } };
-  });
+  }
 
-  rows.forEach((r, i) => {
+  live.forEach((r, i) => {
     const row = ws.addRow([
       i + 1,
-      r.customer_name ?? '',
-      r.sales_rep_name ?? '',
-      r.iccid ?? '',
-      r.secondary_number ?? '', // Golis number
-      r.primary_number ?? '',   // Amtel number (71...)
+      String(r.customer_name ?? ''),
+      String(r.sales_rep_name ?? ''),
+      String(r.iccid ?? ''),
+      String(r.secondary_number ?? ''),
+      String(r.primary_number ?? ''),
       '',
       '',
     ]);
-    row.eachCell({ includeEmpty: true }, (cell, col) => {
+    for (let c = 1; c <= headers.length; c++) {
+      const cell = row.getCell(c);
       cell.font = { size: 11 };
       cell.border = { bottom: { style: 'thin' } };
-      cell.alignment =
-        col === 2 || col === 3
-          ? { horizontal: 'left' }
-          : { horizontal: 'center' };
-    });
+      cell.alignment = c === 2 || c === 3 ? { horizontal: 'left' } : { horizontal: 'center' };
+      if (c >= 4 && c <= 6) cell.numFmt = '@';
+    }
   });
 
-  ws.autoFilter = { from: 'A1', to: 'H1' };
+  const lastRow = Math.max(live.length + 1, 1);
+  ws.autoFilter = { from: 'A1', to: 'H' + lastRow };
 
   const buffer = await wb.xlsx.writeBuffer();
   const blob = new Blob([buffer], {

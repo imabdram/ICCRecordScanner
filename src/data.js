@@ -81,7 +81,7 @@ export async function fetchScans(limit = 200) {
     unwrap(
       await supabase()
         .from('v_scan_records')
-        .select('id,iccid,customer_name,primary_number,secondary_number,created_at,updated_at,sales_rep_id,sales_rep_name,outlet_name,region_name,zone_name')
+        .select('id,iccid,customer_name,primary_number,secondary_number,created_at,updated_at,sales_rep_id,sales_rep_name,outlet_name,region_name,zone_name,card_status,card_damaged')
         .order('created_at', { ascending: false })
         .limit(limit),
     ) ?? []
