@@ -131,14 +131,37 @@ export async function openIccidScanner() {
     // ---- camera helpers: torch (low light) + zoom (wide angle) -------------
     async function setTorch(on, manual = true) {
       if (!currentTrack) return;
-      try {
-        await currentTrack.applyConstraints({ advanced: [{ torch: on }] });
+      // Torch has to sit inside the advanced constraint list. Re-apply zoom in
+      // the same call (some Android builds drop/trip over a bare torch override)
+      // and verify through getSettings before calling it on.
+      const tries = [];
+      const extra = zoomCap ? { zoom: zoomValue } : {};
+      tries.push([{ torch: on, ...extra }]);
+      tries.push([{ torch: on }]);
+      let ok = false;
+      for (const advanced of tries) {
+        try {
+          await currentTrack.applyConstraints({ advanced });
+          const now = currentTrack.getSettings ? currentTrack.getSettings() : {};
+          if (typeof now.torch === 'boolean' && now.torch !== on) {
+            await new Promise((resolve) => setTimeout(resolve, 90));
+            const again = currentTrack.getSettings ? currentTrack.getSettings() : {};
+            if (typeof again.torch === 'boolean' && again.torch !== on) continue;
+          }
+          ok = true;
+          break;
+        } catch (_) { /* try the simpler call next */ }
+      }
+      if (ok) {
         torchOn = on;
         if (manual) manualTorch = true;
         torchBtn.textContent = on ? 'Torch on' : 'Torch off';
-      } catch (_) {
-        torchBtn.hidden = true;
-        setStatus('Torch is not available on this camera.', 'error');
+        setStatus(on ? 'Torch on — hold the barcode inside the frame' : 'Torch off — hold the barcode inside the frame');
+      } else {
+        torchOn = false;
+        torchBtn.textContent = 'Torch off';
+        torchBtn.hidden = false;
+        setStatus('Torch could not be switched on. Switch to the back camera, or add more light.', 'error');
       }
     }
 
@@ -394,7 +417,8 @@ export async function openIccidScanner() {
       } catch (_) { /* device list unavailable: keep normal facing controls */ }
       let caps = {};
       try { caps = (track.getCapabilities && track.getCapabilities()) || {}; } catch (_) {}
-      if (caps.torch) {
+      const torchSupported = caps.torch === true || (Array.isArray(caps.torch) && caps.torch.includes(true));
+      if (torchSupported) {
         torchBtn.hidden = false;
         torchBtn.disabled = false;
         torchBtn.textContent = 'Torch off';
