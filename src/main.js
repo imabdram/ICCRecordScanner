@@ -155,7 +155,10 @@ async function boot() {
   let currentView = null;
 
   // The red top bar (MyCash-style shell): current page name + today's date.
-  const topbarView = h('strong', { id: 'topbar-view' }, 'Dashboard');
+  const hourNow = new Date().getHours();
+  const greetingWord = hourNow < 12 ? 'Good morning' : hourNow < 17 ? 'Good afternoon' : 'Good evening';
+  const firstName = String(profile.full_name || profile.username || 'there').trim().split(/\s+/)[0];
+  const topbarView = h('strong', { id: 'topbar-view' }, greetingWord + ', ' + firstName);
 
   const renderView = (view) => {
     currentView = view;
@@ -167,7 +170,6 @@ async function boot() {
     closeDrawer();
     const entry = visibleNav.find((n) => n.id === view) ?? visibleNav[0];
     document.title = `${entry.label} · SIM Registry`;
-    topbarView.textContent = entry.label;
     mount(content, h('div', { class: 'panel' }, h('p', { class: 'muted' }, 'Loading…')));
     entry.render(content, { profile, go });
     refreshPendingRequests();
