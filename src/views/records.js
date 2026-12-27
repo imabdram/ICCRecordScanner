@@ -450,8 +450,8 @@ export async function renderRecords(root, { profile, go }) {
             profile.role === 'sales_rep'
               ? h(
                   'button',
-                  { class: 'btn', type: 'button', onclick: () => scanCard() },
-                  icon('records', 16, 'ico', true),
+                  { class: 'btn scan-cta', type: 'button', onclick: () => scanCard() },
+                  icon('scan', 20, 'ico', true),
                   'Scan card',
                 )
               : null,

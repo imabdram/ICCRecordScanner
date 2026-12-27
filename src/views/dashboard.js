@@ -95,7 +95,7 @@ function renderRep(root, profile, { counts, stats, go }) {
           h(
             'button',
             {
-              class: 'btn',
+              class: 'btn scan-cta',
               type: 'button',
               onclick: () => {
                 try { sessionStorage.setItem('sim-scan-next', '1'); } catch (_) {}
