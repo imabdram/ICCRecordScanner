@@ -1947,3 +1947,63 @@ a { color: var(--brand-600); }
   .records-filters .filter input[type='date'] { width: 100%; min-width: 0; }
   .range-pair { flex: 1 1 100%; }
 }
+
+/* --- Brand palette from MyCash admin (2026-12-27) ---------------------
+   Sampled from the MyCash login: primary red #b30009, deep crimson panels
+   #7a0000 - #8c0f14, pink tint #fdecec, white page, plum-grey muted text
+   #76707c. Red is the only accent; status green stays for "ok" only. */
+:root {
+  --bg: #fbf7f8;
+  --surface: #ffffff;
+  --surface-2: #f8f3f4;
+  --ink: #1d1418;
+  --ink-2: #40363d;
+  --muted: #776f7a;
+  --line: #ede4e7;
+  --line-strong: #d8ccd1;
+  --brand: #b30009;
+  --brand-600: #8c0007;
+  --brand-soft: #fdecec;
+  --red: #b30009;
+  --red-600: #8c0007;
+  --red-soft: #fdecec;
+  --ring: 0 0 0 3px rgba(179, 0, 9, 0.18);
+  --side-bg: #4a080b;
+  --side-ink: #fff5f5;
+  --side-muted: #d2afb2;
+  --side-active: rgba(255, 255, 255, 0.1);
+}
+body { background: var(--bg); }
+::selection { background: #ffd7da; }
+
+.sidebar {
+  background: linear-gradient(180deg, #650b10 0%, #4a080b 46%, #310507 100%);
+  border-right-color: rgba(0, 0, 0, 0.25);
+}
+.sidebar nav .nav-title { color: #d1a6aa; }
+.sidebar nav button { color: #efd6d8; }
+.sidebar nav button:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.sidebar nav button.active { background: rgba(255, 255, 255, 0.11); color: #fff; }
+.sidebar nav button.active::before { background: #ff6a73; }
+.sidebar nav button.active .ico { color: #ff9da3; }
+.sidebar nav button:focus-visible { box-shadow: inset 0 0 0 2px rgba(255, 160, 166, 0.85); }
+.who { background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.11); }
+.who .role, .who .meta { color: #e0bfc2; }
+.avatar { background: #8c0007; }
+.sidebar .btn.secondary { border-color: rgba(255, 255, 255, 0.24); color: #fff; }
+.sidebar .btn.secondary:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.36); }
+.nav-badge { background: #ff6a73; color: #310507; }
+.brand img { background: #fff; border-radius: 6px; padding: 2px; }
+
+.page-head h1, h1 { color: #17090b; }
+.card-value { color: #17090b; }
+.inventory-summary .card.history .card-value { color: var(--muted); }
+a { color: var(--brand); }
+.btn.primary { background: var(--brand); border-color: var(--brand); }
+.btn.primary:hover { background: var(--brand-600); border-color: var(--brand-600); }
+.pill.leader { background: var(--brand-soft); color: var(--brand); }
+.pill.role { background: #f3eff1; color: #5b4b53; }
+.quick-dates .chip.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+.records-facts .fact strong { color: #17090b; }
+.segment .seg.active::after { background: var(--brand); }
+.switch input:checked + .track { background: var(--brand); }
