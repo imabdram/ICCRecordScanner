@@ -1,0 +1,321 @@
+/**
+ * Sales-rep ICCID scanner for the website.
+ *
+ * Opens the phone's FRONT camera (facingMode: user), decodes barcodes with ZXing
+ * (Code 128 / Code 39 / Code 93 / ITF / QR / DataMatrix / PDF417 — the formats
+ * printed on SIM packs), validates the ICCID with the same Luhn rule as the
+ * Android app, then applies the app's ownership rules via the card_owner RPC.
+ *
+ * Returns the ICCID when the scan may continue (so the caller can open the
+ * customer form), or null when cancelled.
+ */
+import { h, icon } from './ui.js';
+import { supabase } from './supabase.js';
+import { isIccid } from './iccid.js';
+
+export async function openIccidScanner() {
+  return new Promise((resolve) => {
+    let reader = null;
+    let controls = null;
+    let closed = false;
+    let busy = false;
+    let facing = 'user';
+    let lastInvalidAt = 0;
+    let currentIccid = '';
+
+    const video = document.createElement('video');
+    video.className = 'scan-video';
+    video.muted = true;
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+
+    const statusSlot = h('p', { class: 'scan-status' }, 'Starting the front camera…');
+    const hint = h('p', { class: 'scan-hint' }, 'Front camera · hold the ICCID barcode inside the frame');
+    const switchBtn = h(
+      'button',
+      { class: 'btn secondary', type: 'button' },
+      'Switch camera',
+    );
+    const closeBtn = h(
+      'button',
+      { class: 'icon-btn scan-close', type: 'button', 'aria-label': 'Close scanner', title: 'Close' },
+      icon('close', 18, 'ico', true),
+    );
+
+    const overlay = h(
+      'div',
+      { class: 'scan-overlay' },
+      h(
+        'div',
+        { class: 'scan-shell', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Scan an ICCID' },
+        h(
+          'div',
+          { class: 'scan-top' },
+          h('div', {}, h('strong', {}, 'Scan ICCID'), h('span', {}, 'Point the camera at the barcode on the SIM pack')),
+          closeBtn,
+        ),
+        h('div', { class: 'scan-stage' }, video, h('div', { class: 'scan-frame' }), hint, statusSlot),
+        h(
+          'div',
+          { class: 'scan-actions' },
+          h('span', { class: 'scan-tip' }, 'The ICCID is copied automatically when read.'),
+          switchBtn,
+          h(
+            'button',
+            { class: 'btn ghost', type: 'button', onclick: () => finish(null) },
+            'Cancel',
+          ),
+        ),
+      ),
+    );
+
+    function setStatus(text, tone = '') {
+      statusSlot.textContent = text;
+      statusSlot.className = 'scan-status' + (tone ? ' ' + tone : '');
+    }
+
+    function stopStream() {
+      try { controls?.stop(); } catch (_) {}
+      controls = null;
+      try {
+        const stream = video.srcObject;
+        if (stream) stream.getTracks().forEach((t) => t.stop());
+      } catch (_) {}
+      video.srcObject = null;
+    }
+
+    function cleanup() {
+      closed = true;
+      stopStream();
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+    }
+
+    function finish(iccid) {
+      if (closed) return;
+      cleanup();
+      resolve(iccid);
+    }
+
+    function onKey(event) {
+      if (event.key === 'Escape' && !closed) finish(null);
+    }
+
+    function cameraErrorMessage(error) {
+      const name = String(error?.name ?? '');
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        return 'Camera permission was blocked. Allow camera access for this site in the browser, then try again.';
+      }
+      if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'DevicesNotFoundError') {
+        return 'No camera was found on this device.';
+      }
+      if (name === 'NotReadableError' || name === 'TrackStartError') {
+        return 'The camera is busy in another app. Close it and try again.';
+      }
+      return 'The camera could not start. Use Add record to type the ICCID instead.';
+    }
+
+    async function startCamera() {
+      if (closed) return;
+      setStatus(facing === 'user' ? 'Starting the front camera…' : 'Starting the back camera…');
+      hint.textContent =
+        (facing === 'user' ? 'Front camera' : 'Back camera') +
+        ' · hold the ICCID barcode inside the frame';
+      try {
+        const [{ BrowserMultiFormatReader }, zx] = await Promise.all([
+          import('@zxing/browser'),
+          import('@zxing/library'),
+        ]);
+        if (!reader) {
+          const { DecodeHintType, BarcodeFormat } = zx;
+          const hints = new Map([[DecodeHintType.TRY_HARDER, true]]);
+          reader = new BrowserMultiFormatReader(hints, {
+            delayBetweenScanAttempts: 50,
+            delayBetweenScanSuccess: 200,
+            tryPlayVideoTimeout: 6000,
+          });
+          reader.possibleFormats = [
+            BarcodeFormat.CODE_128,
+            BarcodeFormat.CODE_39,
+            BarcodeFormat.CODE_93,
+            BarcodeFormat.ITF,
+            BarcodeFormat.QR_CODE,
+            BarcodeFormat.DATA_MATRIX,
+            BarcodeFormat.PDF_417,
+          ];
+        }
+        if (closed) return;
+        controls = await reader.decodeFromConstraints(
+          {
+            audio: false,
+            video: {
+              facingMode: { ideal: facing },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+          },
+          video,
+          (result) => {
+            if (!result || closed || busy) return;
+            const digits = String(result.getText() ?? '').replace(/\D/g, '');
+            if (digits.length < 6) return;
+            if (isIccid(digits)) {
+              handleCode(digits);
+            } else {
+              const now = Date.now();
+              if (now - lastInvalidAt > 1600) {
+                lastInvalidAt = now;
+                setStatus('That barcode is not a valid ICCID — keep the barcode steady and try again.', 'error');
+              }
+            }
+          },
+        );
+        if (closed) { stopStream(); return; }
+        setStatus('Scanning… hold the barcode inside the frame');
+      } catch (error) {
+        if (closed) return;
+        setStatus(cameraErrorMessage(error), 'error');
+      }
+    }
+
+    /** Warning dialog inside the scanner. Returns Promise<boolean> (continue?). */
+    function askWarning({ title, lines, okLabel = 'Continue', cancelLabel = 'Stop and scan another' }) {
+      return new Promise((answer) => {
+        const okBtn = h('button', { class: 'btn', type: 'button' }, okLabel);
+        const cancelBtn = cancelLabel
+          ? h('button', { class: 'btn secondary', type: 'button' }, cancelLabel)
+          : null;
+        const box = h(
+          'div',
+          { class: 'scan-dialog-back' },
+          h(
+            'div',
+            { class: 'scan-dialog', role: 'alertdialog', 'aria-modal': 'true' },
+            h('h2', {}, title),
+            h('p', { class: 'scan-dialog-iccid mono' }, currentIccid),
+            ...lines.map((text) => h('p', { class: 'scan-dialog-text' }, text)),
+            h(
+              'div',
+              { class: 'scan-dialog-actions' },
+              cancelBtn,
+              okBtn,
+            ),
+          ),
+        );
+        okBtn.onclick = () => { box.remove(); answer(!cancelBtn); };
+        if (cancelBtn) cancelBtn.onclick = () => { box.remove(); answer(false); };
+        overlay.append(box);
+      });
+    }
+
+    async function handleCode(iccid) {
+      if (busy || closed) return;
+      busy = true;
+      currentIccid = iccid;
+      stopStream();
+      if (navigator.vibrate) { try { navigator.vibrate(60); } catch (_) {} }
+      try { await navigator.clipboard.writeText(iccid); } catch (_) {}
+      setStatus('ICCID ' + iccid + ' · copied · checking the card…');
+
+      let owner = null;
+      try {
+        const { data, error } = await supabase().rpc('card_owner', { p_iccid: iccid });
+        if (error) throw error;
+        owner = data;
+      } catch (error) {
+        if (closed) return;
+        setStatus('Could not check this card: ' + (error?.message || 'network error') + '. Try again.', 'error');
+        busy = false;
+        await startCamera();
+        return;
+      }
+      if (closed) return;
+
+      const found = owner?.found === true;
+      const status = owner?.status ?? '';
+      const assigned = String(owner?.assigned_to ?? '').trim();
+      let goOn = false;
+
+      if (!found) {
+        goOn = await askWarning({
+          title: 'This card is not in stock',
+          lines: [
+            'It is not in the outlet stock at all.',
+            'If you continue, the scan is recorded and your counter manager is asked to add the card to stock.',
+          ],
+        });
+      } else if (owner?.yours === true) {
+        if (status === 'issued' || status === 'in_stock') {
+          goOn = true;
+        } else if (status === 'registered') {
+          await askWarning({
+            title: 'Already registered',
+            lines: ['This card is already registered to a customer.'],
+            okLabel: 'Scan another',
+            cancelLabel: null,
+          });
+        } else {
+          await askWarning({
+            title: 'This card cannot be scanned',
+            lines: ['Its status is ' + status + '.'],
+            okLabel: 'Scan another',
+            cancelLabel: null,
+          });
+        }
+      } else if (status === 'issued' || status === 'in_stock') {
+        if (assigned) {
+          goOn = await askWarning({
+            title: 'This card is not yours',
+            lines: [
+              'It is assigned to ' + assigned + '.',
+              'If you continue, the scan is recorded but the card stays with ' + assigned + '.',
+            ],
+          });
+        } else {
+          goOn = await askWarning({
+            title: 'This card is in outlet stock',
+            lines: [
+              'It is not assigned to anyone yet.',
+              'If you continue, the scan gives this card to you and registers it to your customer.',
+            ],
+          });
+        }
+      } else if (status === 'registered') {
+        await askWarning({
+          title: 'Already registered',
+          lines: [assigned ? 'It is registered by ' + assigned + '.' : 'This card is already registered.'],
+          okLabel: 'Scan another',
+          cancelLabel: null,
+        });
+      } else {
+        await askWarning({
+          title: 'This card cannot be scanned',
+          lines: ['Its status is ' + status + '.'],
+          okLabel: 'Scan another',
+          cancelLabel: null,
+        });
+      }
+
+      if (closed) return;
+      if (goOn) {
+        finish(iccid);
+        return;
+      }
+      busy = false;
+      await startCamera();
+    }
+
+    switchBtn.onclick = async () => {
+      if (busy || closed) return;
+      facing = facing === 'user' ? 'environment' : 'user';
+      stopStream();
+      await startCamera();
+    };
+    closeBtn.onclick = () => finish(null);
+    overlay.addEventListener('click', (event) => { if (event.target === overlay) finish(null); });
+
+    document.addEventListener('keydown', onKey);
+    document.body.append(overlay);
+    startCamera();
+  });
+}

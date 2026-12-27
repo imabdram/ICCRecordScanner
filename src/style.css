@@ -2683,3 +2683,59 @@ html[data-theme="dark"] select {
 }
 html[data-theme="dark"] select:hover { background-color: #1b161c; border-color: #796770; }
 html[data-theme="dark"] select option { background-color: #1d191d; color: var(--ink); }
+
+/* --- Sales rep ICCID scanner (front camera) ----------------------------- */
+.scan-overlay {
+  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
+  padding: 16px; background: rgba(8, 7, 9, 0.86); backdrop-filter: blur(4px);
+}
+.scan-shell {
+  position: relative; width: min(560px, 100%); max-height: 100vh; overflow: auto;
+  background: #151114; color: #fff; padding: 16px; border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 24px 70px -20px rgba(0, 0, 0, 0.85);
+}
+.scan-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.scan-top strong { display: block; font-size: 17px; font-weight: 650; color: #fff; }
+.scan-top span { display: block; margin-top: 3px; font-size: 12px; color: #c7b9bd; }
+.scan-close { color: #fff; border-color: rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.08); flex: none; }
+.scan-close:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+.scan-stage {
+  position: relative; min-height: 280px; border-radius: 14px; overflow: hidden;
+  background: #000; display: flex; align-items: center; justify-content: center;
+}
+.scan-video { width: 100%; height: min(56vh, 520px); object-fit: cover; display: block; background: #000; }
+.scan-frame {
+  position: absolute; left: 8%; right: 8%; top: 50%; transform: translateY(-50%);
+  height: 34%; min-height: 90px; border: 2px solid rgba(255, 255, 255, 0.92);
+  border-radius: 14px; box-shadow: 0 0 0 999px rgba(5, 5, 7, 0.42); pointer-events: none;
+}
+.scan-frame::before, .scan-frame::after { content: ''; position: absolute; background: var(--brand); width: 28px; height: 3px; border-radius: 2px; }
+.scan-hint {
+  position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 26px 12px 9px;
+  text-align: center; font-size: 12px; color: #fff;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7)); pointer-events: none;
+}
+.scan-status { margin: 10px 2px 0; min-height: 19px; font-size: 12.5px; color: #e5d9db; }
+.scan-status.error { color: #ffb4b9; }
+.scan-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.scan-tip { flex: 1 1 180px; margin-right: auto; font-size: 11.5px; color: #c2b3b6; }
+.scan-overlay .btn { height: 40px; }
+.scan-overlay .btn.secondary { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.32); color: #fff; }
+.scan-overlay .btn.secondary:hover { background: rgba(255, 255, 255, 0.16); }
+.scan-overlay .btn.ghost { color: #f0dedf; }
+.scan-dialog-back {
+  position: absolute; inset: 0; z-index: 10; display: grid; place-items: center;
+  padding: 18px; background: rgba(0, 0, 0, 0.66);
+}
+.scan-dialog {
+  width: 100%; max-width: 430px; padding: 18px; border-radius: 16px;
+  background: #211a1d; color: #fff; border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+}
+.scan-dialog h2 { margin: 0 0 8px; font-size: 17px; color: #fff; }
+.scan-dialog-iccid { margin: 0 0 10px; font-size: 13px; color: #ffc4c8; word-break: break-all; }
+.scan-dialog-text { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: #eadbdd; }
+.scan-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.scan-dialog-actions .btn { height: 38px; }
+.scan-dialog-actions .btn.secondary { background: transparent; border-color: rgba(255, 255, 255, 0.32); color: #fff; }

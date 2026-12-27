@@ -89,9 +89,21 @@ function renderRep(root, profile, { counts, stats, go }) {
           { class: 'page-actions' },
           h(
             'button',
-            { class: 'btn', type: 'button', onclick: () => go?.('records') },
-            icon('records', 16, 'ico', true),
+            { class: 'btn secondary', type: 'button', onclick: () => go?.('records') },
             'Open scan records',
+          ),
+          h(
+            'button',
+            {
+              class: 'btn',
+              type: 'button',
+              onclick: () => {
+                try { sessionStorage.setItem('sim-scan-next', '1'); } catch (_) {}
+                go?.('records');
+              },
+            },
+            icon('records', 16, 'ico', true),
+            'Scan a card',
           ),
         ),
       ),

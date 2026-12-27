@@ -4,6 +4,7 @@ import { deleteScan, fetchScanAssignments, fetchScanMismatches, fetchScans, fetc
 import { filterScans } from '../filters.js';
 import { isIccid } from '../iccid.js';
 import { supabase, unwrap } from '../supabase.js';
+import { openIccidScanner } from '../scan-camera.js';
 
 function isoToday() {
   const d = new Date();
@@ -410,6 +411,19 @@ export async function renderRecords(root, { profile, go }) {
     tabButton('sims', 'SIM cards by rep');
     selectTab('records');
 
+    // Sales rep scan flow: camera -> ICCID -> customer form -> back to camera.
+    const scanCard = async () => {
+      const iccid = await openIccidScanner();
+      if (!iccid) return;
+      await openAddRecord({
+        profile,
+        onSaved: reload,
+        initialIccid: iccid,
+        scanFlow: true,
+        onScanAnother: scanCard,
+      });
+    };
+
     mount(
       root,
       h(
@@ -433,10 +447,18 @@ export async function renderRecords(root, { profile, go }) {
           h(
             'div',
             { class: 'page-actions', style: { display: 'flex', gap: '8px' } },
+            profile.role === 'sales_rep'
+              ? h(
+                  'button',
+                  { class: 'btn', type: 'button', onclick: () => scanCard() },
+                  icon('records', 16, 'ico', true),
+                  'Scan card',
+                )
+              : null,
             h(
               'button',
               {
-                class: 'btn',
+                class: profile.role === 'sales_rep' ? 'btn secondary' : 'btn',
                 type: 'button',
                 onclick: () =>
                   openAddRecord({ profile, onSaved: reload }),
@@ -479,6 +501,12 @@ export async function renderRecords(root, { profile, go }) {
       ),
     );
     draw();
+    try {
+      if (sessionStorage.getItem('sim-scan-next') === '1') {
+        sessionStorage.removeItem('sim-scan-next');
+        scanCard();
+      }
+    } catch (_) {}
   } catch (error) {
     mount(root, h('div', { class: 'panel' }, h('h1', {}, 'Scan Records'), banner('error', errorText(error))));
   }
@@ -523,13 +551,17 @@ function checkNumbers(primary, secondary) {
  * here — this dropdown only spares you from an error message. The location is
  * derived from the chosen person, never from the caller.
  */
-async function openAddRecord({ profile, onSaved }) {
-  const iccid = h('input', { type: 'text', required: true, placeholder: '8925... (20 digits, starts 89)', autocomplete: 'off' });
+async function openAddRecord({ profile, onSaved, initialIccid = '', scanFlow = false, onScanAnother = null }) {
+  const iccid = h('input', { type: 'text', required: true, value: initialIccid || '', placeholder: '8925... (20 digits, starts 89)', autocomplete: 'off' });
   const customer = h('input', { type: 'text', required: true, placeholder: 'Customer name', autocomplete: 'off' });
   const primary = h('input', { type: 'text', required: true, placeholder: 'Primary number', autocomplete: 'off' });
   const secondary = h('input', { type: 'text', required: true, placeholder: 'Backup number', autocomplete: 'off' });
   const status = h('div', {});
   const submit = h('button', { class: 'btn', type: 'submit' }, 'Save record');
+  let saveAgain = false;
+  const againBtn = scanFlow
+    ? h('button', { class: 'btn secondary', type: 'button', onclick: () => { saveAgain = true; submit.disabled = true; againBtn.disabled = true; form.requestSubmit(); } }, 'Save and scan another')
+    : null;
 
   // Who can this person file for? RLS on `users` already limits the list.
   const who = h('select', { required: true, 'aria-label': 'Recorded by' });
@@ -541,7 +573,7 @@ async function openAddRecord({ profile, onSaved }) {
     status.replaceChildren(banner('error', `Could not load the people list: ${error.message}`));
   }
   const self = { id: profile.user_id, full_name: profile.full_name || profile.username, username: profile.username };
-  const choices = [self, ...users.filter((u) => u.id !== self.id && u.active)];
+  const choices = profile.role === 'sales_rep' ? [self] : [self, ...users.filter((u) => u.id !== self.id && u.active)];
   who.replaceChildren(
     ...choices.map((u) => h('option', { value: u.id, selected: u.id === self.id },
       u.id === self.id ? `${u.full_name} (me)` : (u.full_name || u.username))),
@@ -588,8 +620,11 @@ async function openAddRecord({ profile, onSaved }) {
                 })
                 .select(),
             );
+            const again = saveAgain;
+            saveAgain = false;
             close();
             await onSaved?.();
+            if (again && onScanAnother) await onScanAnother();
           } catch (error) {
             const message = String(error.message ?? error);
             status.replaceChildren(
@@ -601,6 +636,7 @@ async function openAddRecord({ profile, onSaved }) {
               ),
             );
             submit.disabled = false;
+            if (againBtn) againBtn.disabled = false;
           }
         },
       },
@@ -618,6 +654,7 @@ async function openAddRecord({ profile, onSaved }) {
         'div',
         { class: 'modal-actions' },
         h('button', { class: 'btn secondary', type: 'button', onclick: () => close() }, 'Cancel'),
+        againBtn,
         submit,
       ),
     ),
@@ -764,11 +801,15 @@ function openEditScan(scan, { onSaved }) {
                 .eq('id', scan.id)
                 .select(),
             );
+            const again = saveAgain;
+            saveAgain = false;
             close();
             await onSaved?.();
+            if (again && onScanAnother) await onScanAnother();
           } catch (error) {
             status.replaceChildren(banner('error', errorText(error)));
             submit.disabled = false;
+            if (againBtn) againBtn.disabled = false;
           }
         },
       },
@@ -787,6 +828,7 @@ function openEditScan(scan, { onSaved }) {
         'div',
         { class: 'modal-actions' },
         h('button', { class: 'btn secondary', type: 'button', onclick: () => close() }, 'Cancel'),
+        againBtn,
         submit,
       ),
     ),
