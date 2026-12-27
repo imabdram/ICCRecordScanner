@@ -463,7 +463,7 @@ export async function assignPanel({ profile, onChanged }) {
       { class: 'list-head' },
       countSlot,
       h('div', { class: 'list-search' }, icon('search', 16, 'ico', true), searchInput),
-      outletSelect,
+      h('label', { class: 'outlet-picker' }, h('span', {}, 'Outlet'), outletSelect),
       h('div', { class: 'list-head-action' }, exportCsv),
     ),
     tableSlot,

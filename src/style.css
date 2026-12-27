@@ -2606,3 +2606,12 @@ td .cell-phone, .cell-phone { color: var(--muted); font-size: 13px; font-weight:
   .attention-text { flex: 1 1 70%; }
   .attention-row .btn { width: 100%; }
 }
+
+/* Inventory people header: labelled outlet picker */
+.list-head .outlet-picker { display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0; }
+.list-head .outlet-picker > span { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.list-head .outlet-picker select { height: 36px; min-width: 170px; max-width: 230px; font-size: 13px; font-weight: 550; }
+@media (max-width: 700px) {
+  .list-head .outlet-picker { flex: 1 1 100%; }
+  .list-head .outlet-picker select { flex: 1; max-width: none; width: 100%; }
+}

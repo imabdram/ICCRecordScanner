@@ -51,15 +51,15 @@ export async function renderRecords(root, { profile, go }) {
     // The page opens on all records: an empty 'today' at 6 PM looks like a broken page.
     // Reset clears the range; the quick chips give one-tap day / range views.
     const today = isoToday();
-    const state = { from: '', to: '', rep: '', outlet: '' };
+    const state = { from: today, to: today, rep: '', outlet: '' };
 
     const reps = [...new Map(scans.map((s) => [s.sales_rep_id, s.sales_rep_name])).entries()]
       .filter(([id, name]) => id && name)
       .sort((a, b) => String(a[1]).localeCompare(String(b[1])));
     const outlets = [...new Set(scans.map((s) => s.outlet_name).filter(Boolean))].sort();
 
-    const fromInput = h('input', { type: 'date', 'aria-label': 'From date', value: '' });
-    const toInput = h('input', { type: 'date', 'aria-label': 'To date', value: '' });
+    const fromInput = h('input', { type: 'date', 'aria-label': 'From date', value: today });
+    const toInput = h('input', { type: 'date', 'aria-label': 'To date', value: today });
 
     // Day stepper: one date that sets From and To together, so stepping through
     // days answers "what came in that day". From/To stay for real ranges.
@@ -278,7 +278,7 @@ export async function renderRecords(root, { profile, go }) {
           filtered,
           scans.length === 0
             ? 'No scans in your scope yet.'
-            : `No scans match these filters (${filtered.length} of ${scans.length} shown).`,
+            : `No scans match these filters. Try another date, or All time.`,
         ),
       );
     };
