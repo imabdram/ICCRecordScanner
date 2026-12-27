@@ -2743,3 +2743,12 @@ html[data-theme="dark"] select option { background-color: #1d191d; color: var(--
 /* Sales rep scan call-to-action: scanner icon, slightly larger and bolder */
 .btn.scan-cta { gap: 8px; padding-left: 16px; padding-right: 18px; font-weight: 700; }
 .btn.scan-cta .ico { width: 20px; height: 20px; flex: none; }
+
+/* Scanner: camera permission / camera error help */
+.scan-help:empty { display: none; }
+.scan-help { margin-top: 10px; }
+.scan-help-box { background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px; padding: 12px 13px; }
+.scan-help-box strong { display: block; font-size: 14px; color: #fff; margin-bottom: 5px; }
+.scan-help-box p { margin: 0 0 5px; font-size: 12.5px; line-height: 1.5; color: #eadbdd; }
+.scan-help-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.scan-overlay .scan-help-actions .btn { height: 38px; }

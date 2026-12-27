@@ -30,6 +30,7 @@ export async function openIccidScanner() {
     video.setAttribute('playsinline', '');
 
     const statusSlot = h('p', { class: 'scan-status' }, 'Starting the front camera…');
+    const helpSlot = h('div', { class: 'scan-help' });
     const hint = h('p', { class: 'scan-hint' }, 'Front camera · hold the ICCID barcode inside the frame');
     const switchBtn = h(
       'button',
@@ -55,6 +56,7 @@ export async function openIccidScanner() {
           closeBtn,
         ),
         h('div', { class: 'scan-stage' }, video, h('div', { class: 'scan-frame' }), hint, statusSlot),
+        helpSlot,
         h(
           'div',
           { class: 'scan-actions' },
@@ -115,8 +117,51 @@ export async function openIccidScanner() {
       return 'The camera could not start. Use Add record to type the ICCID instead.';
     }
 
+    function showCameraError(error) {
+      const name = String(error?.name ?? '');
+      const insecure = !window.isSecureContext;
+      const unsupported = !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia;
+      let title = 'The camera could not start';
+      let steps = ["Use 'Add record' to type the ICCID instead."];
+      if (insecure) {
+        title = 'Camera needs a secure page';
+        steps = ['Open this site through https:// (the Vercel address), not a local http address.'];
+      } else if (unsupported) {
+        title = 'This browser cannot open the camera';
+        steps = ['Open the website in Chrome or Edge on the phone, or use Add record to type the ICCID.'];
+      } else if (name === 'NotAllowedError' || name === 'SecurityError') {
+        title = 'Camera is blocked for this site';
+        steps = [
+          'Tap the lock / site settings icon at the left of the address bar and set Camera to Allow.',
+          'Reload the page, then tap Scan card again.',
+          'On Android you may also need: Settings → Apps → Chrome → Permissions → Camera → Allow.',
+          'Opened this link inside WhatsApp or another app? Choose “Open in Chrome” instead.',
+        ];
+      } else if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'DevicesNotFoundError') {
+        title = 'No camera was found on this device';
+        steps = ['Connect a camera (desktop) or use Add record to type the ICCID.'];
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        title = 'The camera is busy in another app';
+        steps = ['Close the other camera app or tab, then tap Try again.'];
+      }
+      const buttons = [];
+      if (!insecure && !unsupported) {
+        buttons.push(h('button', { class: 'btn', type: 'button', onclick: () => { helpSlot.replaceChildren(); startCamera(); } }, 'Try again'));
+      }
+      buttons.push(h('button', { class: 'btn secondary', type: 'button', onclick: () => window.location.reload() }, 'Reload page'));
+      helpSlot.replaceChildren(
+        h(
+          'div',
+          { class: 'scan-help-box' },
+          h('strong', {}, title),
+          ...steps.map((text) => h('p', {}, text)),
+          h('div', { class: 'scan-help-actions' }, ...buttons),
+        ),
+      );
+    }
     async function startCamera() {
       if (closed) return;
+      helpSlot.replaceChildren();
       setStatus(facing === 'user' ? 'Starting the front camera…' : 'Starting the back camera…');
       hint.textContent =
         (facing === 'user' ? 'Front camera' : 'Back camera') +
@@ -175,6 +220,7 @@ export async function openIccidScanner() {
       } catch (error) {
         if (closed) return;
         setStatus(cameraErrorMessage(error), 'error');
+        showCameraError(error);
       }
     }
 
