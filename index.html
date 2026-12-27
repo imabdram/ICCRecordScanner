@@ -6,6 +6,10 @@
     <meta name="description" content="SIM Registry — Bari Region operations console." />
     <title>SIM Registry</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script>
+      // Apply the saved theme before the first paint (no white flash in dark mode).
+      try { if (localStorage.getItem('sim-registry-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}
+    </script>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>

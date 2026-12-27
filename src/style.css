@@ -2438,3 +2438,113 @@ a { color: var(--brand-600); }
   .sidebar .brand img { width: 66px; }
   .sidebar .brand-name { font-size: 14.5px; }
 }
+
+/* --- dark mode ----------------------------------------------------------
+   data-theme="dark" is set on <html> by the moon/sun button in the top header
+   (saved in localStorage as sim-registry-theme). Light mode stays the default. */
+.topbar-theme {
+  margin-left: auto; flex: none; width: 36px; height: 36px; border-radius: 50%;
+  display: grid; place-items: center; background: #fff; color: #56474c;
+  border: 1px solid #e3d5d2; box-shadow: none; padding: 0;
+}
+.topbar-theme:hover { background: #fbf0ef; color: var(--brand); border-color: #e3b6ba; }
+.topbar-theme .ico { width: 18px; height: 18px; }
+.topbar-user { margin-left: 2px; }
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121013;
+  --surface: #1d191d;
+  --surface-2: #262127;
+  --ink: #f4eeec;
+  --ink-2: #d8cecb;
+  --muted: #aca0a3;
+  --line: #342c32;
+  --line-strong: #4c4148;
+  --brand: #d63843;
+  --brand-600: #e95761;
+  --brand-soft: #3b2429;
+  --red: #d63843;
+  --red-600: #e95761;
+  --red-soft: #3b2429;
+  --ok: #70d2a8;
+  --ok-soft: #18372c;
+  --warn: #f0bf78;
+  --warn-soft: #392d1a;
+  --ring: 0 0 0 3px rgba(233, 87, 97, 0.35);
+}
+html[data-theme="dark"] body { background: var(--bg); color: var(--ink); }
+html[data-theme="dark"] ::selection { background: #55272e; }
+
+/* header + rail */
+html[data-theme="dark"] .topbar { background: #1c171b; border-bottom-color: var(--brand); }
+html[data-theme="dark"] .topbar-title strong { color: var(--ink); }
+html[data-theme="dark"] .topbar-date { color: var(--muted); }
+html[data-theme="dark"] .topbar-user .name { color: var(--ink); }
+html[data-theme="dark"] .topbar-user .meta { color: var(--muted); }
+html[data-theme="dark"] .topbar-user .avatar { background: #3b2429; border-color: #62383f; color: #ffb4b9; }
+html[data-theme="dark"] .topbar-theme { background: #272127; border-color: #4a3f46; color: #e7d6d4; }
+html[data-theme="dark"] .topbar-theme:hover { background: #382b30; color: #ffb4b9; }
+html[data-theme="dark"] .sidebar { background: linear-gradient(180deg, #3d090d 0%, #2c0709 50%, #1c0406 100%); }
+html[data-theme="dark"] .sidebar .brand img { background: #fff; }
+
+/* page furniture */
+html[data-theme="dark"] .crumbs { color: var(--muted); }
+html[data-theme="dark"] .page-head .sub,
+html[data-theme="dark"] .sub { color: var(--ink-2); }
+html[data-theme="dark"] .panel,
+html[data-theme="dark"] .card { border-color: var(--line); background: var(--surface); }
+html[data-theme="dark"] .card-label { color: var(--ink-2); }
+html[data-theme="dark"] .card-foot { color: var(--muted); }
+html[data-theme="dark"] .card-value,
+html[data-theme="dark"] .records-facts .fact strong { color: var(--ink); }
+html[data-theme="dark"] .records-facts { background: var(--surface); border-color: var(--line); }
+html[data-theme="dark"] .records-facts .fact { border-left-color: var(--line); }
+html[data-theme="dark"] .records-facts .fact > span,
+html[data-theme="dark"] .records-facts .fact small { color: var(--muted); }
+
+/* tables */
+html[data-theme="dark"] table { color: var(--ink); }
+html[data-theme="dark"] thead th { background: #262127; color: #cfc2c4; }
+html[data-theme="dark"] tbody td { border-bottom-color: #2c252c; }
+html[data-theme="dark"] tbody tr:hover { background: #241f25; }
+html[data-theme="dark"] .cell-strong,
+html[data-theme="dark"] .mono { color: var(--ink); }
+html[data-theme="dark"] .cell-sub { color: var(--muted); }
+html[data-theme="dark"] .hint { color: var(--muted); }
+html[data-theme="dark"] .empty { color: var(--muted); }
+html[data-theme="dark"] .row-actions .icon-btn { color: #c2b3b2; border-color: #4b4047; }
+html[data-theme="dark"] .row-actions .icon-btn:hover { background: #2e262c; color: var(--ink); }
+html[data-theme="dark"] .row-actions .icon-btn.danger:hover { background: #3b2429; color: #ffb4b9; border-color: #62383f; }
+
+/* controls */
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea { background: #151216; color: var(--ink); border-color: #4c4148; }
+html[data-theme="dark"] input::placeholder,
+html[data-theme="dark"] textarea::placeholder { color: #92868a; }
+html[data-theme="dark"] .btn.secondary { background: #282227; border-color: #4c4148; color: var(--ink); }
+html[data-theme="dark"] .btn.secondary:hover { background: #322b32; border-color: #5b4e56; color: #fff; }
+html[data-theme="dark"] .sidebar .btn.secondary { background: transparent; border-color: rgba(255, 255, 255, 0.26); color: #fff; }
+html[data-theme="dark"] .btn.ghost { color: var(--ink-2); }
+html[data-theme="dark"] .btn.ghost:hover { background: #2a242b; }
+html[data-theme="dark"] .btn:hover { background: var(--brand-600); border-color: var(--brand-600); }
+html[data-theme="dark"] .quick-dates .chip { border-color: #4c4148; color: var(--ink-2); }
+html[data-theme="dark"] .quick-dates .chip:hover { background: #2b2329; border-color: #5b4e56; color: var(--ink); }
+html[data-theme="dark"] .quick-dates .chip.active { background: var(--brand-soft); border-color: #6b3a41; color: #ffb4b9; }
+html[data-theme="dark"] .segment { background: var(--surface); border-color: var(--line); }
+html[data-theme="dark"] .segment .seg { color: var(--muted); }
+html[data-theme="dark"] .segment .seg:hover { background: #2a242a; color: var(--ink); }
+html[data-theme="dark"] .segment .seg.active { background: var(--brand-soft); color: #ffb4b9; }
+
+/* pills, banners, dialogs, login */
+html[data-theme="dark"] .pill.role { background: #2b252b; color: #d8cecb; }
+html[data-theme="dark"] .pill.neutral { background: #2a252b; color: #d0c3c4; }
+html[data-theme="dark"] .pill.leader { background: var(--brand-soft); color: #ffb4b9; }
+html[data-theme="dark"] .pill.ok { background: var(--ok-soft); color: var(--ok); }
+html[data-theme="dark"] .pill.off { background: var(--red-soft); color: #ffb4b9; }
+html[data-theme="dark"] .modal-overlay { background: rgba(0, 0, 0, 0.62); }
+html[data-theme="dark"] .modal { background: var(--surface); color: var(--ink); }
+html[data-theme="dark"] .login-card { background: var(--surface); border-color: var(--line); box-shadow: 0 24px 60px -28px rgba(0, 0, 0, 0.8); }
+html[data-theme="dark"] .login-page::after { border-color: rgba(255, 255, 255, 0.06); }
+html[data-theme="dark"] a { color: #f0858c; }

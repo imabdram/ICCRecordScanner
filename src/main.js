@@ -19,6 +19,13 @@ import { renderReports } from './views/reports.js';
 import { renderSettings } from './views/settings.js';
 
 const root = $('#app');
+// ---- theme (light / dark), remembered per browser -------------------------
+const THEME_KEY = 'sim-registry-theme';
+const currentTheme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+const applyTheme = (theme) => {
+  document.documentElement.dataset.theme = theme;
+  try { localStorage.setItem(THEME_KEY, theme); } catch (_) {}
+};
 
 // `roles` limits a nav entry to the roles that can actually read the page.
 // Sales reps have no audit page: their RLS policy returns no rows anyway.
@@ -267,10 +274,29 @@ async function boot() {
   const todayLabel = new Date().toLocaleDateString('en-GB', {
     weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
   });
+  // Dark-mode switch lives in the top header (moon = go dark, sun = go light).
+  const themeBtn = h(
+    'button',
+    { class: 'icon-btn topbar-theme', type: 'button', title: 'Dark mode' },
+    icon('moon', 18, 'ico', true),
+  );
+  const syncThemeButton = () => {
+    const dark = currentTheme() === 'dark';
+    themeBtn.replaceChildren(icon(dark ? 'sun' : 'moon', 18, 'ico', true));
+    themeBtn.title = dark ? 'Light mode' : 'Dark mode';
+    themeBtn.setAttribute('aria-label', dark ? 'Switch to light mode' : 'Switch to dark mode');
+  };
+  themeBtn.onclick = () => {
+    applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+    syncThemeButton();
+  };
+  syncThemeButton();
+
   const topbar = h(
     'header',
     { class: 'topbar' },
     h('div', { class: 'topbar-title' }, topbarView, h('span', { class: 'topbar-date' }, todayLabel)),
+    themeBtn,
     h(
       'div',
       { class: 'topbar-user' },
