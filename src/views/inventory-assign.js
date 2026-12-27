@@ -404,6 +404,7 @@ export async function assignPanel({ profile, onChanged }) {
   const slot = h('div', {});
   const status = h('div', {});
   let reps = [];
+  let myStats = null;
 
   const load = async () => {
     status.replaceChildren();
@@ -415,6 +416,7 @@ export async function assignPanel({ profile, onChanged }) {
         regional ? fetchAssignableSalesReps() : Promise.resolve([]),
         fetchRepStockStats(),
       ]);
+      myStats = stats.find((s) => s.user_id === profile.user_id) ?? null;
       const byUser = new Map(stats.map((s) => [s.user_id, s]));
       reps = (regional ? people : stats)
         .filter((r) => r.active !== false)
@@ -444,6 +446,18 @@ export async function assignPanel({ profile, onChanged }) {
       ),
     );
 
+    // Top cards = whole outlet (the leader's own cards included); this line counts
+    // only the sales reps. Say so, so 205 vs 197 makes sense.
+    const ownRow = myStats;
+    const ownLine =
+      profile.role === 'team_leader' && ownRow
+        ? h(
+            'div',
+            { class: 'team-note' },
+            'Team totals cover your ' + num(reps.length) + ' sales reps. Your own cards: Assigned ' +
+              num(ownRow.given) + ' · Remain ' + num(ownRow.remaining) + ' · Scanned ' + num(ownRow.registered) + '.',
+          )
+        : null;
     const exportCsv = h(
       'button',
       {
@@ -475,9 +489,9 @@ export async function assignPanel({ profile, onChanged }) {
     slot.replaceChildren(
       h(
         'div',
-        { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
-        totalsLine,
-        h('div', { style: { marginLeft: 'auto' } }, exportCsv),
+        { class: 'team-strip' },
+        h('div', {}, totalsLine, ownLine),
+        h('div', { class: 'team-strip-action' }, exportCsv),
       ),
       table(
         [
@@ -491,7 +505,7 @@ export async function assignPanel({ profile, onChanged }) {
                 h(
                   'div',
                   { class: 'cell-sub' },
-                  r.role === 'team_leader' ? 'counter manager' : 'sales rep',
+                  r.role === 'team_leader' ? 'Counter manager' : 'Sales rep',
                 ),
               ),
           },

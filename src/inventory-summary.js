@@ -18,31 +18,31 @@ export const INVENTORY_METRICS = Object.freeze([
   {
     key: 'totalGiven',
     label: 'Assigned',
-    foot: 'Cards assigned to him now · Remain + Scanned',
+    foot: 'With reps now · Remain + Scanned',
     empty: 'No cards assigned yet.',
   },
   {
     key: 'available',
     label: 'Remain',
-    foot: 'Unscanned cards ready to scan',
+    foot: 'Unscanned cards with the reps',
     empty: 'No cards ready to scan.',
   },
   {
     key: 'scanned',
     label: 'Scanned',
-    foot: 'Cards with a completed customer form',
+    foot: 'Registered to customers',
     empty: 'No cards scanned yet.',
   },
   {
     key: 'returned',
     label: 'Returned',
-    foot: 'Returned to the office · still in outlet stock',
+    foot: 'Back in outlet stock',
     empty: 'Nothing returned.',
   },
   {
     key: 'damaged',
     label: 'Damaged',
-    foot: 'Damaged · waiting to be fixed',
+    foot: 'Waiting to be fixed',
     empty: 'No damaged cards.',
   },
 ]);

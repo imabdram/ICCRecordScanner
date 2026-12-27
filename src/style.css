@@ -2007,3 +2007,18 @@ a { color: var(--brand); }
 .records-facts .fact strong { color: #17090b; }
 .segment .seg.active::after { background: var(--brand); }
 .switch input:checked + .track { background: var(--brand); }
+
+/* --- Inventory: header + team strip ---------------------------------- */
+.page-head-actions { align-self: flex-end; margin-left: auto; padding-bottom: 4px; gap: 10px; }
+.page-head-actions .muted { font-size: 11.5px; color: var(--muted); }
+.team-strip { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.team-strip > div:first-child { min-width: 0; }
+.team-strip-action { margin-left: auto; }
+.team-totals { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0; }
+.team-totals span { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.team-totals b { color: var(--ink); font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.team-note { margin-top: 5px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+@media (max-width: 760px) {
+  .page-head-actions { align-self: flex-start; padding-bottom: 0; }
+  .team-strip-action { margin-left: 0; }
+}

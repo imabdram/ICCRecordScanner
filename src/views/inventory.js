@@ -299,7 +299,7 @@ export async function renderInventory(root, { profile }) {
     const tiles = INVENTORY_METRICS.map((metric) =>
       card(metric.label, summary[metric.key], {
         accent: metric.history ? 'history' : '',
-        foot: summary[metric.key] ? `${metric.foot} · ${scope}` : metric.empty,
+        foot: summary[metric.key] ? metric.foot : metric.empty,
       }),
     );
     // Outlet stock is a box in the same row, before Assigned: cards not given to
@@ -1493,42 +1493,39 @@ export async function renderInventory(root, { profile }) {
         h(
           'div',
           { class: 'page-head' },
-          h('div', {}, h('h1', {}, 'Inventory'),           h(
+          h(
+            'div',
+            {},
+            h('h1', {}, 'Inventory'),
+            h(
               'p',
               { class: 'sub' },
               canRequest
-                ? 'Load the cards you received, then assign them to your team.'
+                ? 'Assign cards to your team, load a delivery into outlet stock, and follow returns and damage.'
                 : 'Cards, assignment and reconciliation.',
             ),
-            // Refresh button and last updated timestamp
+          ),
+          h(
+            'div',
+            { class: 'page-head-actions' },
+            h('span', { class: 'muted' }, 'Updated ', lastUpdated.toLocaleTimeString()),
             h(
-              'div',
-              { class: 'page-head-actions' },
-              h(
-                'button',
-                {
-                  class: 'btn ghost sm',
-                  type: 'button',
-                  onclick: async () => {
-                    await refreshLive();
-                    lastUpdated = new Date();
-                    rerenderTimestamp();
-                  },
+              'button',
+              {
+                class: 'btn secondary sm',
+                type: 'button',
+                onclick: async () => {
+                  await refreshLive();
+                  lastUpdated = new Date();
+                  rerenderTimestamp();
                 },
-                'Refresh',
-              ),
-              h(
-                'span',
-                { class: 'muted' },
-                'Last updated: ',
-                lastUpdated.toLocaleTimeString(),
-              ),
+              },
+              'Refresh',
             ),
           ),
         ),
         stripSlot,
-        cardsSlot,
-        h('div', { class: 'panel' }, statusSlot, bodySlot),
+        cardsSlot,        h('div', { class: 'panel' }, statusSlot, bodySlot),
       ),
     );
 
