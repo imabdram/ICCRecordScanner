@@ -101,3 +101,25 @@ android/.kotlin/
 
 # Release APKs are uploaded to GitHub Releases
 releases/
+
+# Locally installed design skills (npx skills add; includes large art assets).
+# Kept on this machine for OpenCode only - not committed. The four project skills
+# above (playwright, security-*, vercel-deploy) stay tracked.
+.claude/
+skills-lock.json
+.agents/skills/algorithmic-art/
+.agents/skills/brand/
+.agents/skills/brand-guidelines/
+.agents/skills/canvas-design/
+.agents/skills/design/
+.agents/skills/design-system/
+.agents/skills/design-taste-frontend/
+.agents/skills/emil-design-eng/
+.agents/skills/frontend-design/
+.agents/skills/theme-factory/
+.agents/skills/ui-styling/
+.agents/skills/ui-ux-pro-max/
+.agents/skills/unslop/
+.agents/skills/vercel-react-view-transitions/
+.agents/skills/web-artifacts-builder/
+.agents/skills/web-design-guidelines/
