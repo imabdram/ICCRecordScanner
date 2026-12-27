@@ -97,7 +97,6 @@ export async function renderInventory(root, { profile }) {
 
   const bodySlot = h('div', {});
   const cardsSlot = h('div', { class: 'cards inventory-summary' });
-  const poolSlot = h('div', { class: 'outlet-stock-line' });
   const statusSlot = h('div', {});
 
   /** Fail fast: a request that never settles used to leave the page blank. */
@@ -295,33 +294,23 @@ export async function renderInventory(root, { profile }) {
   }
 
   function drawCards() {
-    // The same five metrics as the dashboard and the phone app, from v_rep_stock_stats.
+    // The five metrics as the dashboard and the phone app, from v_rep_stock_stats.
     const { summary, scope } = inventorySummaryFor(stockStats, profile);
-    cardsSlot.replaceChildren(
-      ...INVENTORY_METRICS.map((metric) =>
-        card(metric.label, summary[metric.key], {
-          accent: metric.history ? 'history' : '',
-          foot: summary[metric.key] ? `${metric.foot} · ${scope}` : metric.empty,
-        }),
-      ),
+    const tiles = INVENTORY_METRICS.map((metric) =>
+      card(metric.label, summary[metric.key], {
+        accent: metric.history ? 'history' : '',
+        foot: summary[metric.key] ? `${metric.foot} · ${scope}` : metric.empty,
+      }),
     );
+    // Outlet stock is a box in the same row, before Assigned: cards not given to
+    // any rep yet (team leader: his outlet, supervisor: region, admin: all).
     if (canIssue) {
       const where =
-        profile.role === 'admin'
-          ? ' across all outlets'
-          : profile.role === 'supervisor'
-            ? ' in your region'
-            : ' in your outlet';
-      poolSlot.replaceChildren(
-        h('span', { class: 'outlet-stock-label' }, 'Outlet stock: '),
-        h('strong', { class: 'outlet-stock-count' }, String(outletPool)),
-        h('span', {}, ` card(s) ready to assign${where}`),
-      );
-    } else {
-      poolSlot.replaceChildren();
+        profile.role === 'admin' ? 'all outlets' : profile.role === 'supervisor' ? 'your region' : 'your outlet';
+      tiles.unshift(card('Outlet stock', outletPool, { foot: `Ready to assign · ${where}` }));
     }
+    cardsSlot.replaceChildren(...tiles);
   }
-
   function balancesView() {
     const statsById = new Map(stockStats.map((r) => [r.user_id, r]));
     const rows = reps.map((r) => ({
@@ -1507,7 +1496,6 @@ export async function renderInventory(root, { profile }) {
         ),
         stripSlot,
         cardsSlot,
-        poolSlot,
         h('div', { class: 'panel' }, statusSlot, bodySlot),
       ),
     );
