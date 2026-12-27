@@ -25,6 +25,13 @@ export async function openIccidScanner() {
     let currentIccid = '';
     let cameraFailed = false;
     let permissionStatus = null;
+    let currentTrack = null;
+    let torchOn = false;
+    let manualTorch = false;
+    let autoTorchDone = false;
+    let zoomCap = null;
+    let zoomValue = null;
+    let brightnessTimer = null;
 
     const video = document.createElement('video');
     video.className = 'scan-video';
@@ -39,6 +46,21 @@ export async function openIccidScanner() {
       'button',
       { class: 'btn secondary', type: 'button' },
       'Switch camera',
+    );
+    const torchBtn = h(
+      'button',
+      { class: 'btn secondary', type: 'button', hidden: true, title: 'Light for dark places' },
+      'Torch off',
+    );
+    const zoomOut = h(
+      'button',
+      { class: 'btn secondary', type: 'button', hidden: true, title: 'Zoom out' },
+      '−',
+    );
+    const zoomIn = h(
+      'button',
+      { class: 'btn secondary', type: 'button', hidden: true, title: 'Zoom in' },
+      '+',
     );
     const closeBtn = h(
       'button',
@@ -64,6 +86,9 @@ export async function openIccidScanner() {
           'div',
           { class: 'scan-actions' },
           h('span', { class: 'scan-tip' }, 'The ICCID is copied automatically when read.'),
+          torchBtn,
+          zoomOut,
+          zoomIn,
           switchBtn,
           h(
             'button',
@@ -81,6 +106,7 @@ export async function openIccidScanner() {
 
     function stopStream() {
       if (detectTimer) { clearInterval(detectTimer); detectTimer = null; }
+      if (brightnessTimer) { clearInterval(brightnessTimer); brightnessTimer = null; }
       try { controls?.stop(); } catch (_) {}
       controls = null;
       try {
@@ -88,6 +114,71 @@ export async function openIccidScanner() {
         if (stream) stream.getTracks().forEach((t) => t.stop());
       } catch (_) {}
       video.srcObject = null;
+      currentTrack = null;
+      torchOn = false;
+      manualTorch = false;
+      autoTorchDone = false;
+      zoomCap = null;
+      zoomValue = null;
+      torchBtn.hidden = true;
+      torchBtn.textContent = 'Torch off';
+      zoomIn.hidden = true;
+      zoomOut.hidden = true;
+    }
+
+    // ---- camera helpers: torch (low light) + zoom (wide angle) -------------
+    async function setTorch(on, manual = true) {
+      if (!currentTrack) return;
+      try {
+        await currentTrack.applyConstraints({ advanced: [{ torch: on }] });
+        torchOn = on;
+        if (manual) manualTorch = true;
+        torchBtn.textContent = on ? 'Torch on' : 'Torch off';
+      } catch (_) {
+        torchBtn.hidden = true;
+        setStatus('Torch is not available on this camera.', 'error');
+      }
+    }
+
+    async function zoomBy(direction) {
+      if (!currentTrack || !zoomCap) return;
+      const span = zoomCap.max - zoomCap.min;
+      const step = span / 8;
+      const value = Math.min(zoomCap.max, Math.max(zoomCap.min, (zoomValue ?? zoomCap.min) + direction * step));
+      zoomValue = value;
+      zoomIn.disabled = value >= zoomCap.max - span * 0.001;
+      zoomOut.disabled = value <= zoomCap.min + span * 0.001;
+      try {
+        await currentTrack.applyConstraints({ advanced: [{ zoom: value }] });
+      } catch (_) {
+        zoomIn.hidden = true;
+        zoomOut.hidden = true;
+      }
+    }
+
+    function startBrightnessProbe() {
+      if (brightnessTimer) clearInterval(brightnessTimer);
+      const canvas = document.createElement('canvas');
+      canvas.width = 40;
+      canvas.height = 30;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      brightnessTimer = window.setInterval(() => {
+        if (closed || busy || !currentTrack || torchBtn.hidden || torchOn || manualTorch || autoTorchDone) return;
+        if (!video.videoWidth) return;
+        try {
+          ctx.drawImage(video, 0, 0, 40, 30);
+          const data = ctx.getImageData(0, 0, 40, 30).data;
+          let total = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            total += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+          }
+          const avg = total / (40 * 30);
+          if (avg < 48) {
+            autoTorchDone = true; // switch the light on once in a dark room
+            setTorch(true, false);
+          }
+        } catch (_) { /* frame not ready */ }
+      }, 1200);
     }
 
     function cleanup() {
@@ -217,6 +308,7 @@ export async function openIccidScanner() {
       //    camera, a relaxed constraint, then any camera.
       const wants = facing === 'user' ? 'user' : 'environment';
       const attempts = [
+        { audio: false, video: { facingMode: { ideal: wants }, width: { ideal: 1920 }, height: { ideal: 1080 } } },
         { audio: false, video: { facingMode: { ideal: wants }, width: { ideal: 1280 }, height: { ideal: 720 } } },
         { audio: false, video: { facingMode: wants } },
         { audio: false, video: { facingMode: { ideal: wants } } },
@@ -248,6 +340,35 @@ export async function openIccidScanner() {
 
       video.srcObject = stream;
       try { await video.play(); } catch (_) { /* ZXing plays it again below */ }
+
+      // Torch for low light, zoom for wide-angle cameras, continuous focus.
+      const track = stream.getVideoTracks()[0];
+      currentTrack = track;
+      let caps = {};
+      try { caps = (track.getCapabilities && track.getCapabilities()) || {}; } catch (_) {}
+      if (caps.torch) {
+        torchBtn.hidden = false;
+        torchBtn.disabled = false;
+        torchBtn.textContent = 'Torch off';
+      }
+      try {
+        const focus = caps.focusMode;
+        if (!focus || (Array.isArray(focus) && focus.includes('continuous'))) {
+          await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+        }
+      } catch (_) { /* focus mode is optional */ }
+      if (caps.zoom && typeof caps.zoom.max === 'number' && caps.zoom.max > caps.zoom.min) {
+        zoomCap = caps.zoom;
+        // A wide-angle lens makes the barcode tiny at arm's length: start at a
+        // light 20% zoom so the bars are larger, still easy to widen with "-".
+        zoomValue = Math.min(zoomCap.max, zoomCap.min + (zoomCap.max - zoomCap.min) * 0.2);
+        zoomIn.hidden = false;
+        zoomOut.hidden = false;
+        zoomIn.disabled = zoomValue >= zoomCap.max - (zoomCap.max - zoomCap.min) * 0.001;
+        zoomOut.disabled = zoomValue <= zoomCap.min + (zoomCap.max - zoomCap.min) * 0.001;
+        try { await track.applyConstraints({ advanced: [{ zoom: zoomValue }] }); } catch (_) {}
+      }
+      startBrightnessProbe();
 
       const onCodeText = (rawText) => {
         if (closed || busy) return;
@@ -466,6 +587,9 @@ export async function openIccidScanner() {
       await startCamera();
     }
 
+    torchBtn.onclick = () => setTorch(!torchOn);
+    zoomIn.onclick = () => zoomBy(1);
+    zoomOut.onclick = () => zoomBy(-1);
     switchBtn.onclick = async () => {
       if (busy || closed) return;
       facing = facing === 'user' ? 'environment' : 'user';
