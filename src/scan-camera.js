@@ -21,6 +21,7 @@ export async function openIccidScanner() {
     let busy = false;
     let facing = 'user';
     let lastInvalidAt = 0;
+    let detectTimer = null;
     let currentIccid = '';
     let cameraFailed = false;
     let permissionStatus = null;
@@ -79,6 +80,7 @@ export async function openIccidScanner() {
     }
 
     function stopStream() {
+      if (detectTimer) { clearInterval(detectTimer); detectTimer = null; }
       try { controls?.stop(); } catch (_) {}
       controls = null;
       try {
@@ -198,59 +200,138 @@ export async function openIccidScanner() {
       hint.textContent =
         (facing === 'user' ? 'Front camera' : 'Back camera') +
         ' · hold the ICCID barcode inside the frame';
-      try {
-        const [{ BrowserMultiFormatReader }, zx] = await Promise.all([
-          import('@zxing/browser'),
-          import('@zxing/library'),
-        ]);
-        if (!reader) {
-          const { DecodeHintType, BarcodeFormat } = zx;
-          const hints = new Map([[DecodeHintType.TRY_HARDER, true]]);
-          reader = new BrowserMultiFormatReader(hints, {
-            delayBetweenScanAttempts: 50,
-            delayBetweenScanSuccess: 200,
-            tryPlayVideoTimeout: 6000,
-          });
-          reader.possibleFormats = [
-            BarcodeFormat.CODE_128,
-            BarcodeFormat.CODE_39,
-            BarcodeFormat.CODE_93,
-            BarcodeFormat.ITF,
-            BarcodeFormat.QR_CODE,
-            BarcodeFormat.DATA_MATRIX,
-            BarcodeFormat.PDF_417,
-          ];
+      stopStream();
+
+      const md = navigator.mediaDevices;
+      if (!md || !md.getUserMedia) {
+        const err = { name: window.isSecureContext ? 'NotSupportedError' : 'InsecureContextError' };
+        cameraFailed = true;
+        setStatus(cameraErrorMessage(err), 'error');
+        showCameraError(err);
+        return;
+      }
+
+      // 1) Open the camera FIRST, inside the click that opened the scanner.
+      //    Android Chrome is much happier when getUserMedia is called from the
+      //    user's tap, before any lazy import/network wait. Try the requested
+      //    camera, a relaxed constraint, then any camera.
+      const wants = facing === 'user' ? 'user' : 'environment';
+      const attempts = [
+        { audio: false, video: { facingMode: { ideal: wants }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+        { audio: false, video: { facingMode: wants } },
+        { audio: false, video: { facingMode: { ideal: wants } } },
+        { audio: false, video: true },
+      ];
+      let stream = null;
+      let lastErr = null;
+      for (const constraints of attempts) {
+        try {
+          stream = await md.getUserMedia(constraints);
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (err && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) break;
         }
+      }
+      if (!stream) {
         if (closed) return;
-        controls = await reader.decodeFromConstraints(
-          {
-            audio: false,
-            video: {
-              facingMode: { ideal: facing },
-              width: { ideal: 1280 },
-              height: { ideal: 720 },
-            },
-          },
-          video,
-          (result) => {
-            if (!result || closed || busy) return;
-            const digits = String(result.getText() ?? '').replace(/\D/g, '');
-            if (digits.length < 6) return;
-            if (isIccid(digits)) {
-              handleCode(digits);
-            } else {
-              const now = Date.now();
-              if (now - lastInvalidAt > 1600) {
-                lastInvalidAt = now;
-                setStatus('That barcode is not a valid ICCID — keep the barcode steady and try again.', 'error');
-              }
+        cameraFailed = true;
+        setStatus(cameraErrorMessage(lastErr), 'error');
+        showCameraError(lastErr);
+        watchCameraPermission();
+        return;
+      }
+      if (closed) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
+      video.srcObject = stream;
+      try { await video.play(); } catch (_) { /* ZXing plays it again below */ }
+
+      const onCodeText = (rawText) => {
+        if (closed || busy) return;
+        const digits = String(rawText ?? '').replace(/\D/g, '');
+        if (digits.length < 6) return;
+        if (isIccid(digits)) {
+          handleCode(digits);
+        } else {
+          const now = Date.now();
+          if (now - lastInvalidAt > 1600) {
+            lastInvalidAt = now;
+            setStatus('That barcode is not a valid ICCID — keep the barcode steady and try again.', 'error');
+          }
+        }
+      };
+
+      try {
+        let usedNative = false;
+        // 2a) Android Chrome has the native BarcodeDetector: fast, hardware backed.
+        if (typeof window.BarcodeDetector === 'function') {
+          try {
+            const supported = (await window.BarcodeDetector.getSupportedFormats()) || [];
+            const wanted = ['code_128', 'code_39', 'code_93', 'itf', 'qr_code', 'data_matrix', 'pdf417']
+              .filter((name) => supported.includes(name));
+            if (wanted.length) {
+              const detector = new window.BarcodeDetector({ formats: wanted });
+              let ticking = false;
+              detectTimer = window.setInterval(async () => {
+                if (closed || busy || ticking || video.readyState < 2) return;
+                ticking = true;
+                try {
+                  const found = await detector.detect(video);
+                  for (const item of found || []) {
+                    onCodeText(item.rawValue ?? '');
+                    if (busy || closed) break;
+                  }
+                } catch (_) {
+                  /* a single failed frame is normal while the camera focuses */
+                } finally {
+                  ticking = false;
+                }
+              }, 70);
+              usedNative = true;
             }
-          },
-        );
+          } catch (_) {
+            usedNative = false;
+          }
+        }
+        if (closed) { stopStream(); return; }
+
+        // 2b) Other browsers: ZXing reading the already-open stream.
+        if (!usedNative) {
+          const [{ BrowserMultiFormatReader }, zx] = await Promise.all([
+            import('@zxing/browser'),
+            import('@zxing/library'),
+          ]);
+          if (!reader) {
+            const { DecodeHintType, BarcodeFormat } = zx;
+            const hints = new Map([[DecodeHintType.TRY_HARDER, true]]);
+            reader = new BrowserMultiFormatReader(hints, {
+              delayBetweenScanAttempts: 50,
+              delayBetweenScanSuccess: 200,
+              tryPlayVideoTimeout: 6000,
+            });
+            reader.possibleFormats = [
+              BarcodeFormat.CODE_128,
+              BarcodeFormat.CODE_39,
+              BarcodeFormat.CODE_93,
+              BarcodeFormat.ITF,
+              BarcodeFormat.QR_CODE,
+              BarcodeFormat.DATA_MATRIX,
+              BarcodeFormat.PDF_417,
+            ];
+          }
+          if (closed) { stopStream(); return; }
+          controls = await reader.decodeFromStream(stream, video, (result) => {
+            if (result) onCodeText(result.getText());
+          });
+        }
         if (closed) { stopStream(); return; }
         cameraFailed = false;
         setStatus('Scanning… hold the barcode inside the frame');
       } catch (error) {
+        stopStream();
         if (closed) return;
         cameraFailed = true;
         setStatus(cameraErrorMessage(error), 'error');
@@ -258,7 +339,6 @@ export async function openIccidScanner() {
         watchCameraPermission();
       }
     }
-
     /** Warning dialog inside the scanner. Returns Promise<boolean> (continue?). */
     function askWarning({ title, lines, okLabel = 'Continue', cancelLabel = 'Stop and scan another' }) {
       return new Promise((answer) => {
