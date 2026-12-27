@@ -1,4 +1,5 @@
 import { banner, h, mount, setBusy, errorText } from '../ui.js';
+import { createInstallButton } from '../pwa.js';
 import { signIn } from '../supabase.js';
 
 /**
@@ -69,6 +70,7 @@ export function renderLogin(root, onSignedIn) {
         'Accounts are created by an administrator. If you have forgotten your password, ask them to set a new one — there is no reset email.',
       ),
     ),
+    h('div', { class: 'login-install' }, createInstallButton('btn secondary block')),
   );
 
   mount(

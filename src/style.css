@@ -2949,3 +2949,23 @@ button, a, input, select, textarea { touch-action: manipulation; }
     .sidebar { padding-top: calc(18px + env(safe-area-inset-top, 0px)); padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); }
   }
 }
+
+/* --- Install as a web app (PWA) ---------------------------------------- */
+.login-install { margin-top: 14px; }
+.login-install .btn, .login-install .install-btn { width: 100%; }
+.sidebar .install-btn { flex: none; }
+.sidebar .install-btn .ico { width: 16px; height: 16px; }
+.install-help { width: min(520px, 100%); }
+.install-intro { margin: 5px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; max-width: 46ch; }
+.install-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.install-step { display: flex; align-items: flex-start; gap: 10px; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.install-step-num {
+  flex: 0 0 24px; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--brand-soft); color: var(--brand-600);
+  font-size: 11.5px; font-weight: 700;
+}
+.install-note { margin: 14px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.install-help .modal-actions .btn { min-width: 110px; }
+@media (max-width: 640px) {
+  .install-help .modal-actions .btn { flex: 1 1 100%; }
+}

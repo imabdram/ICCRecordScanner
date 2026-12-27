@@ -17,6 +17,7 @@ import { renderInventory } from './views/inventory.js';
 import { renderRequests } from './views/requests.js';
 import { renderReports } from './views/reports.js';
 import { renderSettings } from './views/settings.js';
+import { createInstallButton, initPwa } from './pwa.js';
 
 
 // ---- hover prefetch --------------------------------------------------------
@@ -300,6 +301,7 @@ async function boot() {
       ),
     ),
     h('div', { class: 'spacer' }),
+    createInstallButton('btn secondary'),
     h('button', { class: 'btn secondary', onclick: logout }, icon('logout', 16, 'ico', true), 'Sign out'),
   );
 
@@ -424,6 +426,8 @@ async function logout() {
 }
 
 document.documentElement.dataset.supabaseUrl = SUPABASE_URL;
+
+initPwa();
 
 start().catch((error) => {
   mount(root, h('div', { class: 'panel narrow' }, h('h1', {}, 'Could not start'), h('p', { class: 'error' }, error.message)));
