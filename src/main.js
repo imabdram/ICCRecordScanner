@@ -85,7 +85,13 @@ const NAV = [
     // A rep asks his own leader; only leaders and admins answer.
     roles: ['admin', 'team_leader'],
   },
-  { id: 'inventory', label: 'Inventory', icon: 'records', render: renderInventory },
+  {
+    id: 'inventory',
+    label: 'Inventory',
+    icon: 'records',
+    render: renderInventory,
+    roles: ['admin', 'supervisor', 'team_leader'],
+  },
   {
     id: 'reports',
     label: 'Reports',
