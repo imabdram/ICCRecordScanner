@@ -843,3 +843,11 @@ export async function fetchDamagedCards(limit = 300) {
   if (error) throw new Error(error.message);
   return data ?? [];
 }
+
+/** One outlet's team (active sales reps + Counter Manager) with phones.
+ * Read-only RPC; a Counter Manager may look at any outlet in his own region. */
+export async function fetchOutletTeamStats(outletId) {
+  const { data, error } = await supabase().rpc('outlet_team_stats', { p_outlet: outletId || null });
+  if (error) throw new Error(error.message);
+  return Array.isArray(data) ? data : [];
+}

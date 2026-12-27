@@ -2572,3 +2572,9 @@ html[data-theme="dark"] .list-head .hint { color: var(--muted); }
 
 /* Inventory people: Phone is its own column now */
 td .cell-phone, .cell-phone { color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Inventory people: outlet picker after the search box */
+.list-head .outlet-select { height: 36px; min-width: 170px; max-width: 230px; font-size: 13px; font-weight: 550; }
+@media (max-width: 700px) {
+  .list-head .outlet-select { flex: 1 1 100%; max-width: none; width: 100%; }
+}

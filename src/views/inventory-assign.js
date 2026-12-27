@@ -2,8 +2,8 @@ import { banner, card, h, icon, mount, pill, rolePill, schemaHint, table, errorT
 import {
   fetchAvailableStock,
   fetchRepStockHistory,
-  fetchRepStockStats,
-  fetchUsers,
+  fetchOutletTeamStats,
+  fetchTree,
   fetchRepHeldCards,
   fetchRepRequests,
   issueStockByIdentifiers,
@@ -405,6 +405,8 @@ export async function assignPanel({ profile, onChanged }) {
   const status = h('div', {});
   let reps = [];
   let searchTerm = '';
+  let outlets = [];
+  let selectedOutlet = profile.outlet_id ?? '';
 
   const countSlot = h('span', { class: 'hint' });
   const tableSlot = h('div', {});
@@ -415,6 +417,15 @@ export async function assignPanel({ profile, onChanged }) {
     oninput: (event) => {
       searchTerm = event.target.value.trim().toLowerCase();
       paint();
+    },
+  });
+  const outletSelect = h('select', {
+    class: 'outlet-select',
+    'aria-label': 'Outlet team',
+    title: 'Show the team of another outlet',
+    onchange: (event) => {
+      selectedOutlet = event.target.value;
+      load();
     },
   });
   const exportCsv = h(
@@ -452,6 +463,7 @@ export async function assignPanel({ profile, onChanged }) {
       { class: 'list-head' },
       countSlot,
       h('div', { class: 'list-search' }, icon('search', 16, 'ico', true), searchInput),
+      outletSelect,
       h('div', { class: 'list-head-action' }, exportCsv),
     ),
     tableSlot,
@@ -463,24 +475,34 @@ export async function assignPanel({ profile, onChanged }) {
       // One source for the table AND the cards: the same scoped stock stats view.
       // It includes the Counter Manager's own cards (and team leaders a supervisor
       // oversees), so the rows add up exactly to the six card totals above.
-      const [stats, people] = await Promise.all([
-        fetchRepStockStats(),
-        fetchUsers().catch(() => []),
-      ]);
-      const phoneById = new Map((people ?? []).map((u) => [u.id, u.phone ?? '']));
+      if (!outlets.length) {
+        let tree = { outlets: [] };
+        try { tree = await fetchTree(); } catch (_) { /* fall back to own outlet */ }
+        outlets = (tree?.outlets ?? []).map((o) => ({ id: o.id, name: o.name || o.outlet_name || 'Outlet' }));
+        if (profile.outlet_id && !outlets.some((o) => o.id === profile.outlet_id)) {
+          outlets.unshift({ id: profile.outlet_id, name: profile.outlet_name || 'My outlet' });
+        }
+        if (!outlets.some((o) => o.id === selectedOutlet) && outlets[0]) selectedOutlet = outlets[0].id;
+        outletSelect.replaceChildren(
+          ...outlets.map((o) => h('option', { value: o.id, selected: o.id === selectedOutlet }, o.name)),
+        );
+        outletSelect.value = selectedOutlet;
+      }
+      const stats = await fetchOutletTeamStats(selectedOutlet || null);
       reps = stats
         .filter((r) => r.active !== false)
-        .map((r) => ({ ...r, phone: phoneById.get(r.user_id) ?? '', ...inventorySummaryFromRow(r) }));
+        .map((r) => ({ ...r, ...inventorySummaryFromRow(r) }));
     } catch (error) {
-      status.replaceChildren(banner('error', schemaHint(error, 'scripts/schema_v31_active_reps.sql')));
+      status.replaceChildren(banner('error', schemaHint(error, 'scripts/schema_v111_outlet_team_stats.sql')));
       reps = [];
     }
     paint();
   };
 
   const paint = () => {
-    const scopeWords =
-      profile.role === 'team_leader' ? 'in your outlet' : profile.role === 'supervisor' ? 'in your region' : 'in scope';
+    const currentOutlet = outlets.find((o) => o.id === selectedOutlet);
+    const scopeWords = 'in ' + (currentOutlet?.name || profile.outlet_name || 'this outlet');
+
     const q = searchTerm;
     const visible = q
       ? reps.filter((r) =>
@@ -521,7 +543,6 @@ export async function assignPanel({ profile, onChanged }) {
               ),
           },
           { label: 'Phone', value: (r) => h('span', { class: 'cell-phone num' }, r.phone || '—') },
-          { label: 'Outlet', value: (r) => h('span', { class: 'cell-sub' }, r.outlet_name ?? '—') },
           ...INVENTORY_METRICS.map((metric) => ({
             label: metric.label,
             value: (r) => count(r[metric.key]),
