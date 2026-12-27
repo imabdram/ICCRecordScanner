@@ -275,8 +275,8 @@ async function boot() {
       h(
         'div',
         { class: 'who-text' },
-        h('div', { class: 'name' }, profile.outlet_name ? `${profile.full_name || profile.username} · ${profile.outlet_name}` : (profile.full_name || profile.username)),
-        h('div', { class: 'meta' }, roleName(profile.role)),
+        h('div', { class: 'name' }, profile.full_name || profile.username),
+        h('div', { class: 'meta' }, [profile.outlet_name, roleName(profile.role)].filter(Boolean).join(' · ')),
       ),
       avatar(profile.full_name, profile.username),
     ),

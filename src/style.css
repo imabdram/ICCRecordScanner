@@ -2156,3 +2156,21 @@ a { color: var(--brand); }
   .sidebar .brand img { width: 62px; }
   .sidebar .brand-name { font-size: 14px; }
 }
+
+/* --- top bar: taller, name on line 1, outlet + role on line 2 --- */
+.topbar { min-height: 78px; padding: 13px 32px; }
+.topbar-title strong { font-size: 21px; }
+.topbar-title { gap: 3px; }
+.topbar-date { font-size: 12px; }
+.topbar-user { gap: 14px; }
+.topbar-user .name { font-size: 14px; line-height: 1.3; }
+.topbar-user .meta { font-size: 12px; line-height: 1.35; margin-top: 3px; }
+.topbar-user .avatar { width: 40px; height: 40px; font-size: 13px; }
+@media (max-width: 900px) {
+  .topbar { min-height: 70px; padding: 11px 16px; }
+  .main-col > .menu-btn { top: 78px; }
+}
+@media (max-width: 560px) {
+  .topbar { min-height: 60px; }
+  .main-col > .menu-btn { top: 68px; }
+}
