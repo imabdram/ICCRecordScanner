@@ -14,6 +14,7 @@ import {
   fetchStockAssignments,
   fetchStockByOutlet,
   fetchOutletPool,
+  fetchOutletStock,
   fetchStockByRep,
   fetchStockUnassigned,
   fetchReturnedCards,
@@ -96,6 +97,7 @@ export async function renderInventory(root, { profile }) {
 
   const bodySlot = h('div', {});
   const cardsSlot = h('div', { class: 'cards inventory-summary' });
+  const poolSlot = h('div', { class: 'outlet-stock-line' });
   const statusSlot = h('div', {});
 
   /** Fail fast: a request that never settles used to leave the page blank. */
@@ -278,12 +280,17 @@ export async function renderInventory(root, { profile }) {
   let outletPool = 0;
 
   async function loadOutletPool() {
-    if (profile.role !== 'team_leader' && profile.role !== 'supervisor') return;
+    if (!canIssue) return;
     try {
-      outletPool = await fetchOutletPool();
+      // my_outlet_pool: team leader = his outlet, supervisor = his region.
+      // For admin outlet_stock_list gives the total across every outlet.
+      outletPool =
+        profile.role === 'admin'
+          ? (await fetchOutletStock('', 0, 1)).total
+          : await fetchOutletPool();
       drawCards();
     } catch (_) {
-      // Leave the card at its last value.
+      // Leave the line at its last value.
     }
   }
 
@@ -298,6 +305,21 @@ export async function renderInventory(root, { profile }) {
         }),
       ),
     );
+    if (canIssue) {
+      const where =
+        profile.role === 'admin'
+          ? ' across all outlets'
+          : profile.role === 'supervisor'
+            ? ' in your region'
+            : ' in your outlet';
+      poolSlot.replaceChildren(
+        h('span', { class: 'outlet-stock-label' }, 'Outlet stock: '),
+        h('strong', { class: 'outlet-stock-count' }, String(outletPool)),
+        h('span', {}, ` card(s) ready to assign${where}`),
+      );
+    } else {
+      poolSlot.replaceChildren();
+    }
   }
 
   function balancesView() {
@@ -1485,6 +1507,7 @@ export async function renderInventory(root, { profile }) {
         ),
         stripSlot,
         cardsSlot,
+        poolSlot,
         h('div', { class: 'panel' }, statusSlot, bodySlot),
       ),
     );
