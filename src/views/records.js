@@ -202,11 +202,11 @@ export async function renderRecords(root, { profile, go }) {
                             class: 'flag',
                             title: `Assigned to ${mismatches.get(s.id).assigned_to_name ?? 'another rep'}`,
                           },
-                          ` â‰  ${mismatches.get(s.id).assigned_to_name ?? 'another rep'}`,
+                          ` ≠ ${mismatches.get(s.id).assigned_to_name ?? 'another rep'}`,
                         )
                       : null,
                     s.card_damaged
-                      ? h('span', { class: 'flag', title: 'Card reported damaged â€” kept out of exports' }, ' damaged')
+                      ? h('span', { class: 'flag', title: 'Card reported damaged — kept out of exports' }, ' damaged')
                       : null,
                   ),
                 ),
@@ -223,7 +223,7 @@ export async function renderRecords(root, { profile, go }) {
                 return h(
                   'div',
                   {},
-                  h('div', { class: differs ? 'flag' : '' }, s.sales_rep_name ?? 'â€”'),
+                  h('div', { class: differs ? 'flag' : '' }, s.sales_rep_name ?? '—'),
                   differs
                     ? h('div', { class: 'cell-sub' }, `card assigned to ${assigned}`)
                     : !assigned
@@ -234,7 +234,7 @@ export async function renderRecords(root, { profile, go }) {
             },
             {
               label: 'Outlet',
-              value: (s) => h('div', {}, h('div', {}, s.outlet_name), h('div', { class: 'cell-sub' }, s.region_name ?? 'â€”')),
+              value: (s) => h('div', {}, h('div', {}, s.outlet_name), h('div', { class: 'cell-sub' }, s.region_name ?? '—')),
             },
             {
               label: 'When',
@@ -307,7 +307,7 @@ export async function renderRecords(root, { profile, go }) {
         { class: 'records-facts' },
         h('div', { class: 'fact' }, h('span', {}, 'Visible scans'), h('strong', { class: 'num' }, String(scans.length))),
         h('div', { class: 'fact' }, h('span', {}, 'Today'), h('strong', { class: 'num' }, String(todayCount))),
-        h('div', { class: 'fact' }, h('span', {}, 'Months covered'), h('strong', { class: 'num' }, String(months.length)), h('small', {}, months.slice(0, 2).join(', ') || 'â€”')),
+        h('div', { class: 'fact' }, h('span', {}, 'Months covered'), h('strong', { class: 'num' }, String(months.length)), h('small', {}, months.slice(0, 2).join(', ') || '—')),
       ),
       h(
         'div',
