@@ -12,7 +12,7 @@ const PAGE = 50;
  * The outlet pool as a list you can act on: search, then hand a card to a rep
  * without leaving the page.
  */
-export function outletStockPanel({ profile, onChanged = null }) {
+export function outletStockPanel({ profile, onChanged = null, onAddCards = null }) {
   const slot = h('div', {}, h('p', { class: 'sub' }, 'Loading the outlet stock…'));
   const status = h('div', { style: { marginBottom: '12px' } });
   const countLabel = h('span', { class: 'hint' }, '');
@@ -311,7 +311,7 @@ export function outletStockPanel({ profile, onChanged = null }) {
       h('div', { style: { flex: '1 1 260px' } }, search, countLabel),
       h(
         'button',
-        { class: 'btn secondary sm', type: 'button', onclick: addCards },
+        { class: 'btn secondary sm', type: 'button', onclick: onAddCards ?? addCards },
         'Add cards to stock',
       ),
     ),

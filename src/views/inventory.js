@@ -1297,6 +1297,39 @@ export async function renderInventory(root, { profile }) {
   }
 
 
+  /** Load cards (the old Load tab) opens from the Outlet stock "Add cards to stock" button. */
+  function openReceiveModal() {
+    const overlay = h(
+      'div',
+      {
+        class: 'modal-overlay',
+        onclick: (event) => {
+          if (event.target === overlay) overlay.remove();
+        },
+      },
+      h(
+        'div',
+        {
+          class: 'modal',
+          role: 'dialog',
+          'aria-modal': 'true',
+          style: { width: 'min(1040px, 96vw)', maxWidth: '1040px', maxHeight: '92vh', overflow: 'auto' },
+        },
+        h(
+          'div',
+          { class: 'modal-head' },
+          h('div', {}),
+          h(
+            'button',
+            { class: 'icon-btn', type: 'button', 'aria-label': 'Close', onclick: () => overlay.remove() },
+            icon('close', 18, 'ico', true),
+          ),
+        ),
+        receiveView(),
+      ),
+    );
+    document.body.append(overlay);
+  }
   const requestsEntry = ['requests', 'Requests', () => requestsPanel({ profile, onChanged: load })];
 
   // Two steps for the daily job, then the tools nobody touches every day.
@@ -1314,12 +1347,11 @@ export async function renderInventory(root, { profile }) {
         }),
     ]);
   }
-  if (canIssue) entries.push(['load', 'Load', receiveView]);
   if (canIssue) {
     entries.push([
       'outlet',
       'Outlet stock',
-      () => outletStockPanel({ profile, onChanged: async () => { await refreshLive(); } }),
+      () => outletStockPanel({ profile, onChanged: async () => { await refreshLive(); }, onAddCards: openReceiveModal }),
     ]);
   }
   entries.push(['unassigned', 'Reconciliation', unassignedView]);
