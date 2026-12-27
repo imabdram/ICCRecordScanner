@@ -221,7 +221,7 @@ function renderLeader(root, profile, { counts, stats, pendingRequests, unassigne
           {},
           h('div', { class: 'crumbs' }, 'Workspace / Dashboard'),
           h('h1', {}, profile.outlet_name ? profile.outlet_name : 'Counter overview'),
-          h('p', { class: 'sub' }, `${activeReps} active sales rep(s) · ${totalGiven} card(s) with your team · you are ${roleName(profile.role)}`),
+          h('p', { class: 'sub' }, `${totalGiven} card(s) with your team · ${totalScanned} scanned · you are ${roleName(profile.role)}`),
         ),
         h(
           'div',
@@ -243,7 +243,8 @@ function renderLeader(root, profile, { counts, stats, pendingRequests, unassigne
         'div',
         { class: 'cards dash-facts' },
         card('Outlet stock', n(pool), { foot: 'Ready to assign' }),
-        card('Assigned', totalGiven, { foot: 'With you and your ' + activeReps + ' rep(s)' }),
+        card('Active sales reps', activeReps, { foot: 'in your outlet' }),
+        card('Assigned', totalGiven, { foot: 'With you and your reps' }),
         card('Remain', totalRemain, { foot: 'Unscanned with reps' }),
         card('Scanned', totalScanned, { foot: 'Registered to customers' }),
         card('Scans today', scansToday, { foot: scansTotal ? `${scansTotal} all time by your reps` : 'No scans yet' }),
