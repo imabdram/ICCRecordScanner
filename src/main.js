@@ -154,6 +154,9 @@ async function boot() {
   // page (or re-fetches) for the view that is already on screen.
   let currentView = null;
 
+  // The red top bar (MyCash-style shell): current page name + today's date.
+  const topbarView = h('strong', { id: 'topbar-view' }, 'Dashboard');
+
   const renderView = (view) => {
     currentView = view;
     for (const b of sidebar.querySelectorAll('button[data-view]')) {
@@ -164,6 +167,7 @@ async function boot() {
     closeDrawer();
     const entry = visibleNav.find((n) => n.id === view) ?? visibleNav[0];
     document.title = `${entry.label} · SIM Registry`;
+    topbarView.textContent = entry.label;
     mount(content, h('div', { class: 'panel' }, h('p', { class: 'muted' }, 'Loading…')));
     entry.render(content, { profile, go });
     refreshPendingRequests();
@@ -235,25 +239,8 @@ async function boot() {
     h(
       'div',
       { class: 'brand' },
-      // Official logo in place of the old red square.
       h('img', { src: '/amtel-logo.png', alt: 'Amtel' }),
       h('span', { class: 'brand-name' }, 'SIM Registry'),
-    ),
-    h(
-      'div',
-      { class: 'who' },
-      avatar(profile.full_name, profile.username),
-      h(
-        'div',
-        { style: { minWidth: '0' } },
-        h('div', { class: 'name' }, profile.full_name || profile.username),
-        h('div', { class: 'role' }, roleName(profile.role)),
-        h(
-          'div',
-          { class: 'meta' },
-          [profile.outlet_name, profile.region_name].filter(Boolean).join(' · ') || 'No outlet',
-        ),
-      ),
     ),
     h(
       'nav',
@@ -275,6 +262,26 @@ async function boot() {
     h('button', { class: 'btn secondary', onclick: logout }, icon('logout', 16, 'ico', true), 'Sign out'),
   );
 
+  const todayLabel = new Date().toLocaleDateString('en-GB', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
+  });
+  const topbar = h(
+    'header',
+    { class: 'topbar' },
+    h('div', { class: 'topbar-title' }, topbarView, h('span', { class: 'topbar-date' }, todayLabel)),
+    h(
+      'div',
+      { class: 'topbar-user' },
+      h(
+        'div',
+        { class: 'who-text' },
+        h('div', { class: 'name' }, profile.outlet_name ? `${profile.full_name || profile.username} · ${profile.outlet_name}` : (profile.full_name || profile.username)),
+        h('div', { class: 'meta' }, roleName(profile.role)),
+      ),
+      avatar(profile.full_name, profile.username),
+    ),
+  );
+
   mount(
     root,
     h(
@@ -284,7 +291,8 @@ async function boot() {
       scrim,
       h(
         'div',
-        {},
+        { class: 'main-col' },
+        topbar,
         h(
           'button',
           { class: 'btn secondary sm menu-btn', onclick: openDrawer, 'aria-label': 'Open menu' },
@@ -295,7 +303,6 @@ async function boot() {
       ),
     ),
   );
-
   // First paint: honour a deep link (#records), otherwise start at the
   // dashboard. The URL is normalised with replaceState so the landing view is
   // not an extra Back stop.
