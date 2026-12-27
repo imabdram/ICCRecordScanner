@@ -39,6 +39,8 @@ import 'package:sqflite/sqflite.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_lock.dart';
+import 'update_service.dart';
 import 'db_schema.dart';
 
 // =============================================================================
@@ -688,6 +690,7 @@ Future<void> main() async {
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabaseKey,
   );
+  await appLock.init();
   runApp(const IccScannerApp());
 }
 
@@ -711,6 +714,7 @@ class IccScannerApp extends StatelessWidget {
         visualDensity: VisualDensity.adaptivePlatformDensity,
       ),
       home: const _AuthGate(),
+      builder: (context, child) => AppLockGate(child: child ?? const SizedBox.shrink()),
     );
   }
 }
@@ -5092,7 +5096,18 @@ class _SettingsPageState extends State<SettingsPage> {
   bool _ok = true;
 
   @override
+  void initState() {
+    super.initState();
+    appLock.addListener(_appLockChanged);
+  }
+
+  void _appLockChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    appLock.removeListener(_appLockChanged);
     _current.dispose();
     _next.dispose();
     _confirm.dispose();
@@ -5138,6 +5153,103 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
+  // ---------------------------------------------------------------- app lock --
+  Future<String?> _askPin(String title, {bool confirm = false}) async {
+    final a = TextEditingController();
+    final b = TextEditingController();
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: a,
+              autofocus: true,
+              obscureText: true,
+              keyboardType: TextInputType.number,
+              maxLength: 6,
+              decoration: const InputDecoration(labelText: 'PIN (4–6 digits)', counterText: ''),
+            ),
+            if (confirm)
+              TextField(
+                controller: b,
+                obscureText: true,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: const InputDecoration(labelText: 'Repeat PIN', counterText: ''),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, confirm ? '${a.text}\n${b.text}' : a.text), child: const Text('OK')),
+        ],
+      ),
+    );
+    a.dispose();
+    b.dispose();
+    return res;
+  }
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _toggleAppLock(bool on) async {
+    if (on) {
+      if (!appLock.pinIsSet) {
+        final v = await _askPin('Set app PIN', confirm: true);
+        if (v == null) return;
+        final parts = v.split('\n');
+        final err = await appLock.setPin(parts[0].trim(), parts[1].trim());
+        if (err != null) {
+          _say(err);
+          return;
+        }
+      }
+      await appLock.setEnabled(true);
+      _say('PIN lock is on.');
+    } else {
+      final pin = await _askPin('Enter your PIN to turn off app lock');
+      if (pin == null) return;
+      if (!await appLock.unlockWithPin(pin.trim())) {
+        _say('Wrong PIN — app lock is still on.');
+        return;
+      }
+      await appLock.setEnabled(false);
+      _say('PIN lock is off.');
+    }
+  }
+
+  Future<void> _changeAppPin() async {
+    final old = await _askPin('Current PIN');
+    if (old == null) return;
+    final v = await _askPin('New PIN', confirm: true);
+    if (v == null) return;
+    final parts = v.split('\n');
+    final err = await appLock.setPin(parts[0].trim(), parts[1].trim(), oldPin: old.trim());
+    _say(err ?? 'PIN changed.');
+  }
+
+  Future<void> _toggleBiometric(bool on) async {
+    if (on) {
+      final ok = await appLock.deviceSupportsBiometric();
+      if (!ok) {
+        _say('This phone has no fingerprint or face unlock set up.');
+        return;
+      }
+    }
+    await appLock.setBiometric(on);
+  }
+
+  Future<void> _checkUpdate() async {
+    final wants = await showUpdateCheckDialog(context);
+    if (!mounted || !wants) return;
+    await runUpdateAfterCheck(context);
+  }
   @override
   Widget build(BuildContext context) {
     final messenger = ScaffoldMessenger.of(context);
@@ -5242,6 +5354,84 @@ class _SettingsPageState extends State<SettingsPage> {
                 const SnackBar(content: Text('Sync finished')),
               );
             },
+          ),
+          const SizedBox(height: 18),
+          const Text('APP UPDATE',
+              style: TextStyle(
+                  fontSize: 11,
+                  letterSpacing: .6,
+                  fontWeight: FontWeight.w700,
+                  color: AppConfig.muted)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+                color: Colors.white, borderRadius: BorderRadius.circular(12)),
+            child: ListTile(
+              leading: const Icon(Icons.system_update_alt),
+              title: const Text('Check for updates'),
+              subtitle: const Text(
+                  'Compare the installed version with the latest GitHub release'),
+              onTap: _checkUpdate,
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text('APP LOCK',
+              style: TextStyle(
+                  fontSize: 11,
+                  letterSpacing: .6,
+                  fontWeight: FontWeight.w700,
+                  color: AppConfig.muted)),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            decoration: BoxDecoration(
+                color: Colors.white, borderRadius: BorderRadius.circular(12)),
+            child: Column(children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.lock_outline),
+                title: const Text('PIN lock'),
+                subtitle: const Text('Ask for a PIN when opening the app'),
+                value: appLock.enabled,
+                onChanged: _busy ? null : _toggleAppLock,
+              ),
+              if (appLock.enabled) ...[
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.password),
+                  title: const Text('Change PIN'),
+                  onTap: _changeAppPin,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.timer_outlined),
+                  title: const Text('Lock after'),
+                  trailing: DropdownButton<int>(
+                    value: appLock.delayMinutes,
+                    underline: const SizedBox.shrink(),
+                    items: appLockDelayChoices
+                        .map((m) => DropdownMenuItem<int>(
+                              value: m,
+                              child: Text(appLockDelayLabel(m)),
+                            ))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) appLock.setDelay(v);
+                    },
+                  ),
+                ),
+                SwitchListTile(
+                  secondary: const Icon(Icons.fingerprint),
+                  title: const Text('Unlock with fingerprint / face'),
+                  value: appLock.biometricEnabled,
+                  onChanged: _toggleBiometric,
+                ),
+                ListTile(
+                  leading: const Icon(Icons.lock),
+                  title: const Text('Lock now'),
+                  onTap: () => appLock.lockNow(),
+                ),
+              ],
+            ]),
           ),
         ],
       ),

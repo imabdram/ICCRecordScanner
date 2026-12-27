@@ -4,6 +4,11 @@ import 'dart:async';
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'dart:io';
+import 'package:crypto/crypto.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Information about a GitHub release.
 class ReleaseInfo {
@@ -178,6 +183,9 @@ class UpdateCheckResultModel {
 /// Compares two semver versions (major.minor.patch).
 /// Missing patch defaults to 0; e.g. '1.4' is treated as '1.4.0'.
 /// Returns -1, 0, or 1.
+ReleaseInfo? _lastLatest;
+String? _lastHtmlUrl;
+
 int _compareVersions(String? a, String? b) {
   final aVal = int.tryParse(a ?? '');
   final bVal = int.tryParse(b ?? '');
@@ -300,6 +308,8 @@ Future<UpdateCheckResultModel> checkForUpdates() async {
   }
 
   // If no release found with APK
+  _lastLatest = latest;
+  _lastHtmlUrl = latest?.htmlUrl;
   if (latest == null) {
     return UpdateCheckResultModel.versionUnknown(
       installedVersion: installedVersion,
@@ -473,4 +483,191 @@ Future<bool> showUpdateCheckDialog(BuildContext context) async {
   );
 
   return result ?? false;
+}
+// ---------------------------------------------------------------------------
+// Download & install (called from Settings after showUpdateCheckDialog returns
+// true for "Download update", or opens the release page when the tag is odd).
+// ---------------------------------------------------------------------------
+Future<void> runUpdateAfterCheck(BuildContext context) async {
+  final release = _lastLatest;
+  if (release == null) {
+    final url = _lastHtmlUrl;
+    if (url != null && url.isNotEmpty) {
+      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    }
+    return;
+  }
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _UpdateDownloadDialog(release: release),
+  );
+}
+
+class _UpdateDownloadDialog extends StatefulWidget {
+  const _UpdateDownloadDialog({required this.release});
+  final ReleaseInfo release;
+
+  @override
+  State<_UpdateDownloadDialog> createState() => _UpdateDownloadDialogState();
+}
+
+class _UpdateDownloadDialogState extends State<_UpdateDownloadDialog> {
+  http.Client? _client;
+  File? _file;
+  double? _progress; // 0..1, null while total is unknown
+  String _status = 'Starting download…';
+  String? _error;
+  bool _done = false;
+  bool _installing = false;
+  bool _cancelled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _download();
+  }
+
+  @override
+  void dispose() {
+    _cancelled = true;
+    _client?.close();
+    super.dispose();
+  }
+
+  Future<void> _download() async {
+    setState(() {
+      _error = null;
+      _done = false;
+      _status = 'Starting download…';
+      _progress = null;
+    });
+    final client = http.Client();
+    _client = client;
+    try {
+      final request = http.Request('GET', Uri.parse(widget.release.apkUrl));
+      final response = await client.send(request);
+      if (response.statusCode != 200) {
+        throw Exception('GitHub could not send the APK (HTTP ${response.statusCode}).');
+      }
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/SIM-Registry-${widget.release.versionWithoutV}.apk');
+      if (await file.exists()) await file.delete();
+      final sink = file.openWrite();
+      var received = 0;
+      final total = response.contentLength ?? widget.release.apkSize;
+      try {
+        await for (final chunk in response.stream) {
+          if (_cancelled) break;
+          sink.add(chunk);
+          received += chunk.length;
+          if (mounted && total != null && total > 0) {
+            setState(() {
+              _progress = received / total;
+              _status = '${(_progress! * 100).toStringAsFixed(0)}% · '
+                  '${(received / 1048576).toStringAsFixed(1)} of ${(total / 1048576).toStringAsFixed(1)} MB';
+            });
+          }
+        }
+      } finally {
+        await sink.flush();
+        await sink.close();
+      }
+      if (_cancelled) return;
+      if (total != null && total > 0 && received != total) {
+        await file.delete();
+        throw Exception('The download stopped early ($received of $total bytes). Try again.');
+      }
+      final expected = widget.release.apkDigest;
+      if (expected != null && expected.startsWith('sha256:')) {
+        _status = 'Checking the file…';
+        if (mounted) setState(() {});
+        final digest = await sha256.bind(file.openRead()).first;
+        if (digest.toString() != expected.substring(7)) {
+          await file.delete();
+          throw Exception('The download was damaged. Try again.');
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _file = file;
+        _done = true;
+        _progress = 1;
+        _status = 'Downloaded · ${(received / 1048576).toStringAsFixed(1)} MB';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _status = 'Download failed';
+      });
+    }
+  }
+
+  Future<void> _install() async {
+    final file = _file;
+    if (file == null || _installing) return;
+    setState(() {
+      _installing = true;
+      _error = null;
+    });
+    try {
+      final result = await OpenFilex.open(file.path, type: 'application/vnd.android.package-archive');
+      if (!mounted) return;
+      if (result.type != ResultType.done) {
+        setState(() => _error =
+            'The phone did not open the installer (${result.type.name}). '
+            'Allow "Install unknown apps" for SIM Registry in Android Settings, then tap Install update again.');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _error = 'Could not open the installer: ${e.toString()}');
+    } finally {
+      if (mounted) setState(() => _installing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Install ${widget.release.tagName}'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!_done && _error == null) ...[
+              LinearProgressIndicator(value: _progress),
+              const SizedBox(height: 10),
+            ],
+            Text(_status, style: const TextStyle(fontSize: 12.5)),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!, style: const TextStyle(color: Color(0xFFD93025), fontSize: 12.5)),
+            ],
+            if (_done) ...[
+              const SizedBox(height: 10),
+              const Text(
+                'Tap "Install update" and confirm on the Android screen. '
+                'The app may restart. If Android asks, allow installing unknown apps for SIM Registry.',
+                style: TextStyle(fontSize: 12),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(_done || _error != null ? 'Close' : 'Cancel'),
+        ),
+        if (_error != null && _file == null)
+          FilledButton(onPressed: _download, child: const Text('Try again')),
+        if (_done)
+          FilledButton(
+            onPressed: _installing ? null : _install,
+            child: Text(_installing ? 'Opening installer…' : 'Install update'),
+          ),
+      ],
+    );
+  }
 }
