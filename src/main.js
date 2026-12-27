@@ -18,6 +18,32 @@ import { renderRequests } from './views/requests.js';
 import { renderReports } from './views/reports.js';
 import { renderSettings } from './views/settings.js';
 
+
+// ---- hover prefetch --------------------------------------------------------
+// Resting the pointer over a sidebar item starts its read requests; the short
+// read cache in supabase.js then makes the click feel instant.
+const PREFETCH = {
+  dashboard: ['fetchRepCounts', 'fetchTree', 'fetchPendingCardRequests', 'fetchStockUnassigned', 'fetchRepStockStats'],
+  records: ['fetchScans', 'fetchScanMismatches', 'fetchScanAssignments', 'fetchRepSimReport'],
+  users: ['fetchUsers', 'fetchTree'],
+  inventory: ['fetchStockByRep', 'fetchStockByOutlet', 'fetchStockUnassigned', 'fetchStockAssignments', 'fetchWrittenOff', 'fetchUsers', 'fetchRepStockStats'],
+  requests: ['fetchPendingCardRequests', 'fetchCardRequests'],
+  reports: ['fetchRepSimReport', 'fetchOutletOverview', 'fetchWrittenOff'],
+  outlets: ['fetchOutletOverview', 'fetchRepSimReport'],
+  audit: ['fetchDeletions'],
+  settings: ['fetchTree', 'fetchStockBackups'],
+};
+let dataModule = null;
+function prefetchView(id) {
+  const names = PREFETCH[id];
+  if (!names) return;
+  dataModule ??= import('./data.js');
+  dataModule.then((mod) => {
+    for (const name of names) {
+      try { Promise.resolve(mod[name]?.()).catch(() => {}); } catch (_) { /* prefetch never breaks the page */ }
+    }
+  }).catch(() => {});
+}
 const root = $('#app');
 // ---- theme (light / dark), remembered per browser -------------------------
 const THEME_KEY = 'sim-registry-theme';
@@ -258,7 +284,7 @@ async function boot() {
       ...visibleNav.filter((n) => !n.hidden).map((n) =>
         h(
           'button',
-          { dataset: { view: n.id }, onclick: () => go(n.id) },
+          { dataset: { view: n.id }, onclick: () => go(n.id), onmouseenter: () => prefetchView(n.id), onfocus: () => prefetchView(n.id) },
           icon(n.icon, 18),
           n.label,
           n.id === 'inventory' && profile.role === 'admin' && pendingRequests

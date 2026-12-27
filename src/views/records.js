@@ -20,10 +20,11 @@ export async function renderRecords(root, { profile, go }) {
   mount(root, h('div', {}, skeletonPanel(6)));
 
   try {
-    const [scans, mismatchRows, assignmentRows] = await Promise.all([
+    const [scans, mismatchRows, assignmentRows, simsRows] = await Promise.all([
     fetchScans(1000),
     fetchScanMismatches().catch(() => []),
     fetchScanAssignments().catch(() => []),
+    fetchRepSimReport().catch(() => []),
   ]);
   const mismatches = new Map(mismatchRows.map((m) => [m.scan_id, m]));
   const assignments = new Map(assignmentRows.map((a) => [a.scan_id, a]));
@@ -294,12 +295,7 @@ export async function renderRecords(root, { profile, go }) {
     // Two views of the same page: the scan records themselves, and the per-rep
     // count of SIM cards opened. The rep table used to live on Regional Outlets;
     // it belongs here, next to the records it summarises.
-    let sims = [];
-    try {
-      sims = await fetchRepSimReport();
-    } catch (_) {
-      sims = [];
-    }
+    const sims = simsRows;
 
     const recordsPanel = h('div', {},
       h(

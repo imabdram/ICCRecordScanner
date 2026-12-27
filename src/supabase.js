@@ -25,6 +25,55 @@ export { emailFor, usernameFrom, isConfigured };
 
 let client = null;
 
+// ---- short-lived read cache ------------------------------------------------
+// Every page click used to wait on 1-7 fresh PostgREST round trips. GET calls to
+// /rest/v1/ are now reused for a few seconds (and identical in-flight calls are
+// shared), so switching between pages is instant. Any write (non-GET) clears the
+// cache immediately; RLS is unchanged because the cache lives per signed-in token
+// in this tab only. It is memory only — reload = completely fresh.
+const READ_CACHE_TTL = 12000;
+const readCache = new Map();
+const nativeFetch = globalThis.fetch.bind(globalThis);
+
+function headerValue(headers, name) {
+  if (!headers) return '';
+  if (typeof headers.get === 'function') return headers.get(name) || '';
+  if (Array.isArray(headers)) {
+    const hit = headers.find(([k]) => String(k).toLowerCase() === name.toLowerCase());
+    return hit ? hit[1] : '';
+  }
+  const key = Object.keys(headers).find((k) => k.toLowerCase() === name.toLowerCase());
+  return key ? headers[key] : '';
+}
+
+async function cachedRestFetch(input, init) {
+  const url = typeof input === 'string' ? input : (input && input.url) || '';
+  if (!url.includes('/rest/v1/')) return nativeFetch(input, init);
+  const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+  if (method !== 'GET') {
+    readCache.clear(); // a write may change anything: next read is fresh
+    return nativeFetch(input, init);
+  }
+  const key = url + '|' + headerValue(init && init.headers, 'authorization');
+  const now = Date.now();
+  const hit = readCache.get(key);
+  if (hit && now - hit.at < READ_CACHE_TTL) {
+    const res = await hit.promise;
+    return res.clone();
+  }
+  const promise = nativeFetch(input, init)
+    .then((res) => {
+      if (!res.ok) readCache.delete(key);
+      return res;
+    })
+    .catch((err) => {
+      readCache.delete(key);
+      throw err;
+    });
+  readCache.set(key, { at: now, promise });
+  const res = await promise;
+  return res.clone();
+}
 export function supabase() {
   if (!isConfigured) {
     throw new Error(
@@ -34,6 +83,7 @@ export function supabase() {
   }
   if (!client) {
     client = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+      global: { fetch: cachedRestFetch },
       auth: {
         persistSession: true,
         autoRefreshToken: true,
