@@ -2578,3 +2578,31 @@ td .cell-phone, .cell-phone { color: var(--muted); font-size: 13px; font-weight:
 @media (max-width: 700px) {
   .list-head .outlet-select { flex: 1 1 100%; max-width: none; width: 100%; }
 }
+
+/* --- Dashboard (role-based rebuild, 2026-12-27) ------------------------ */
+.dash-page { display: flex; flex-direction: column; gap: 16px; }
+.dash-page .page-head { margin-bottom: 0; }
+.dash-page .panel { margin-bottom: 0; }
+.dash-facts { margin-bottom: 0; }
+.dash-grid2 { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+.dash-grid2 > .panel { margin-bottom: 0; }
+.dash-grid2 > div > .panel + .panel { margin-top: 16px; }
+.attention-list { display: flex; flex-direction: column; gap: 2px; }
+.attention-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.attention-row:last-child { border-bottom: 0; }
+.attention-dot { width: 8px; height: 8px; border-radius: 50%; background: #d97706; flex: none; }
+.attention-dot.hot { background: var(--brand); }
+.attention-dot.muted { background: var(--muted); }
+.attention-text { font-size: 13px; color: var(--ink-2); flex: 1; min-width: 0; }
+.attention-count { font-size: 15px; font-weight: 650; color: var(--ink); min-width: 22px; text-align: right; }
+.attention-none { padding: 4px 0; }
+.dash-page .panel-head .btn.ghost.sm { color: var(--muted); }
+.dash-page .panel-head .btn.ghost.sm:hover { color: var(--ink); }
+@media (max-width: 1100px) {
+  .dash-grid2 { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .attention-row { flex-wrap: wrap; }
+  .attention-text { flex: 1 1 70%; }
+  .attention-row .btn { width: 100%; }
+}

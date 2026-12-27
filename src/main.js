@@ -23,7 +23,7 @@ import { renderSettings } from './views/settings.js';
 // Resting the pointer over a sidebar item starts its read requests; the short
 // read cache in supabase.js then makes the click feel instant.
 const PREFETCH = {
-  dashboard: ['fetchRepCounts', 'fetchTree', 'fetchPendingCardRequests', 'fetchStockUnassigned', 'fetchRepStockStats'],
+  dashboard: ['fetchRepCounts', 'fetchTree', 'fetchPendingCardRequests', 'fetchStockUnassigned', 'fetchRepStockStats', 'fetchOutletPool'],
   records: ['fetchScans', 'fetchScanMismatches', 'fetchScanAssignments', 'fetchRepSimReport'],
   users: ['fetchUsers', 'fetchTree'],
   inventory: ['fetchStockByRep', 'fetchStockByOutlet', 'fetchStockUnassigned', 'fetchStockAssignments', 'fetchWrittenOff', 'fetchUsers', 'fetchRepStockStats'],
