@@ -3,7 +3,7 @@ import {
   fetchAvailableStock,
   fetchRepStockHistory,
   fetchRepStockStats,
-  fetchAssignableSalesReps,
+  fetchUsers,
   fetchRepHeldCards,
   fetchRepRequests,
   issueStockByIdentifiers,
@@ -462,10 +462,14 @@ export async function assignPanel({ profile, onChanged }) {
       // One source for the table AND the cards: the same scoped stock stats view.
       // It includes the Counter Manager's own cards (and team leaders a supervisor
       // oversees), so the rows add up exactly to the six card totals above.
-      const stats = await fetchRepStockStats();
+      const [stats, people] = await Promise.all([
+        fetchRepStockStats(),
+        fetchUsers().catch(() => []),
+      ]);
+      const phoneById = new Map((people ?? []).map((u) => [u.id, u.phone ?? '']));
       reps = stats
         .filter((r) => r.active !== false)
-        .map((r) => ({ ...r, ...inventorySummaryFromRow(r) }));
+        .map((r) => ({ ...r, phone: phoneById.get(r.user_id) ?? '', ...inventorySummaryFromRow(r) }));
     } catch (error) {
       status.replaceChildren(banner('error', schemaHint(error, 'scripts/schema_v31_active_reps.sql')));
       reps = [];
@@ -483,6 +487,7 @@ export async function assignPanel({ profile, onChanged }) {
             r.full_name,
             r.username,
             r.outlet_name,
+            r.phone,
             r.role === 'team_leader' ? 'counter manager' : 'sales rep',
           ].some((value) => String(value ?? '').toLowerCase().includes(q)),
         )
@@ -505,7 +510,12 @@ export async function assignPanel({ profile, onChanged }) {
               h(
                 'div',
                 {},
-                h('span', { class: 'cell-strong' }, (r.full_name || r.username) + (r.user_id === profile.user_id ? ' (you)' : '')),
+                h(
+                  'div',
+                  { class: 'person-line' },
+                  h('span', { class: 'cell-strong' }, (r.full_name || r.username) + (r.user_id === profile.user_id ? ' (you)' : '')),
+                  r.phone ? h('span', { class: 'cell-phone' }, ' · ' + r.phone) : null,
+                ),
                 h(
                   'div',
                   { class: 'cell-sub' },

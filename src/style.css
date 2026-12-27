@@ -2565,3 +2565,7 @@ html[data-theme="dark"] .list-head .hint { color: var(--muted); }
   .list-head .list-search { flex: 1 1 100%; margin-left: 0; max-width: none; }
   .list-head .list-head-action { margin-left: 0; }
 }
+
+/* Inventory people: phone number after the name */
+.person-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 2px; }
+.cell-phone { color: var(--muted); font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
