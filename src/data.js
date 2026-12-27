@@ -93,7 +93,7 @@ export async function fetchScans(limit = 200) {
  *
  * Written by the scans_audit_delete trigger. Read-only by design: there is no
  * insert/update/delete policy, so nobody can rewrite history through the API.
- * RLS: admin anywhere, supervisor their zone, team leader their outlet.
+ * RLS: admin anywhere, supervisor their zone, counter manager their outlet.
  */
 export async function fetchDeletions(limit = 300) {
   return (
@@ -113,7 +113,7 @@ export async function fetchDeletions(limit = 300) {
  * Deletes a scan.
  *
  * Who may is enforced by the `scans_delete` policy: admin anywhere, supervisor
- * in their zone, team leader in their outlet. A sales rep cannot delete at all,
+ * in their zone, counter manager in their outlet. A sales rep cannot delete at all,
  * including their own rows -- history is the office's to remove.
  */
 export async function deleteScan(scanId, reason = null) {
@@ -128,8 +128,8 @@ export async function deleteScan(scanId, reason = null) {
 }
 
 /**
- * Assigns a user's profile fields (name, phone, role, outlet, team leader).
- * Admin, supervisor or team leader only — enforced by RLS and by the
+ * Assigns a user's profile fields (name, phone, role, outlet, counter manager).
+ * Admin, supervisor or counter manager only — enforced by RLS and by the
  * `users_guard_privileges` trigger, which blocks self-escalation.
  *
  * Note: `active` is NOT set here. Disabling must also ban the auth login, which
@@ -153,7 +153,7 @@ export function summarise(rows) {
 /**
  * Every outlet the caller may see, with its people.
  * RLS on the view's base tables decides the scope: a region supervisor gets
- * every outlet in their region, a team leader only their own.
+ * every outlet in their region, a counter manager only their own.
  */
 export async function fetchOutletOverview() {
   return (
@@ -320,7 +320,7 @@ export async function fetchStockRequestItems(requestId) {
   );
 }
 
-/** Submit a request (team leader only). Returns the request reference. */
+/** Submit a request (counter manager only). Returns the request reference. */
 export async function submitStockRequest(note, items) {
   const { data, error } = await supabase().rpc('submit_stock_request', {
     p_note: note,

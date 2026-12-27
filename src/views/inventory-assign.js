@@ -351,7 +351,7 @@ export function openRepDetail({ rep, onChanged }) {
             }
             button.disabled = true;
             try {
-              const out = await returnAllFrom(rep.user_id, 'returned to leader');
+              const out = await returnAllFrom(rep.user_id, 'returned to counter manager');
               button.replaceWith(
                 banner(
                   'ok',
@@ -491,7 +491,7 @@ export async function assignPanel({ profile, onChanged }) {
                 h(
                   'div',
                   { class: 'cell-sub' },
-                  r.role === 'team_leader' ? 'team leader' : 'sales rep',
+                  r.role === 'team_leader' ? 'counter manager' : 'sales rep',
                 ),
               ),
           },

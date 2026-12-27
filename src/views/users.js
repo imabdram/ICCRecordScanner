@@ -19,7 +19,7 @@ import { fetchTree, fetchUsers, updateUser } from '../data.js';
  * Only admins and supervisors may write here — enforced by RLS, not just the UI.
  */
 export async function renderUsers(root, { profile }) {
-  // A team leader manages their own outlet's accounts (rep creation is locked
+  // A counter manager manages their own outlet's accounts (rep creation is locked
   // to themselves and their own outlet by RLS); a supervisor covers their zone;
   // an admin covers everything.
   const isTeamLeader = profile.role === 'team_leader';
@@ -28,7 +28,7 @@ export async function renderUsers(root, { profile }) {
 
   try {
     const [users, tree] = await Promise.all([fetchUsers(), fetchTree()]);
-    // Mutable copy so the edit dialog always offers the current team leaders.
+    // Mutable copy so the edit dialog always offers the current counter managers.
     let listUsers = () => users;
     const outletName = (id) => tree.outlets.find((o) => o.id === id)?.name ?? '—';
     const userName = (id) => users.find((u) => u.id === id)?.full_name ?? '—';
@@ -55,7 +55,7 @@ export async function renderUsers(root, { profile }) {
       h('option', { value: '' }, 'All roles'),
       h('option', { value: 'admin' }, 'Administrator'),
       h('option', { value: 'supervisor' }, 'Supervisor'),
-      h('option', { value: 'team_leader' }, 'Team Leader'),
+      h('option', { value: 'team_leader' }, 'Counter Manager'),
       h('option', { value: 'sales_rep' }, 'Sales Rep'),
     );
     const statusFilter = h(
@@ -118,7 +118,7 @@ export async function renderUsers(root, { profile }) {
             { label: 'Phone', value: (u) => (u.phone ? String(u.phone) : h('span', { class: 'cell-sub' }, '—')) },
             { label: 'Role', value: (u) => rolePill(u.role) },
             { label: 'Outlet', value: (u) => outletName(u.outlet_id) },
-            { label: 'Team leader', value: (u) => (u.team_leader_id ? userName(u.team_leader_id) : h('span', { class: 'cell-sub' }, '—')) },
+            { label: 'Counter Manager', value: (u) => (u.team_leader_id ? userName(u.team_leader_id) : h('span', { class: 'cell-sub' }, '—')) },
             {
               label: 'Status',
               value: (u) => {
@@ -271,7 +271,7 @@ export async function renderUsers(root, { profile }) {
  * What is editable depends on the viewer:
  *   admin       everything, including role and outlet
  *   supervisor  their zone's people, including role and outlet
- *   team leader their own outlet's reps; the outlet is fixed and the team
+ *   counter manager their own outlet's reps; the outlet is fixed and the team
  *               leader is pinned to themselves (RLS enforces the same rule)
  *
  * The email is the sign-in identity and is shown read-only. The password is
@@ -283,10 +283,10 @@ function openEditUser(user, { tree, users, viewer, onSaved }) {
   const name = user.full_name || user.username;
   const isAdmin = viewer.role === 'admin';
   const isLeader = viewer.role === 'team_leader';
-  // A team leader manages reps of their own outlet; everything is fixed.
+  // A counter manager manages reps of their own outlet; everything is fixed.
   const locked = isLeader;
   // Only admins and supervisors may change someone's role, and only they may
-  // re-assign the outlet (a team leader's reps stay in their outlet).
+  // re-assign the outlet (a counter manager's reps stay in their outlet).
   const canSetRole = isAdmin || viewer.role === 'supervisor';
 
   const fullName = h('input', { type: 'text', required: true, value: user.full_name ?? '', placeholder: 'Full name' });
@@ -298,13 +298,13 @@ function openEditUser(user, { tree, users, viewer, onSaved }) {
     viewer.role === 'admin'
       ? [
           ['sales_rep', 'Sales Rep'],
-          ['team_leader', 'Team Leader'],
+          ['team_leader', 'Counter Manager'],
           ['supervisor', 'Supervisor'],
           ['admin', 'Administrator'],
         ]
       : [
           ['sales_rep', 'Sales Rep'],
-          ['team_leader', 'Team Leader'],
+          ['team_leader', 'Counter Manager'],
         ];
 
   // If the row's current role is above what this viewer may grant (for example a
@@ -462,7 +462,7 @@ function openEditUser(user, { tree, users, viewer, onSaved }) {
         field('Phone', phone, 'Optional'),
         field('Username', h('input', { type: 'text', value: user.username, disabled: true }), 'Sign-in identity, cannot be changed here'),
         field('Role', role, canSetRole ? 'Determines what they can see' : 'Only an admin or supervisor can change this'),
-        field('Team leader', leader, locked ? 'Fixed: you manage this rep' : 'For sales reps'),
+        field('Counter Manager', leader, locked ? 'Fixed: you manage this rep' : 'For sales reps'),
       ),
       picker.el,
       h(
@@ -594,8 +594,8 @@ function scopeFieldsByRole(role, picker) {
 }
 
 function openCreateUser({ tree, users, viewer, onDone }) {
-  // A team leader creates sales reps who work under them, in their own outlet,
-  // with themselves as team leader by default. Everything else is fixed.
+  // A counter manager creates sales reps who work under them, in their own outlet,
+  // with themselves as counter manager by default. Everything else is fixed.
   const asLeader = viewer.role === 'team_leader';
 
   const fullName = h('input', { type: 'text', required: true, placeholder: 'e.g. Ali Abdi', autocomplete: 'off' });
@@ -615,14 +615,14 @@ function openCreateUser({ tree, users, viewer, onDone }) {
     viewer.role === 'admin'
       ? [
           ['sales_rep', 'Sales Rep'],
-          ['team_leader', 'Team Leader'],
+          ['team_leader', 'Counter Manager'],
           ['supervisor', 'Supervisor'],
           ['admin', 'Administrator'],
         ]
       : viewer.role === 'supervisor'
         ? [
             ['sales_rep', 'Sales Rep'],
-            ['team_leader', 'Team Leader'],
+            ['team_leader', 'Counter Manager'],
           ]
         : [['sales_rep', 'Sales Rep']];
 
@@ -644,7 +644,7 @@ function openCreateUser({ tree, users, viewer, onDone }) {
   });
   scopeFieldsByRole(role, picker);
 
-  // Offer only the team leaders of the chosen outlet: picking an outlet first is
+  // Offer only the counter managers of the chosen outlet: picking an outlet first is
   // the natural order, and it stops a rep being filed under a leader in another
   // branch.
   const fillLeaders = () => {
@@ -679,11 +679,11 @@ function openCreateUser({ tree, users, viewer, onDone }) {
           event.preventDefault();
           submit.disabled = true;
           status.replaceChildren(h('p', { class: 'muted' }, 'Creating account…'));
-          // A sales rep works under a team leader; without one, assignment and
+          // A sales rep works under a counter manager; without one, assignment and
           // reporting break, so refuse here rather than store an orphan.
           if (role.value === 'sales_rep' && !leader.value) {
             status.replaceChildren(
-              banner('error', 'Choose the team leader this sales rep works under.'),
+              banner('error', 'Choose the counter manager this sales rep works under.'),
             );
             submit.disabled = false;
             return;
@@ -728,7 +728,7 @@ function openCreateUser({ tree, users, viewer, onDone }) {
         field('Password', password, 'Give this to the user'),
         field('Phone', phone, 'Optional'),
         field('Role', role, 'Determines what they can see'),
-        field('Team leader', leader, 'For sales reps'),
+        field('Counter Manager', leader, 'For sales reps'),
       ),
       picker.el,
       h(

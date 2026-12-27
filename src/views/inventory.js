@@ -81,7 +81,7 @@ export async function renderInventory(root, { profile }) {
   const canIssue = ['admin', 'supervisor', 'team_leader'].includes(profile.role);
   const canResolveReturns = canIssue;
   const canRequest = profile.role === 'team_leader';
-  // Requests are paused: a team leader receives stock himself for now. Flip this
+  // Requests are paused: a counter manager receives stock himself for now. Flip this
   // back to true to restore the approve-before-stock workflow.
   const STOCK_REQUESTS_ENABLED = false;
 
@@ -281,7 +281,7 @@ export async function renderInventory(root, { profile }) {
   async function loadOutletPool() {
     if (!canIssue) return;
     try {
-      // my_outlet_pool: team leader = his outlet, supervisor = his region.
+      // my_outlet_pool: counter manager = his outlet, supervisor = his region.
       // For admin outlet_stock_list gives the total across every outlet.
       outletPool =
         profile.role === 'admin'
@@ -303,7 +303,7 @@ export async function renderInventory(root, { profile }) {
       }),
     );
     // Outlet stock is a box in the same row, before Assigned: cards not given to
-    // any rep yet (team leader: his outlet, supervisor: region, admin: all).
+    // any rep yet (counter manager: his outlet, supervisor: region, admin: all).
     if (canIssue) {
       const where =
         profile.role === 'admin' ? 'all outlets' : profile.role === 'supervisor' ? 'your region' : 'your outlet';
@@ -571,7 +571,7 @@ export async function renderInventory(root, { profile }) {
             {
               label: 'Action',
               value: (r) => {
-                if (!canResolveReturns) return h('span', { class: 'hint' }, 'Waiting for a leader');
+                if (!canResolveReturns) return h('span', { class: 'hint' }, 'Waiting for a counter manager');
                 const identifier = keyOf(r);
                 return h(
                   'div',
@@ -645,7 +645,7 @@ export async function renderInventory(root, { profile }) {
     return table(
       [
         { label: 'When', value: (r) => new Date(r.created_at).toLocaleString() },
-        { label: 'Team leader', value: (r) => r.team_leader_name ?? '—' },
+        { label: 'Counter Manager', value: (r) => r.team_leader_name ?? '—' },
         { label: 'Employee', value: (r) => h('span', { class: 'cell-strong' }, r.employee_name ?? '—') },
         { label: 'ICCID', value: (r) => r.iccid ?? '—' },
         { label: 'IMSI', value: (r) => r.imsi ?? '—' },
@@ -798,7 +798,7 @@ export async function renderInventory(root, { profile }) {
         h(
           'option',
           { value: u.id },
-          `${u.full_name || u.username} · ${u.role === 'sales_rep' ? 'rep' : 'team leader'}`,
+          `${u.full_name || u.username} · ${u.role === 'sales_rep' ? 'rep' : 'counter manager'}`,
         ),
       ),
     );

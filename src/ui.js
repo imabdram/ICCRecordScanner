@@ -117,7 +117,7 @@ export function fmtTime(value) {
 }
 
 export const roleName = (role) =>
-  ({ admin: 'Administrator', supervisor: 'Supervisor', team_leader: 'Team Leader', sales_rep: 'Sales Rep' })[role] ?? role;
+  ({ admin: 'Administrator', supervisor: 'Supervisor', team_leader: 'Counter Manager', sales_rep: 'Sales Rep' })[role] ?? role;
 
 export function initials(name, email = '') {
   const source = (name || email || '?').trim();

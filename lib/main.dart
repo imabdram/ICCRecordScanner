@@ -533,7 +533,7 @@ class SyncService {
 
   /// Downloads the records this user may see and merges them into SQLite.
   ///
-  /// RLS decides the scope: a sales rep gets their own scans, a team leader
+  /// RLS decides the scope: a sales rep gets their own scans, a counter manager
   /// their outlet, a supervisor their zone. Returns how many rows were read.
   Future<int> pullNow({int limit = 500}) async {
     final client = Supabase.instance.client;
@@ -615,7 +615,7 @@ class Profile {
   String get roleLabel => switch (role) {
         'admin' => 'Administrator',
         'supervisor' => 'Supervisor',
-        'team_leader' => 'Team Leader',
+        'team_leader' => 'Counter Manager',
         _ => 'Sales Rep',
       };
 
@@ -920,7 +920,7 @@ class _LoginPageState extends State<LoginPage> {
             ),
             const SizedBox(height: 18),
             const Center(
-              child: Text('Accounts are created by your team leader.',
+              child: Text('Accounts are created by your counter manager.',
                   style: TextStyle(color: AppConfig.muted, fontSize: 12)),
             ),
           ],
@@ -1261,7 +1261,7 @@ class _AppDrawer extends StatelessWidget {
                   row('Zone', profile.zoneName),
                   row('Region', profile.regionName),
                   row('Outlet', profile.outletName),
-                  row('Team leader', profile.teamLeaderName),
+                  row('Counter Manager', profile.teamLeaderName),
                 ]),
               ),
             ),
@@ -1507,7 +1507,7 @@ class StockService {
   }
 
   /// The five metrics for the caller's scope, computed on the server:
-  /// rep = own cards, team leader = outlet, supervisor = region, admin = all.
+  /// rep = own cards, counter manager = outlet, supervisor = region, admin = all.
   Future<StockSummary> scopeSummary() async {
     final client = Supabase.instance.client;
     if (client.auth.currentSession == null) return StockSummary.empty;
@@ -1571,7 +1571,7 @@ class StockService {
     }
   }
 
-  /// Asks his team leader for cards. kind = 'wait' (order) or 'scan' (approve).
+  /// Asks his counter manager for cards. kind = 'wait' (order) or 'scan' (approve).
   Future<void> requestCards(String kind, int quantity,
       {List<String> identifiers = const [], String? note, String? purpose}) async {
     await Supabase.instance.client.rpc('request_cards', params: {
@@ -1600,7 +1600,7 @@ class StockService {
     return (result as Map?)?.cast<String, dynamic>() ?? {};
   }
 
-  /// Asks the team leader to delete a scan (24 hour window, server enforced).
+  /// Asks the counter manager to delete a scan (24 hour window, server enforced).
   Future<void> requestScanDelete(String scanId) async {
     await Supabase.instance.client
         .rpc('request_scan_delete', params: {'p_scan_id': scanId});
@@ -1794,9 +1794,9 @@ class _ScannerTabState extends State<ScannerTab> {
               const SizedBox(height: 10),
               Text(
                 other.unknown
-                    ? 'If you continue, the scan is recorded and your team leader is asked to add the card to stock.'
+                    ? 'If you continue, the scan is recorded and your counter manager is asked to add the card to stock.'
                     : other.name.isEmpty
-                        ? 'If you continue, the scan is recorded and the card waits for your team leader to assign it to you.'
+                        ? 'If you continue, the scan is recorded and the card waits for your counter manager to assign it to you.'
                         : 'If you continue, the scan is recorded but the card stays with ${other.name}.',
                 style: const TextStyle(fontSize: 12.5, color: AppConfig.muted),
               ),
@@ -1827,7 +1827,7 @@ class _ScannerTabState extends State<ScannerTab> {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(const SnackBar(
-            content: Text('Sent to your team leader to add this card to stock'),
+            content: Text('Sent to your counter manager to add this card to stock'),
             duration: Duration(seconds: 3),
           ));
       }
@@ -3277,7 +3277,7 @@ class _MeTabState extends State<MeTab> {
             ListTile(
               leading: const Icon(Icons.add_card, color: AppConfig.brandRed),
               title: const Text('Order a new batch'),
-              subtitle: const Text('Your team leader assigns the cards'),
+              subtitle: const Text('Your counter manager assigns the cards'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.pop(sheetContext, 'order'),
             ),
@@ -3326,7 +3326,7 @@ class _MeTabState extends State<MeTab> {
                                 style: TextStyle(
                                     fontSize: 17, fontWeight: FontWeight.w700)),
                             SizedBox(height: 2),
-                            Text('Your team leader assigns them',
+                            Text('Your counter manager assigns them',
                                 style: TextStyle(
                                     fontSize: 12, color: AppConfig.muted)),
                           ],
@@ -3664,7 +3664,7 @@ class _MeTabState extends State<MeTab> {
                 _MetaLine(label: 'Zone', value: p.zoneName ?? '-'),
                 _MetaLine(label: 'Region', value: p.regionName ?? '-'),
                 _MetaLine(label: 'Outlet', value: p.outletName ?? '-'),
-                _MetaLine(label: 'Team leader', value: p.teamLeaderName ?? '-'),
+                _MetaLine(label: 'Counter Manager', value: p.teamLeaderName ?? '-'),
               ],
             ),
           ),
@@ -4062,7 +4062,7 @@ class _MeTabState extends State<MeTab> {
                       const Padding(
                         padding: EdgeInsets.only(top: 4),
                         child: Text(
-                          'Your team leader assigns these from the website',
+                          'Your counter manager assigns these from the website',
                           style: TextStyle(fontSize: 11.5, color: AppConfig.muted),
                         ),
                       ),
@@ -4892,7 +4892,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                             builder: (dialogContext) => AlertDialog(
                               title: const Text('Request deletion'),
                               content: const Text(
-                                  'Your team leader must approve. The card returns to your stock.'),
+                                  'Your counter manager must approve. The card returns to your stock.'),
                               actions: [
                                 TextButton(
                                   onPressed: () => Navigator.pop(dialogContext, false),
@@ -4912,7 +4912,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                           try {
                             await StockService.instance.requestScanDelete(rec.serverId!);
                             messenger.showSnackBar(
-                              const SnackBar(content: Text('Request sent to your team leader')),
+                              const SnackBar(content: Text('Request sent to your counter manager')),
                             );
                           } catch (error) {
                             messenger.showSnackBar(
@@ -5164,7 +5164,7 @@ class _SettingsPageState extends State<SettingsPage> {
               _MetaLine(label: 'Zone', value: p.zoneName ?? '-'),
               _MetaLine(label: 'Region', value: p.regionName ?? '-'),
               _MetaLine(label: 'Outlet', value: p.outletName ?? '-'),
-              _MetaLine(label: 'Team leader', value: p.teamLeaderName ?? '-'),
+              _MetaLine(label: 'Counter Manager', value: p.teamLeaderName ?? '-'),
             ]),
           ),
           const SizedBox(height: 18),

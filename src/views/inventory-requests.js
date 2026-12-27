@@ -1,4 +1,4 @@
-// Requests tab: team leaders submit, admins approve.
+// Requests tab: counter managers submit, admins approve.
 import { banner, h, icon, table, errorText } from '../ui.js';
 import {
   fetchStockRequestItems,
@@ -381,7 +381,7 @@ export function requestsPanel({ profile, onChanged }) {
     );
   }
 
-  // ---- submit form (team leaders only) -------------------------------------
+  // ---- submit form (counter managers only) -------------------------------------
   let form = null;
   if (canRequest) {
     const mode = h(

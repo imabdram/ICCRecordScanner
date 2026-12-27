@@ -68,7 +68,7 @@ export async function renderOutlets(root, { profile }) {
           'div',
           { class: 'cards' },
           card('Outlets', String(rows.length), { foot: 'in your region' }),
-          card('Team Leaders', String(leaders)),
+          card('Counter Managers', String(leaders)),
           card('Sales Reps', String(reps)),
           card('SIMs Today', simsToday === null ? '—' : String(simsToday), { accent: 'accent-red' }),
         ),

@@ -465,7 +465,7 @@ function checkNumbers(primary, secondary) {
  * file for:
  *   admin        anyone
  *   supervisor   their zone
- *   team leader  their outlet
+ *   counter manager  their outlet
  *   sales rep    only themselves
  *
  * That rule is enforced in Postgres (scans_insert + scans_before_write), not
@@ -591,7 +591,7 @@ async function openAddRecord({ profile, onSaved }) {
  * Removes a scan for everyone.
  *
  * The `scans_delete` policy is the real gate (admin anywhere, supervisor in
- * their zone, team leader in their outlet); this dialog exists so a misclick
+ * their zone, counter manager in their outlet); this dialog exists so a misclick
  * cannot destroy a record. A sales rep never sees the button.
  */
 function confirmDeleteScan(scan, { onDeleted }) {
@@ -669,7 +669,7 @@ function confirmDeleteScan(scan, { onDeleted }) {
  * filed, and history must stay truthful about who recorded what and where.
  *
  * Who may edit is enforced by the `scans_update` policy: admin anywhere,
- * supervisor in their zone, team leader in their outlet, a rep on their own.
+ * supervisor in their zone, counter manager in their outlet, a rep on their own.
  */
 function openEditScan(scan, { onSaved }) {
   const customer = h('input', { type: 'text', required: true, value: scan.customer_name ?? '' });

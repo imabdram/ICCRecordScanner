@@ -76,7 +76,7 @@ export function sumInventorySummaries(rows = []) {
 }
 
 /**
- * The five cards follow the role: a sales rep sees his own cards; a team leader
+ * The five cards follow the role: a sales rep sees his own cards; a counter manager
  * sees the whole outlet (every rep and himself); a supervisor the region; an admin
  * everything. The rep table below still lists each person separately.
  */

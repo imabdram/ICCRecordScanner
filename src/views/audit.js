@@ -6,7 +6,7 @@ import { fetchDeletions } from '../data.js';
  *
  * The table is written by a trigger, so this page is read-only by design —
  * there is no way to edit or delete an audit row through the API, even as admin.
- * RLS scopes it: admin everywhere, supervisor their zone, team leader their
+ * RLS scopes it: admin everywhere, supervisor their zone, counter manager their
  * outlet; a sales rep sees nothing (and has no nav entry).
  */
 export async function renderAudit(root, { profile, go }) {

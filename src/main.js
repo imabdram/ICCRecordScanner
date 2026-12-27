@@ -30,7 +30,7 @@ const NAV = [
     label: 'Regional Outlets',
     icon: 'dashboard',
     render: renderOutlets,
-    // A team leader sees one outlet anyway, so a regional roll-up is noise.
+    // A counter manager sees one outlet anyway, so a regional roll-up is noise.
     roles: ['admin', 'supervisor'],
   },
   {

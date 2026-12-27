@@ -13,7 +13,7 @@ import { INVENTORY_METRICS, inventorySummaryFor } from '../inventory-summary.js'
  * "How many SIMs has each sales rep opened?" — the console's main question.
  *
  * Counts come from `v_rep_scan_counts`; labels come from the zone tree. Both are
- * already filtered by RLS (rep: own outlet, team leader: outlet, supervisor:
+ * already filtered by RLS (rep: own outlet, counter manager: outlet, supervisor:
  * zone, admin: everything).
  */
 export async function renderDashboard(root, { profile, go }) {
@@ -68,7 +68,7 @@ export async function renderDashboard(root, { profile, go }) {
     if (profile.role === 'admin' || profile.role === 'supervisor') {
       columns.push(
         { label: 'Outlet', value: (r) => r.outlet_display },
-        { label: 'Team leader', value: (r) => (r.team_leader_name ? h('span', { class: 'cell-sub' }, r.team_leader_name) : '—') },
+        { label: 'Counter Manager', value: (r) => (r.team_leader_name ? h('span', { class: 'cell-sub' }, r.team_leader_name) : '—') },
       );
     }
     columns.push({ label: 'Status', value: (r) => pill(r.active ? 'Active' : 'Disabled', r.active ? 'ok' : 'off') });
@@ -141,7 +141,7 @@ export async function renderDashboard(root, { profile, go }) {
               accent: 'accent-green',
               foot: `of ${reps.length} in scope`,
             }),
-            card('Team leaders', leaders.length, {
+            card('Counter Managers', leaders.length, {
               accent: 'accent-amber',
               foot: `${supervisors.length} supervisor(s)`,
             }),
@@ -282,7 +282,7 @@ export async function renderDashboard(root, { profile, go }) {
           ? h(
               'div',
               { class: 'panel dashboard-team' },
-              h('h2', {}, 'Team leaders & supervisors'),
+              h('h2', {}, 'Counter Managers & supervisors'),
               table(
                 [
                   { label: 'Name', value: (r) => h('span', { class: 'cell-strong' }, r.full_name || r.username) },

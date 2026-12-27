@@ -193,7 +193,7 @@ async function scopeOf(userId: string) {
  *
  *   admin        everyone
  *   supervisor   their own zone
- *   team leader  their own outlet
+ *   counter manager  their own outlet
  *
  * Mirrors the database policies. The UI hides what a role cannot do; this is
  * the check that actually holds, because a modified client can call the
@@ -342,7 +342,7 @@ async function handleCreateUser(body: any, caller: any): Promise<Response> {
     return fail('Only an administrator can create an administrator or supervisor.', 403);
   }
 
-  // Supervisors and team leaders may only create people inside their own
+  // Supervisors and counter managers may only create people inside their own
   // scope. The database enforces this too, but a clear error beats a 500.
   if (caller.role !== 'admin' && outlet) {
     if (caller.role === 'supervisor') {
@@ -357,12 +357,12 @@ async function handleCreateUser(body: any, caller: any): Promise<Response> {
     }
   }
 
-  // A sales rep must sit under a team leader.
+  // A sales rep must sit under a counter manager.
   if (role === 'sales_rep' && !body.team_leader_id) {
-    return fail('A sales rep needs a team leader.', 400, 'team_leader_required');
+    return fail('A sales rep needs a counter manager.', 400, 'team_leader_required');
   }
 
-  // A team leader may only have themselves as the leader.
+  // A counter manager may only have themselves as the leader.
   let teamLeaderId: string | null = (body.team_leader_id as string) || null;
   if (caller.role === 'team_leader') teamLeaderId = caller.id;
 
@@ -373,7 +373,7 @@ async function handleCreateUser(body: any, caller: any): Promise<Response> {
       .eq('id', teamLeaderId)
       .maybeSingle();
     if (!leaderRow || leaderRow.role !== 'team_leader' || leaderRow.active === false) {
-      return fail('That team leader does not exist or is not active.', 400, 'bad_team_leader');
+      return fail('That counter manager does not exist or is not active.', 400, 'bad_team_leader');
     }
   }
 
@@ -420,7 +420,7 @@ async function handleCreateUser(body: any, caller: any): Promise<Response> {
   return json({ ok: true, user: profile });
 }
 
-/** Admin/supervisor/team leader: set someone's password, inside their scope. */
+/** Admin/supervisor/counter manager: set someone's password, inside their scope. */
 async function handleSetPassword(body: any, caller: any): Promise<Response> {
   const userId = String(body.user_id ?? '');
   const password = String(body.password ?? '');
@@ -444,7 +444,7 @@ async function handleSetPassword(body: any, caller: any): Promise<Response> {
   return json({ ok: true, username: target.username });
 }
 
-/** Admin/supervisor/team leader: enable or disable a login, inside their scope. */
+/** Admin/supervisor/counter manager: enable or disable a login, inside their scope. */
 async function handleSetActive(body: any, caller: any): Promise<Response> {
   const userId = String(body.user_id ?? '');
   const active = Boolean(body.active);

@@ -26,7 +26,7 @@ the scanner and works with **no signal**: every scan is written to SQLite
 immediately, then uploaded when the phone has a connection.
 
 **The website** manages. Accounts, roles, outlets and reports live there.
-Admins create users and set their passwords; team leaders manage their own
+Admins create users and set their passwords; counter managers manage their own
 outlet; supervisors their zone.
 
 ### Sign-in is username-based
@@ -70,7 +70,7 @@ record the server already has becomes **duplicate** locally instead of being
 retried forever.
 
 **Pull** runs when the Records tab opens and on "Sync now". It reads whatever
-RLS allows (own scans for a rep, the outlet for a team leader, the zone for a
+RLS allows (own scans for a rep, the outlet for a counter manager, the zone for a
 supervisor) and merges by ICCID:
 
 | Local state | Result |
@@ -154,9 +154,9 @@ Backed by `v_rep_sim_report` (new) and by `v_outlet_overview` (extended) in
 
 A supervisor manages a whole **region**, not an outlet.
 
-- `Regional Outlets` page: every outlet in the region with team leaders, reps,
+- `Regional Outlets` page: every outlet in the region with counter managers, reps,
   active users, and voucher totals for today / this month (`v_outlet_overview`)
-- Users & Team: create team leaders or reps, assign any outlet and team leader in
+- Users & Team: create counter managers or reps, assign any outlet and counter manager in
   the region, activate/deactivate, reset passwords
 - transfers are guarded by `users_guard_region`: a supervisor may move a person
   to any outlet **inside** the region and nowhere else; only an admin may change
@@ -165,9 +165,9 @@ A supervisor manages a whole **region**, not an outlet.
   by the supervisor for their region
 
 `scripts/schema_v15_region_management.sql` must be applied.
-### Inventory requests (team leader -> admin)
+### Inventory requests (counter manager -> admin)
 
-The request starts with the **team leader**, not the admin:
+The request starts with the **counter manager**, not the admin:
 
 1. **Request** — Inventory → Requests. Enter records by auto series
    (`63790001057985` → `63790001058184`), manual list, or CSV/Excel paste. The
@@ -176,7 +176,7 @@ The request starts with the **team leader**, not the admin:
    approve any selection of records, or reject the whole request with a reason.
 3. **Receipt** — approved records become cards held by the requester
    automatically. Pending and rejected records never enter stock.
-4. **Allocation** — the team leader issues cards to reps in his own team.
+4. **Allocation** — the counter manager issues cards to reps in his own team.
 5. **Scanning** — the rep registers the card; an IMSI-only card can be paired with
    its ICCID (`pair_stock_unit`) so an ICCID scan still matches.
 
@@ -193,7 +193,7 @@ One row per ICCID, so a card's location is always knowable.
 | `stock_movements` | append-only log written by a trigger on every change |
 
 **Flow:** admin receives a delivery (`receive_stock`) → issues to a supervisor or
-team leader (`issue_stock`) → they issue to reps → the app registering the card
+counter manager (`issue_stock`) → they issue to reps → the app registering the card
 flips the unit to `registered` and links the scan.
 
 **Reports:** rep balances (issued / registered / remaining), stock per outlet, and

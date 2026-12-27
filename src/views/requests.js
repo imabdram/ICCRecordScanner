@@ -3,7 +3,7 @@ import { adoptScan, fetchCardRequests, fetchStockUnassigned, reviewCardRequest }
 
 const STATUS_TONE = { pending: 'neutral', approved: 'ok', rejected: 'off' };
 
-/** Requests a rep sent his team leader: card orders and scanned-card approvals. */
+/** Requests a rep sent his counter manager: card orders and scanned-card approvals. */
 export async function renderRequests(root, { profile, go }) {
   const status = h('div', {});
   const countsLine = h('p', { class: 'hint', style: { margin: '0 0 10px' } }, '');

@@ -23,7 +23,7 @@ editor output.
 | `v54` | `restore_stock` — damaged card back to stock |
 | `v57` | an outlet's leaders share its stock (`can_manage_unit`) |
 | `v58` | a scan may claim a warehouse card |
-| `v59` | team leaders appear in `v_rep_stock_stats` with a role |
+| `v59` | counter managers appear in `v_rep_stock_stats` with a role |
 | `v60` | a load belongs to the **outlet**: holder null, outlet tagged |
 | `v61` | a scan records; only the holder registers; only pool cards can be asked for |
 | `v62` | `stock_issues` + `last_issue` (replaces "In hand") |
