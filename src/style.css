@@ -2652,3 +2652,34 @@ html[data-theme="dark"] .list-head .outlet-picker > span { color: var(--ink-2); 
 @media (max-width: 760px) {
   .list-head .outlet-picker .outlet-select { min-width: 0; max-width: none; width: 100%; flex: 1; height: 40px; }
 }
+
+/* --- All dropdowns: same clear style as the outlet picker -------------- */
+select {
+  height: 40px; min-height: 40px;
+  padding: 0 38px 0 12px;
+  font-size: 14px; font-weight: 600; letter-spacing: 0.002em;
+  color: var(--ink);
+  border: 1px solid #b9aea9; border-radius: 10px;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a0811' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; background-size: 16px 16px;
+  box-shadow: 0 1px 1px rgba(25, 15, 18, 0.04);
+  cursor: pointer;
+}
+select:hover { background-color: #fffdfc; border-color: #9c8d88; }
+select:focus { border-color: var(--brand); box-shadow: var(--ring); }
+select:disabled { opacity: 0.55; cursor: not-allowed; }
+/* keep the surrounding inputs/buttons on the same 40px line in filter bars */
+.filters .filter input, .filters .filter select,
+.records-filters .filter input, .records-filters .filter select { height: 40px; font-size: 14px; }
+.records-filters .day-step .btn, .filters .btn { height: 40px; }
+.records-filters .day-step .btn { width: 40px; }
+.list-head .list-search input { height: 40px; }
+.list-head .btn.ghost.sm { height: 40px; }
+
+html[data-theme="dark"] select {
+  color: var(--ink); background-color: #151216; border-color: #5b4d55;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23e3505a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+html[data-theme="dark"] select:hover { background-color: #1b161c; border-color: #796770; }
+html[data-theme="dark"] select option { background-color: #1d191d; color: var(--ink); }
