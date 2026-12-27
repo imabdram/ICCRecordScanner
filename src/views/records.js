@@ -566,13 +566,14 @@ async function openAddRecord({ profile, onSaved, initialIccid = '', scanFlow = f
   // Who can this person file for? RLS on `users` already limits the list.
   const who = h('select', { required: true, 'aria-label': 'Recorded by' });
   let users = [];
-  try {
-    users = await fetchUsers();
-  } catch (error) {
-    users = [];
-    status.replaceChildren(banner('error', `Could not load the people list: ${error.message}`));
-  }
-  const self = { id: profile.user_id, full_name: profile.full_name || profile.username, username: profile.username };
+  if (profile.role !== 'sales_rep') {
+    try {
+      users = await fetchUsers();
+    } catch (error) {
+      users = [];
+      status.replaceChildren(banner('error', `Could not load the people list: ${error.message}`));
+    }
+  }  const self = { id: profile.user_id, full_name: profile.full_name || profile.username, username: profile.username };
   const choices = profile.role === 'sales_rep' ? [self] : [self, ...users.filter((u) => u.id !== self.id && u.active)];
   who.replaceChildren(
     ...choices.map((u) => h('option', { value: u.id, selected: u.id === self.id },

@@ -602,13 +602,9 @@ export async function openIccidScanner() {
             ],
           });
         } else {
-          goOn = await askWarning({
-            title: 'This card is in outlet stock',
-            lines: [
-              'It is not assigned to anyone yet.',
-              'If you continue, the scan gives this card to you and registers it to your customer.',
-            ],
-          });
+          // v100: scanning an unassigned outlet-stock card claims it for this rep.
+          // No confirmation needed — go straight to the Add record window.
+          goOn = true;
         }
       } else if (status === 'registered') {
         await askWarning({

@@ -1680,8 +1680,10 @@ class StockService {
       final status = map['status'] as String?;
       if (status != 'issued' && status != 'in_stock') return null;
 
-      // Empty name = no holder: the card is in stock and nobody's yet.
+      // Empty name = no holder: the card is in outlet stock, and scanning it
+      // (v100) claims it for the rep automatically. No dialog — open the form.
       final name = (map['assigned_to'] as String?)?.trim() ?? '';
+      if (name.isEmpty) return null;
       return (name: name, id: '', unknown: false);
     } catch (_) {
       return null;
