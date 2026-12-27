@@ -3,7 +3,7 @@ import {
   fetchOutletOverview,
   fetchRepStockStats,
   fetchStockAssignments,
-  fetchWrittenOff,
+  fetchDamagedCards,
 } from '../data.js';
 
 const monthKey = (value) => (value ? String(value).slice(0, 7) : '');
@@ -65,7 +65,7 @@ export async function renderReports(root, { profile }) {
       const [reps, outlets, damaged, movements] = await Promise.all([
         fetchRepStockStats(),
         fetchOutletOverview(),
-        fetchWrittenOff(500),
+        fetchDamagedCards(500),
         fetchStockAssignments(500),
       ]);
 

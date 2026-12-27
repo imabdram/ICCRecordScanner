@@ -465,15 +465,38 @@ async function handleSetActive(body: any, caller: any): Promise<Response> {
     return fail('Only an administrator can change an administrator.', 403);
   }
 
+  // Check if the user has any held cards
+  const { data: heldCards, error: heldError } = await admin
+    .from('stock_units')
+    .select('id, iccid, imsi, status, holder_outlet_id')
+    .eq('holder_user_id', userId)
+    .in('status', ['issued', 'registered'])
+    .limit(100);
+  if (heldError) return fail(heldError.message, 500);
+  const heldCount = heldCards ? heldCards.length : 0;
+
+  if (heldCount > 0) {
+    // Cannot disable a user who still holds cards.
+    // Offer to return them first.
+    const outletName = heldCards && heldCards.length > 0
+      ? heldCards[0].holder_outlet_id ?? 'the outlet'
+      : 'the outlet';
+    return fail(
+      `Move his ${heldCount} card${heldCount === 1 ? '' : 's'} back to ${outletName} stock first.`,
+      400,
+      'has_held_cards'
+    );
+  }
+
   const { error: profileError } = await admin
     .from('users')
     .update({ active })
     .eq('id', userId);
   if (profileError) return fail(profileError.message, 500);
 
-  // `active` alone hides the person from the app, but their password would
-  // still work against Supabase Auth. Ban the login too so "disabled" really
-  // means disabled. ('none' lifts a ban.)
+  -- `active` alone hides the person from the app, but their password would
+  -- still work against Supabase Auth. Ban the login too so "disabled" really
+  -- means disabled. ('none' lifts a ban.)
   const { error: banError } = await admin.auth.admin.updateUserById(target.auth_user_id, {
     ban_duration: active ? 'none' : '876000h', // ~100 years
   });
@@ -481,7 +504,7 @@ async function handleSetActive(body: any, caller: any): Promise<Response> {
     return fail(`Profile updated but the login could not be ${active ? 'enabled' : 'disabled'}: ${banError.message}`, 500);
   }
 
-  return json({ ok: true, username: target.username, active });
+  return json({ ok: true, username: target.username, active, heldCount });
 }
 
 // ---------------------------------------------------------------- entrypoint
