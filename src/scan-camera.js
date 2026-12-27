@@ -569,7 +569,7 @@ export async function openIccidScanner() {
             ),
           ),
         );
-        okBtn.onclick = () => { box.remove(); answer(!cancelBtn); };
+        okBtn.onclick = () => { okBtn.disabled = true; box.remove(); answer(!cancelBtn); };
         if (cancelBtn) cancelBtn.onclick = () => { box.remove(); answer(false); };
         overlay.append(box);
       });
@@ -661,6 +661,7 @@ export async function openIccidScanner() {
 
       if (closed) return;
       if (goOn) {
+        setStatus('Opening Add record…');
         finish(iccid);
         return;
       }
