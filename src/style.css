@@ -2174,3 +2174,41 @@ a { color: var(--brand); }
   .topbar { min-height: 60px; }
   .main-col > .menu-btn { top: 68px; }
 }
+
+/* --- blend a little of the Amtel CRM portal (2026-12-27) ----------------
+   From the CRM we take the pale warm grey rail, the red baseline under the
+   white header and the friendly "Hi, name". We keep our red active pill and the
+   page title + date in the header, so it is still not the CRM screen. */
+.sidebar {
+  background: #f6f4f1;
+  color: var(--ink);
+  border-right: 1px solid var(--line);
+}
+.sidebar .brand { color: var(--ink); gap: 10px; padding: 2px 6px; }
+.sidebar .brand img {
+  width: 88px; height: auto; padding: 0; background: transparent;
+  border: 0; border-radius: 0; box-sizing: border-box;
+}
+.sidebar .brand-name { font-size: 16px; color: var(--ink); }
+.sidebar nav .nav-title { color: #97898e; }
+.sidebar nav button { color: #3b3034; }
+.sidebar nav button .ico { color: #6d5c62; opacity: 0.8; }
+.sidebar nav button:hover { background: #fbeef0; color: var(--brand); }
+.sidebar nav button:hover .ico { color: var(--brand); opacity: 1; }
+.sidebar nav button.active { background: var(--brand); color: #fff; box-shadow: 0 10px 18px -12px rgba(179, 0, 9, 0.55); }
+.sidebar nav button.active .ico { color: #fff; }
+.nav-badge { background: var(--brand); color: #fff; }
+.sidebar nav button.active .nav-badge { background: #fff; color: var(--brand); }
+.sidebar .btn.secondary { background: #fff; border: 1px solid var(--line-strong); color: var(--ink-2); }
+.sidebar .btn.secondary:hover { background: var(--surface-2); border-color: var(--line-strong); }
+.topbar { border-bottom: 3px solid var(--brand); border-left: 0; }
+.topbar-title { border-left: 0; padding-left: 0; }
+.topbar-user .avatar { background: #fdecec; color: var(--brand); border: 1px solid #f2d2d5; }
+.topbar-user .name { font-weight: 600; }
+
+@media (max-width: 900px) {
+  .sidebar { border-right: 0; box-shadow: 24px 0 48px rgba(20, 15, 18, 0.22); }
+}
+@media (max-width: 360px) {
+  .sidebar .brand img { width: 70px; }
+}
