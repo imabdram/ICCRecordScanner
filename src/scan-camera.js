@@ -129,58 +129,72 @@ export async function openIccidScanner() {
     }
 
     // ---- camera helpers: torch (low light) + zoom (wide angle) -------------
+    function updateZoomButtons() {
+      if (!zoomCap) return;
+      const span = zoomCap.max - zoomCap.min;
+      const atMin = (zoomValue ?? zoomCap.min) <= zoomCap.min + span * 0.001;
+      const atMax = (zoomValue ?? zoomCap.min) >= zoomCap.max - span * 0.001;
+      zoomOut.disabled = torchOn || atMin;
+      zoomIn.disabled = torchOn || atMax;
+    }
+
     async function setTorch(on, manual = true) {
       if (!currentTrack) return;
-      // Torch has to sit inside the advanced constraint list. Re-apply zoom in
-      // the same call (some Android builds drop/trip over a bare torch override)
-      // and verify through getSettings before calling it on.
-      const tries = [];
-      const extra = zoomCap ? { zoom: zoomValue } : {};
-      tries.push([{ torch: on, ...extra }]);
-      tries.push([{ torch: on }]);
-      let ok = false;
-      for (const advanced of tries) {
+      // Android Chrome cannot combine the torch with a zoom constraint: reset
+      // zoom to its minimum before switching the light on.
+      if (on && zoomCap) {
         try {
-          await currentTrack.applyConstraints({ advanced });
-          const now = currentTrack.getSettings ? currentTrack.getSettings() : {};
-          if (typeof now.torch === 'boolean' && now.torch !== on) {
-            await new Promise((resolve) => setTimeout(resolve, 90));
-            const again = currentTrack.getSettings ? currentTrack.getSettings() : {};
-            if (typeof again.torch === 'boolean' && again.torch !== on) continue;
-          }
+          await currentTrack.applyConstraints({ advanced: [{ zoom: zoomCap.min }] });
+          zoomValue = zoomCap.min;
+          updateZoomButtons();
+        } catch (_) { /* the zoom reset is best effort */ }
+        await new Promise((resolve) => setTimeout(resolve, 80));
+      }
+      let ok = false;
+      try {
+        // Torch only works inside the advanced array, never as a basic constraint.
+        await currentTrack.applyConstraints({ advanced: [{ torch: on }] });
+        const now = currentTrack.getSettings ? currentTrack.getSettings() : {};
+        if (typeof now.torch === 'boolean' && now.torch !== on) {
+          await new Promise((resolve) => setTimeout(resolve, 140));
+          const again = currentTrack.getSettings ? currentTrack.getSettings() : {};
+          ok = !(typeof again.torch === 'boolean' && again.torch !== on);
+        } else {
           ok = true;
-          break;
-        } catch (_) { /* try the simpler call next */ }
+        }
+      } catch (_) {
+        ok = false;
       }
       if (ok) {
         torchOn = on;
         if (manual) manualTorch = true;
         torchBtn.textContent = on ? 'Torch on' : 'Torch off';
+        updateZoomButtons();
         setStatus(on ? 'Torch on — hold the barcode inside the frame' : 'Torch off — hold the barcode inside the frame');
       } else {
         torchOn = false;
         torchBtn.textContent = 'Torch off';
         torchBtn.hidden = false;
+        updateZoomButtons();
         setStatus('Torch could not be switched on. Switch to the back camera, or add more light.', 'error');
       }
     }
 
     async function zoomBy(direction) {
       if (!currentTrack || !zoomCap) return;
+      if (torchOn) await setTorch(false, true); // torch and zoom are exclusive on Android Chrome
       const span = zoomCap.max - zoomCap.min;
       const step = span / 8;
       const value = Math.min(zoomCap.max, Math.max(zoomCap.min, (zoomValue ?? zoomCap.min) + direction * step));
       zoomValue = value;
-      zoomIn.disabled = value >= zoomCap.max - span * 0.001;
-      zoomOut.disabled = value <= zoomCap.min + span * 0.001;
       try {
         await currentTrack.applyConstraints({ advanced: [{ zoom: value }] });
+        updateZoomButtons();
       } catch (_) {
         zoomIn.hidden = true;
         zoomOut.hidden = true;
       }
     }
-
     function startBrightnessProbe() {
       if (brightnessTimer) clearInterval(brightnessTimer);
       const canvas = document.createElement('canvas');
@@ -431,14 +445,13 @@ export async function openIccidScanner() {
       } catch (_) { /* focus mode is optional */ }
       if (caps.zoom && typeof caps.zoom.max === 'number' && caps.zoom.max > caps.zoom.min) {
         zoomCap = caps.zoom;
-        // A wide-angle lens makes the barcode tiny at arm's length: start at a
-        // light 20% zoom so the bars are larger, still easy to widen with "-".
-        zoomValue = Math.min(zoomCap.max, zoomCap.min + (zoomCap.max - zoomCap.min) * 0.2);
+        // Start at minimum zoom: on Android Chrome torch and zoom cannot be
+        // active together, so wide-angle users use + when they need it, and
+        // the Torch button resets zoom to minimum before switching the light on.
+        zoomValue = zoomCap.min;
         zoomIn.hidden = false;
         zoomOut.hidden = false;
-        zoomIn.disabled = zoomValue >= zoomCap.max - (zoomCap.max - zoomCap.min) * 0.001;
-        zoomOut.disabled = zoomValue <= zoomCap.min + (zoomCap.max - zoomCap.min) * 0.001;
-        try { await track.applyConstraints({ advanced: [{ zoom: zoomValue }] }); } catch (_) {}
+        updateZoomButtons();
       }
       startBrightnessProbe();
 
