@@ -410,7 +410,7 @@ export async function assignPanel({ profile, onChanged }) {
   const tableSlot = h('div', {});
   const searchInput = h('input', {
     type: 'search',
-    placeholder: 'Search name, username or outlet...',
+    placeholder: 'Search name, phone, outlet or role...',
     'aria-label': 'Search people',
     oninput: (event) => {
       searchTerm = event.target.value.trim().toLowerCase();
