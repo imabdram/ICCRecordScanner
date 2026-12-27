@@ -14,13 +14,13 @@
       .\tools\release.cmd -SkipChecks      # skip flutter analyze/test (not recommended)
 
   What it does, in order:
-    1. checks the working tree is clean and you are on main;
+    1. checks you are on main; every pending change is included in the release commit;
     2. computes the next version and the next build number;
     3. writes `version: X.Y.Z+N` in pubspec.yaml (the app reads it from the APK, so the
        app's "current version" is the same value — no second copy to forget);
     4. flutter analyze --no-pub and flutter test --no-pub;
     5. flutter build apk --release -> copies the APK to releases\Amtel-scan-X.Y.Z.apk;
-    6. commits ONLY pubspec.yaml as "Release vX.Y.Z (build N)", tags vX.Y.Z;
+    6. commits ALL pending changes + the version bump as "Release vX.Y.Z (build N)", tags vX.Y.Z;
     7. pushes main and the tag to origin;
     8. creates the GitHub Release vX.Y.Z (non-draft, non-prerelease) and uploads the APK asset.
 
@@ -100,12 +100,12 @@ $builtApk = Join-Path $root 'build\app\outputs\flutter-apk\app-release.apk'
 
 $dirty = @(git status --porcelain)
 if (-not $Plan) {
-  if ($dirty.Count -gt 0) {
-    git status --short | Write-Host
-    Fail "The working tree has uncommitted changes. Commit or stash them first, or use -Plan to preview."
-  }
   $branch = (git rev-parse --abbrev-ref HEAD).Trim()
   if ($branch -ne 'main') { Fail "You are on '$branch'. Release from main." }
+  if ($dirty.Count -gt 0) {
+    Write-Host "  pending changes: $($dirty.Count) - they will be committed with this release:" -ForegroundColor Yellow
+    git status --short | ForEach-Object { Write-Host "    $_" }
+  }
 }
 if (git tag --list $tag) { Fail "Tag $tag already exists locally. Choose another version." }
 $remoteTag = (git ls-remote --tags origin "refs/tags/$tag" 2>$null)
@@ -120,7 +120,7 @@ Write-Host "  checks    $(if ($SkipChecks) { 'skipped' } else { 'flutter analyze
 if ($Plan) {
   if ($dirty.Count -gt 0) {
     Write-Host ""
-    Write-Host "Note: the working tree is not clean right now (a real run would stop):" -ForegroundColor Yellow
+    Write-Host "Note: pending changes would be included in the release commit:" -ForegroundColor Yellow
     git status --short | ForEach-Object { Write-Host "  $_" }
   }
   Write-Host ""
@@ -138,16 +138,16 @@ $newPubspec = $pubspecText -replace '(?m)^version:\s*[0-9]+\.[0-9]+\.[0-9]+\+[0-
 if (-not $SkipChecks) {
   Step "flutter analyze --no-pub"
   & flutter analyze --no-pub
-  if ($LASTEXITCODE -ne 0) { git checkout -- pubspec.yaml; Fail "flutter analyze failed; pubspec.yaml restored." }
+  if ($LASTEXITCODE -ne 0) { [System.IO.File]::WriteAllText($pubspecPath, $pubspecText, (New-Object System.Text.UTF8Encoding($false))); Fail "flutter analyze failed; pubspec.yaml version restored." }
   Step "flutter test --no-pub"
   & flutter test --no-pub
-  if ($LASTEXITCODE -ne 0) { git checkout -- pubspec.yaml; Fail "flutter test failed; pubspec.yaml restored." }
+  if ($LASTEXITCODE -ne 0) { [System.IO.File]::WriteAllText($pubspecPath, $pubspecText, (New-Object System.Text.UTF8Encoding($false))); Fail "flutter test failed; pubspec.yaml version restored." }
 }
 
 # ------------------------------------------------------------------ build ----
 Step "flutter build apk --release"
 & flutter build apk --release
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtApk)) { git checkout -- pubspec.yaml; Fail "The release APK was not built; pubspec.yaml restored." }
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtApk)) { [System.IO.File]::WriteAllText($pubspecPath, $pubspecText, (New-Object System.Text.UTF8Encoding($false))); Fail "The release APK was not built; pubspec.yaml version restored." }
 New-Item -ItemType Directory -Force -Path $apkOutDir | Out-Null
 Copy-Item $builtApk $apkOut -Force
 $apkSize = (Get-Item $apkOut).Length
@@ -157,13 +157,11 @@ $ignorePath = Join-Path $root '.gitignore'
 $ignoreText = if (Test-Path $ignorePath) { [System.IO.File]::ReadAllText($ignorePath) } else { '' }
 if ($ignoreText -notmatch '(?m)^releases/?\s*$') {
   [System.IO.File]::AppendAllText($ignorePath, "`n# Release APKs are uploaded to GitHub Releases`nreleases/`n", (New-Object System.Text.UTF8Encoding($false)))
-  git add .gitignore
-  git commit -q -m "Ignore releases/ (APKs go to GitHub Releases)"
 }
 
 # ------------------------------------------------------------------ commit ---
-Step "Commit version bump and tag $tag"
-git add pubspec.yaml
+Step "Commit all pending changes + version bump, and tag $tag"
+git add -A
 git commit -q -m "Release $tag (build $newBuild)"
 if ($LASTEXITCODE -ne 0) { Fail "git commit failed." }
 

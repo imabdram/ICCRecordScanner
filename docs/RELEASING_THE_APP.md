@@ -23,19 +23,19 @@ From the repo root (`C:\Users\HCF\Desktop\icc_id_scanner\ICCRecordScanner`):
 
 ## What it does
 
-1. Refuses to run if the working tree has uncommitted changes or you are not on `main`.
+1. Checks you are on `main`. Uncommitted and untracked changes are not refused: they are included in the release commit (`git add -A`). `releases/` and secrets stay ignored.
 2. Reads `version: X.Y.Z+N` from `pubspec.yaml`, computes the next version and build
    number `N+1`.
 3. Writes the new `version:` line in `pubspec.yaml`. This is the **only** place the
    version lives: Android's `versionName`/`versionCode` come from it, the APK carries
    it and the app's update screen reads the installed version from the APK
    (`package_info_plus`). Nothing else needs editing.
-4. Runs `flutter analyze --no-pub` then `flutter test --no-pub`. A failure restores
-   `pubspec.yaml` and stops.
+4. Runs `flutter analyze --no-pub` then `flutter test --no-pub`. A failure restores only the version line in
+   `pubspec.yaml` (other edits are kept) and stops; the pending changes are left uncommitted for you to fix.
 5. Runs `flutter build apk --release` (signed with `android/key.properties` + the
    keystore it points to) and copies the result to `releases\Amtel-scan-X.Y.Z.apk`
    (`releases/` is git-ignored).
-6. Commits only `pubspec.yaml` with `Release vX.Y.Z (build N)`, creates tag `vX.Y.Z`.
+6. Commits **all** pending changes plus the version bump with `Release vX.Y.Z (build N)`, creates tag `vX.Y.Z`.
    Notes default to the commits since the previous tag.
 7. Pushes `main` and the tag to `origin`.
 8. Creates GitHub Release `vX.Y.Z` (non-draft, non-prerelease) with that note and
@@ -68,7 +68,7 @@ already on the phone. Never change or lose `android/app/icc-release.jks` and
 
 ## If something fails
 
-- **Working tree not clean** — commit or stash your changes, or `-Plan` to preview.
+- **Pending changes** — they are committed with the release by design. `-Plan` lists what would be included without changing anything. `releases/`, `*.apk`, `*.jks`, `key.properties` stay ignored by `.gitignore`.
 - **Tag already exists** — choose another version; a tag is never reused.
 - **Release already has an asset named the APK** — delete that asset on GitHub and
   upload the new file, or bump to a new version. The script does reuse an existing
