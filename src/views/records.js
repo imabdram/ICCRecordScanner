@@ -47,18 +47,18 @@ export async function renderRecords(root, { profile, go }) {
     // Filtering happens in the browser over the rows RLS already allowed. The
     // rep and outlet lists are derived from those rows, so the pickers can never
     // offer something the user is not allowed to see.
-    // The page opens on today's scans: that is what a supervisor checks first.
-    // Reset clears the range, so seeing everything is one click away.
+    // The page opens on all records: an empty 'today' at 6 PM looks like a broken page.
+    // Reset clears the range; the quick chips give one-tap day / range views.
     const today = isoToday();
-    const state = { from: today, to: today, rep: '', outlet: '' };
+    const state = { from: '', to: '', rep: '', outlet: '' };
 
     const reps = [...new Map(scans.map((s) => [s.sales_rep_id, s.sales_rep_name])).entries()]
       .filter(([id, name]) => id && name)
       .sort((a, b) => String(a[1]).localeCompare(String(b[1])));
     const outlets = [...new Set(scans.map((s) => s.outlet_name).filter(Boolean))].sort();
 
-    const fromInput = h('input', { type: 'date', 'aria-label': 'From date', value: today });
-    const toInput = h('input', { type: 'date', 'aria-label': 'To date', value: today });
+    const fromInput = h('input', { type: 'date', 'aria-label': 'From date', value: '' });
+    const toInput = h('input', { type: 'date', 'aria-label': 'To date', value: '' });
 
     // Day stepper: one date that sets From and To together, so stepping through
     // days answers "what came in that day". From/To stay for real ranges.
@@ -423,7 +423,17 @@ export async function renderRecords(root, { profile, go }) {
         h(
           'div',
           { class: 'page-head' },
-          h('div', {}, h('h1', {}, 'Scan Records'), h('p', { class: 'sub' }, `${scans.length} scan(s) visible to you as ${roleName(profile.role)}`)),
+          h(
+            'div',
+            {},
+            h('div', { class: 'crumbs' }, 'Workspace / Scan records'),
+            h('h1', {}, 'Scan records'),
+            h(
+              'p',
+              { class: 'sub' },
+              `${scans.length} scans in your scope, newest first. Add, edit or export customer registrations below.`,
+            ),
+          ),
           h(
             'div',
             { class: 'page-actions', style: { display: 'flex', gap: '8px' } },
