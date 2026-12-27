@@ -404,24 +404,17 @@ export async function assignPanel({ profile, onChanged }) {
   const slot = h('div', {});
   const status = h('div', {});
   let reps = [];
-  let myStats = null;
 
   const load = async () => {
     status.replaceChildren();
     try {
-      // The view filters inactive reps; this keeps the page right even if an
-      // older view is still deployed.
-      const regional = profile?.role === 'team_leader' || profile?.role === 'supervisor';
-      const [people, stats] = await Promise.all([
-        regional ? fetchAssignableSalesReps() : Promise.resolve([]),
-        fetchRepStockStats(),
-      ]);
-      myStats = stats.find((s) => s.user_id === profile.user_id) ?? null;
-      const byUser = new Map(stats.map((s) => [s.user_id, s]));
-      reps = (regional ? people : stats)
+      // One source for the table AND the cards: the same scoped stock stats view.
+      // It includes the Counter Manager's own cards (and team leaders a supervisor
+      // oversees), so the rows add up exactly to the six card totals above.
+      const stats = await fetchRepStockStats();
+      reps = stats
         .filter((r) => r.active !== false)
-        .map((r) => ({ ...r, ...inventorySummaryFromRow(byUser.get(r.user_id) ?? {}) }));
-    } catch (error) {
+        .map((r) => ({ ...r, ...inventorySummaryFromRow(r) }));    } catch (error) {
       status.replaceChildren(banner('error', schemaHint(error, 'scripts/schema_v31_active_reps.sql')));
       reps = [];
     }
@@ -429,35 +422,8 @@ export async function assignPanel({ profile, onChanged }) {
   };
 
   const draw = () => {
-    const totals = reps.reduce((acc, r) => {
-      for (const { key } of INVENTORY_METRICS) acc[key] += Number(r[key] ?? 0);
-      return acc;
-    }, Object.fromEntries(INVENTORY_METRICS.map((m) => [m.key, 0])));
-
     const count = (value) =>
       h('span', { class: 'num-cell' + (Number(value ?? 0) === 0 ? ' zero' : '') }, num(value));
-
-    const totalsLine = h(
-      'div',
-      { class: 'team-totals' },
-      h('span', {}, 'Team · ', h('b', {}, num(reps.length)), ' reps'),
-      ...INVENTORY_METRICS.map((metric) =>
-        h('span', {}, `${metric.label} `, h('b', {}, num(totals[metric.key]))),
-      ),
-    );
-
-    // Top cards = whole outlet (the leader's own cards included); this line counts
-    // only the sales reps. Say so, so 205 vs 197 makes sense.
-    const ownRow = myStats;
-    const ownLine =
-      profile.role === 'team_leader' && ownRow
-        ? h(
-            'div',
-            { class: 'team-note' },
-            'Team totals cover your ' + num(reps.length) + ' sales reps. Your own cards: Assigned ' +
-              num(ownRow.given) + ' · Remain ' + num(ownRow.remaining) + ' · Scanned ' + num(ownRow.registered) + '.',
-          )
-        : null;
     const exportCsv = h(
       'button',
       {
@@ -486,12 +452,15 @@ export async function assignPanel({ profile, onChanged }) {
       'Export CSV',
     );
 
+    const scopeWords =
+      profile.role === 'team_leader' ? 'in your outlet' : profile.role === 'supervisor' ? 'in your region' : 'in scope';
+
     slot.replaceChildren(
       h(
         'div',
-        { class: 'team-strip' },
-        h('div', {}, totalsLine, ownLine),
-        h('div', { class: 'team-strip-action' }, exportCsv),
+        { class: 'list-head' },
+        h('span', { class: 'hint' }, 'Everyone holding cards ' + scopeWords + ' · ' + num(reps.length) + (reps.length === 1 ? ' person' : ' people')),
+        h('div', { class: 'list-head-action' }, exportCsv),
       ),
       table(
         [
@@ -501,7 +470,7 @@ export async function assignPanel({ profile, onChanged }) {
               h(
                 'div',
                 {},
-                h('span', { class: 'cell-strong' }, r.full_name || r.username),
+                h('span', { class: 'cell-strong' }, (r.full_name || r.username) + (r.user_id === profile.user_id ? ' (you)' : '')),
                 h(
                   'div',
                   { class: 'cell-sub' },
