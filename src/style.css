@@ -2318,3 +2318,75 @@ tbody tr:last-child td { border-bottom: 0; }
   .content { padding: 16px 14px 48px; }
   .btn { height: 40px; }
 }
+
+/* --- Contrast bump (2026-12-27) -----------------------------------------
+   The comfort pass went too soft: labels and borders washed out. Keep the calm
+   palette, raise text and boundary contrast to comfortable WCAG AA levels. */
+:root {
+  --bg: #f5f2ef;
+  --surface-2: #f4f1ee;
+  --ink: #1b1517;
+  --ink-2: #332a2e;
+  --muted: #564d51;
+  --line: #dcd4cf;
+  --line-strong: #bfb4af;
+  --brand: #b30009;
+  --brand-600: #8c0007;
+  --brand-soft: #fde8e9;
+  --red: #b30009;
+  --red-600: #8c0007;
+  --red-soft: #fde8e9;
+}
+body { color: var(--ink); }
+.sidebar { background: #f0ece8; border-right-color: #d9d0ca; }
+.sidebar .brand { color: #1b1517; }
+.sidebar nav .nav-title { color: #6c5f64; font-weight: 700; }
+.sidebar nav button { color: #2f272b; font-weight: 550; }
+.sidebar nav button .ico { color: #5a4c52; opacity: 0.9; }
+.sidebar nav button:hover { background: #fae7e8; color: var(--brand-600); }
+.sidebar nav button.active { background: #fde8e9; color: #8c0007; font-weight: 700; box-shadow: inset 3px 0 0 var(--brand); }
+.sidebar nav button.active .ico { color: #8c0007; opacity: 1; }
+.sidebar .btn.secondary { border-color: #b9aea9; color: #2f272b; }
+
+.topbar { border-bottom: 2px solid var(--brand); background: #fff; }
+.topbar-title strong { color: #1b1517; font-weight: 700; }
+.topbar-date { color: #564d51; font-weight: 500; }
+.topbar-user .name { color: #1b1517; font-weight: 650; }
+.topbar-user .meta { color: #564d51; }
+.topbar-user .avatar { background: #fde8e9; border-color: #edb9bd; color: #8c0007; font-weight: 700; }
+.crumbs { color: #564d51; }
+
+.page-head .sub, .sub { color: #4e4549; }
+.panel { border-color: var(--line); }
+.card { border-color: var(--line); }
+.card-label { color: #4e4549; font-weight: 600; }
+.card-foot { color: #564d51; }
+.card-value, .records-facts .fact strong { color: #1b1517; font-weight: 700; }
+
+table { color: #231c1f; }
+thead th { color: #4e4549; background: #f3efec; font-weight: 700; }
+tbody td { border-bottom-color: #e4ddd8; }
+tbody tr:hover { background: #fbf4f3; }
+.cell-sub { color: #564d51; }
+.cell-strong { color: #1b1517; font-weight: 650; }
+.mono { color: #1b1517; }
+.hint { color: #564d51; }
+.row-actions .icon-btn { color: #564d51; border-color: #d5ccc7; }
+
+.btn.secondary, .sidebar .btn.secondary { border-color: #b6aaa5; color: #2b2226; font-weight: 600; }
+.btn.ghost { color: #332a2e; }
+input, select, textarea { border-color: #b9aea9; color: #1b1517; background: #fff; }
+input::placeholder, textarea::placeholder { color: #6e6367; }
+.quick-dates .chip { border-color: #b9aea9; color: #40363a; font-weight: 600; }
+.quick-dates .chip:hover { background: #f9ebe9; border-color: #a99894; color: #1b1517; }
+.quick-dates .chip.active { background: var(--brand-soft); border-color: #e3a3a8; color: #8c0007; font-weight: 700; }
+.segment { border-color: var(--line); }
+.segment .seg { color: #4e4549; font-weight: 550; }
+.segment .seg.active { background: var(--brand-soft); color: #8c0007; font-weight: 700; }
+
+.pill.role { background: #eae5e1; color: #3d3337; }
+.pill.neutral { background: #ebe6e2; color: #4e4549; }
+.pill.leader { background: #fde8e9; color: #8c0007; }
+a { color: var(--brand-600); }
+
+.dead, .muted { color: var(--muted); }
