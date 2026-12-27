@@ -22,6 +22,8 @@ export async function openIccidScanner() {
     let facing = 'user';
     let lastInvalidAt = 0;
     let currentIccid = '';
+    let cameraFailed = false;
+    let permissionStatus = null;
 
     const video = document.createElement('video');
     video.className = 'scan-video';
@@ -132,8 +134,8 @@ export async function openIccidScanner() {
       } else if (name === 'NotAllowedError' || name === 'SecurityError') {
         title = 'Camera is blocked for this site';
         steps = [
-          'Tap the lock / site settings icon at the left of the address bar and set Camera to Allow.',
-          'Reload the page, then tap Scan card again.',
+          'Tap the lock / site settings icon at the left of the address bar and set Camera to Allow — the scanner starts again by itself.',
+          'If it still does not start, reload the page and tap Scan card again.',
           'On Android you may also need: Settings → Apps → Chrome → Permissions → Camera → Allow.',
           'Opened this link inside WhatsApp or another app? Choose “Open in Chrome” instead.',
         ];
@@ -159,6 +161,36 @@ export async function openIccidScanner() {
         ),
       );
     }
+    // Chrome lets the user flip Camera from the address-bar popup while this
+    // scanner is already open. When permission becomes granted, start again
+    // automatically instead of leaving the old "blocked" message on screen.
+    function watchCameraPermission() {
+      const perms = navigator.permissions;
+      if (!perms || !perms.query) return;
+      const attach = (status) => {
+        permissionStatus = status;
+        status.onchange = () => {
+          if (status.state === 'granted' && cameraFailed && !busy && !closed) {
+            cameraFailed = false;
+            helpSlot.replaceChildren();
+            setStatus('Camera allowed — starting…');
+            startCamera();
+          }
+        };
+      };
+      if (permissionStatus) {
+        attach(permissionStatus);
+      } else {
+        perms.query({ name: 'camera' }).then(attach).catch(() => {});
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && cameraFailed && !busy && !closed) {
+        helpSlot.replaceChildren();
+        startCamera();
+      }
+    });
     async function startCamera() {
       if (closed) return;
       helpSlot.replaceChildren();
@@ -216,11 +248,14 @@ export async function openIccidScanner() {
           },
         );
         if (closed) { stopStream(); return; }
+        cameraFailed = false;
         setStatus('Scanning… hold the barcode inside the frame');
       } catch (error) {
         if (closed) return;
+        cameraFailed = true;
         setStatus(cameraErrorMessage(error), 'error');
         showCameraError(error);
+        watchCameraPermission();
       }
     }
 
