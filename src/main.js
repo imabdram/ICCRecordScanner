@@ -243,22 +243,6 @@ async function boot() {
       h('span', { class: 'brand-name' }, 'SIM Registry'),
     ),
     h(
-      'div',
-      { class: 'who' },
-      avatar(profile.full_name, profile.username),
-      h(
-        'div',
-        { style: { minWidth: '0' } },
-        h('div', { class: 'name' }, profile.full_name || profile.username),
-        h('div', { class: 'role' }, roleName(profile.role)),
-        h(
-          'div',
-          { class: 'meta' },
-          [profile.outlet_name, profile.region_name].filter(Boolean).join(' · ') || 'No outlet',
-        ),
-      ),
-    ),
-    h(
       'nav',
       { 'aria-label': 'Primary' },
       h('div', { class: 'nav-title' }, 'Workspace'),
