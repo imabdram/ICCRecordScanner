@@ -133,21 +133,53 @@ export async function renderRecords(root, { profile, go }) {
       draw();
     };
 
+    // Quick date presets: one tap instead of typing the same date in three boxes.
+    const isoAdd = (delta) => {
+      const d = new Date();
+      d.setDate(d.getDate() + delta);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    };
+    const monthStart = () => {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-01';
+    };
+    const presetDefs = [
+      ['Today', () => [today, today]],
+      ['Yesterday', () => [isoAdd(-1), isoAdd(-1)]],
+      ['Last 7 days', () => [isoAdd(-6), today]],
+      ['This month', () => [monthStart(), today]],
+      ['All time', () => ['', '']],
+    ];
+    const presetButtons = new Map();
+    const setRange = (from, to) => {
+      fromInput.value = from;
+      toInput.value = to;
+      dayInput.value = from && from === to ? from : today;
+      onFilter();
+    };
+    const syncPresetChips = () => {
+      for (const [label, button] of presetButtons) {
+        const [from, to] = presetDefs.find(([l]) => l === label)[1]();
+        const on = (state.from || '') === from && (state.to || '') === to;
+        button.classList.toggle('active', on);
+        button.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    };
+
     const draw = () => {
       const filtered = applyFilters(scans);
-      const active = [state.from, state.to, state.rep, state.outlet].filter(Boolean).length;
-
-      // The default view is "today", so say that rather than "2 filters".
       const todayOnly =
         state.from === isoToday() && state.to === state.from && !state.rep && !state.outlet;
 
       if (todayOnly) {
-        countSlot.textContent = `${filtered.length} scan(s) today · ${scans.length} in scope`;
+        countSlot.textContent = `${filtered.length} today · ${scans.length} in scope`;
       } else if (filtered.length === scans.length) {
-        countSlot.textContent = `${scans.length} scan(s)`;
+        countSlot.textContent = `${scans.length} scan${scans.length === 1 ? '' : 's'}`;
       } else {
-        countSlot.textContent = `${filtered.length} of ${scans.length} scan(s) · ${active} filter(s)`;
+        countSlot.textContent = `${filtered.length} of ${scans.length} scans`;
       }
+      syncPresetChips();
+
       mount(
         tableSlot,
         table(
@@ -170,11 +202,11 @@ export async function renderRecords(root, { profile, go }) {
                             class: 'flag',
                             title: `Assigned to ${mismatches.get(s.id).assigned_to_name ?? 'another rep'}`,
                           },
-                          ` ≠ ${mismatches.get(s.id).assigned_to_name ?? 'another rep'}`,
+                          ` â‰  ${mismatches.get(s.id).assigned_to_name ?? 'another rep'}`,
                         )
                       : null,
                     s.card_damaged
-                      ? h('span', { class: 'flag', title: 'Card reported damaged — kept out of exports' }, ' damaged')
+                      ? h('span', { class: 'flag', title: 'Card reported damaged â€” kept out of exports' }, ' damaged')
                       : null,
                   ),
                 ),
@@ -182,30 +214,33 @@ export async function renderRecords(root, { profile, go }) {
             { label: 'Primary', value: (s) => h('span', { class: 'mono' }, s.primary_number) },
             { label: 'Backup', value: (s) => h('span', { class: 'mono' }, s.secondary_number) },
             {
-              // The rep the card belonged to; when it differs from the scanner the
-              // cell is flagged.
-              label: 'Assigned to',
+              // One column for the people: the recorder, plus who the card is
+              // assigned to only when that differs (or when nobody got it).
+              label: 'Sales rep',
               value: (s) => {
                 const assigned = assignments.get(s.id)?.assigned_to_name;
-                if (!assigned) {
-                  // In inventory but never given to a rep: say so plainly.
-                  return h('span', { class: 'cell-sub' }, 'never assigned');
-                }
-                const foreign = assigned !== s.sales_rep_name;
-                return h('span', { class: foreign ? 'flag' : '' }, assigned);
+                const differs = assigned && assigned !== s.sales_rep_name;
+                return h(
+                  'div',
+                  {},
+                  h('div', { class: differs ? 'flag' : '' }, s.sales_rep_name ?? 'â€”'),
+                  differs
+                    ? h('div', { class: 'cell-sub' }, `card assigned to ${assigned}`)
+                    : !assigned
+                      ? h('div', { class: 'cell-sub' }, 'card never assigned')
+                      : null,
+                );
               },
             },
             {
-              // Every scan belongs to a person since v5 removed the device model.
-              label: 'Recorded by',
-              value: (s) => s.sales_rep_name ?? '—',
+              label: 'Outlet',
+              value: (s) => h('div', {}, h('div', {}, s.outlet_name), h('div', { class: 'cell-sub' }, s.region_name ?? 'â€”')),
             },
             {
-              label: 'Outlet · Region',
-              value: (s) => h('div', {}, h('div', {}, s.outlet_name), h('div', { class: 'cell-sub' }, s.region_name ?? '—')),
+              label: 'When',
+              value: (s) =>
+                h('div', {}, h('div', { class: 'num cell-strong' }, fmtTime(s.created_at)), h('div', { class: 'cell-sub' }, fmtDate(s.created_at))),
             },
-            { label: 'Date', value: (s) => fmtDate(s.created_at) },
-            { label: 'Time', value: (s) => h('span', { class: 'num' }, fmtTime(s.created_at)) },
             {
               label: '',
               value: (s) =>
@@ -246,7 +281,6 @@ export async function renderRecords(root, { profile, go }) {
         ),
       );
     };
-
     term.addEventListener('input', draw);
     fromInput.addEventListener('change', () => {
       // Mirror a single-day range onto the stepper; a real range leaves it alone.
@@ -267,46 +301,57 @@ export async function renderRecords(root, { profile, go }) {
       sims = [];
     }
 
-    const recordsPanel = h('div', {}, h(
-              'div',
-              { class: 'cards' },
-              card('Visible scans', scans.length),
-              card('Today', todayCount, { accent: 'accent-red' }),
-              card('Months covered', months.length, { foot: months.slice(0, 2).join(', ') || '—' }),
-            ),
-            h(
-              'div',
-              { class: 'panel' },
-              h(
-                'div',
-                { class: 'toolbar' },
-                h('div', { class: 'search' }, icon('search', 16, 'ico', true), term),
-                countSlot,
-              ),
-              h(
-                'div',
-                { class: 'filters' },
-                h('label', { class: 'filter' }, h('span', {}, 'Day'), dayStepper),
-                h('label', { class: 'filter' }, h('span', {}, 'From'), fromInput),
-                h('label', { class: 'filter' }, h('span', {}, 'To'), toInput),
-                h('label', { class: 'filter' }, h('span', {}, 'Sales rep'), repSelect),
-                h('label', { class: 'filter' }, h('span', {}, 'Outlet'), outletSelect),
-                // Wrapped in a .filter with a hidden label so the button's height and
-                // baseline match the selects beside it.
-                h(
-                  'div',
-                  { class: 'filter no-label' },
-                  h('span', { 'aria-hidden': 'true' }, 'Reset'),
-                  h(
-                    'button',
-                    { class: 'btn secondary sm', type: 'button', onclick: resetFilters },
-                    'Reset filters',
-                  ),
-                ),
-              ),
-              tableSlot,
-            ),);
-
+    const recordsPanel = h('div', {},
+      h(
+        'div',
+        { class: 'records-facts' },
+        h('div', { class: 'fact' }, h('span', {}, 'Visible scans'), h('strong', { class: 'num' }, String(scans.length))),
+        h('div', { class: 'fact' }, h('span', {}, 'Today'), h('strong', { class: 'num' }, String(todayCount))),
+        h('div', { class: 'fact' }, h('span', {}, 'Months covered'), h('strong', { class: 'num' }, String(months.length)), h('small', {}, months.slice(0, 2).join(', ') || 'â€”')),
+      ),
+      h(
+        'div',
+        { class: 'panel records-panel' },
+        h(
+          'div',
+          { class: 'records-search-row' },
+          h('div', { class: 'search' }, icon('search', 16, 'ico', true), term),
+          countSlot,
+          h(
+            'button',
+            { class: 'btn ghost sm', type: 'button', onclick: resetFilters },
+            'Reset filters',
+          ),
+        ),
+        h(
+          'div',
+          { class: 'quick-dates', role: 'group', 'aria-label': 'Quick date ranges' },
+          ...presetDefs.map(([label, range]) => {
+            const button = h(
+              'button',
+              { class: 'chip', type: 'button', 'aria-pressed': 'false', onclick: () => { const [f, t] = range(); setRange(f, t); } },
+              label,
+            );
+            presetButtons.set(label, button);
+            return button;
+          }),
+        ),
+        h(
+          'div',
+          { class: 'records-filters' },
+          h('label', { class: 'filter' }, h('span', {}, 'Day'), dayStepper),
+          h(
+            'label',
+            { class: 'filter' },
+            h('span', {}, 'Date range'),
+            h('div', { class: 'range-pair' }, fromInput, h('span', { 'aria-hidden': 'true' }, 'to'), toInput),
+          ),
+          h('label', { class: 'filter' }, h('span', {}, 'Sales rep'), repSelect),
+          h('label', { class: 'filter' }, h('span', {}, 'Outlet'), outletSelect),
+        ),
+        tableSlot,
+      ),
+    );
     const simsPanel = h(
       'div',
       { style: { display: 'none' } },
