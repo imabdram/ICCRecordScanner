@@ -98,3 +98,6 @@ android/.kotlin/
 # Headless-browser scratch
 .edge-profile/
 .tmp/
+
+# Release APKs are uploaded to GitHub Releases
+releases/
