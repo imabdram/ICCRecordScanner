@@ -2633,3 +2633,22 @@ td .cell-phone, .cell-phone { color: var(--muted); font-size: 13px; font-weight:
   .list-head .outlet-picker { flex: 1 1 100%; }
   .list-head .outlet-picker .outlet-select { flex: 1; max-width: none; width: 100%; }
 }
+
+/* Outlet picker: make the chosen outlet name big and unmistakable */
+.list-head .outlet-picker { gap: 9px; }
+.list-head .outlet-picker > span { font-size: 13px; font-weight: 650; color: var(--ink-2); }
+.list-head .outlet-picker .outlet-select {
+  height: 40px; min-width: 250px; max-width: 320px; width: auto;
+  padding: 0 38px 0 13px; font-size: 14px; font-weight: 650; letter-spacing: 0.002em;
+  color: var(--ink); background-color: #fff;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238a0811' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center;
+  border: 1px solid #b9aea9; border-radius: 10px; box-shadow: 0 1px 1px rgba(25, 15, 18, 0.04);
+}
+.list-head .outlet-picker .outlet-select:hover { background-color: #fffdfc; border-color: #9c8d88; }
+.list-head .outlet-picker .outlet-select:focus { border-color: var(--brand); box-shadow: var(--ring); }
+html[data-theme="dark"] .list-head .outlet-picker .outlet-select { color: var(--ink); background-color: #151216; border-color: #5b4d55; }
+html[data-theme="dark"] .list-head .outlet-picker > span { color: var(--ink-2); }
+@media (max-width: 760px) {
+  .list-head .outlet-picker .outlet-select { min-width: 0; max-width: none; width: 100%; flex: 1; height: 40px; }
+}
