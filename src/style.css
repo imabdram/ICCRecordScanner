@@ -2390,3 +2390,51 @@ input::placeholder, textarea::placeholder { color: #6e6367; }
 a { color: var(--brand-600); }
 
 .dead, .muted { color: var(--muted); }
+
+/* --- Back to the deep crimson sidebar banner (2026-12-27) ----------------
+   Kept from the earlier look: crimson gradient rail, translucent user card,
+   quiet labels, red edge marker on the active item. White header stays. */
+.sidebar {
+  background: linear-gradient(180deg, #680c11 0%, #4d090c 46%, #310507 100%);
+  color: #fff5f5; border-right: 0;
+  padding: 18px 12px 14px;
+}
+.sidebar .brand { color: #fff; gap: 11px; }
+.sidebar .brand img {
+  width: 78px; height: auto; background: #fff; padding: 5px 7px;
+  border-radius: 9px; border: 0; box-sizing: content-box;
+}
+.sidebar .brand-name { color: #fff; font-size: 16px; font-weight: 700; }
+.sidebar .who {
+  display: flex; gap: 11px; align-items: center; padding: 11px;
+  border-radius: 12px; background: rgba(255, 255, 255, 0.075);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.sidebar .who .avatar { background: #8c0007; color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); width: 38px; height: 38px; }
+.sidebar .who .name { color: #fff; font-weight: 650; font-size: 13.5px; line-height: 1.25; }
+.sidebar .who .role { color: #e7c6c9; font-size: 11.5px; font-weight: 550; margin-top: 3px; text-transform: none; letter-spacing: 0; }
+.sidebar .who .meta { color: #dcb5b9; font-size: 11.5px; margin-top: 3px; line-height: 1.35; }
+
+.sidebar nav .nav-title { color: #d6aeb2; font-weight: 650; letter-spacing: 0.04em; }
+.sidebar nav button { color: #f0d9db; font-weight: 500; }
+.sidebar nav button .ico { color: #efc7ca; opacity: 0.8; }
+.sidebar nav button:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
+.sidebar nav button:hover .ico { color: #ffb3b9; opacity: 1; }
+.sidebar nav button.active {
+  background: rgba(255, 255, 255, 0.11); color: #fff; font-weight: 650;
+  box-shadow: none; border-radius: 10px;
+}
+.sidebar nav button.active::before {
+  display: block; content: ''; position: absolute; left: -14px; top: 8px; bottom: 8px;
+  width: 3px; border-radius: 0 3px 3px 0; background: #ff6a73;
+}
+.sidebar nav button.active .ico { color: #ffb3b9; opacity: 1; }
+.sidebar nav button.active .nav-badge { background: #fff; color: #8c0007; }
+.nav-badge { background: #ff6a73; color: #310507; font-weight: 650; }
+.sidebar .btn.secondary { background: transparent; border-color: rgba(255, 255, 255, 0.26); color: #fff; }
+.sidebar .btn.secondary:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(255, 255, 255, 0.4); color: #fff; }
+
+@media (max-width: 360px) {
+  .sidebar .brand img { width: 66px; }
+  .sidebar .brand-name { font-size: 14.5px; }
+}
