@@ -1,11 +1,11 @@
 {
-    "name": "SIM Management System",
+    "name": "SIM Registry",
     "short_name": "SIM Manager",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "Live SIM Management System for Bari Region operations.",
+    "description": "Live SIM Registry for Bari Region operations.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

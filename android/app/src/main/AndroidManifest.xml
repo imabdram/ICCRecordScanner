@@ -8,7 +8,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application
         android:allowBackup="false"
-        android:label="ICC Record Scanner"
+        android:label="SIM Registry"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

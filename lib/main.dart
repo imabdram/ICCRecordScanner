@@ -1,5 +1,5 @@
 // =============================================================================
-// ICC Record Scanner
+// SIM Registry
 //
 // Offline-first SIM recorder. Records are written to SQLite immediately and
 // uploaded to Supabase when the phone has a connection.
@@ -702,7 +702,7 @@ class IccScannerApp extends StatelessWidget {
       brightness: Brightness.light,
     );
     return MaterialApp(
-      title: 'ICC Record Scanner',
+      title: 'SIM Registry',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -867,7 +867,7 @@ class _LoginPageState extends State<LoginPage> {
             ),
             const SizedBox(height: 22),
             const Center(
-              child: Text('ICC Record Scanner',
+              child: Text('SIM Registry',
                   style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700)),
             ),
             const SizedBox(height: 6),

@@ -163,7 +163,7 @@ async function boot() {
     }
     closeDrawer();
     const entry = visibleNav.find((n) => n.id === view) ?? visibleNav[0];
-    document.title = `${entry.label} · SIM Management System`;
+    document.title = `${entry.label} · SIM Registry`;
     mount(content, h('div', { class: 'panel' }, h('p', { class: 'muted' }, 'Loading…')));
     entry.render(content, { profile, go });
     refreshPendingRequests();
@@ -237,7 +237,7 @@ async function boot() {
       { class: 'brand' },
       // Official logo in place of the old red square.
       h('img', { src: '/amtel-logo.png', alt: 'Amtel' }),
-      h('span', { class: 'brand-name' }, 'SIM Management System'),
+      h('span', { class: 'brand-name' }, 'SIM Registry'),
     ),
     h(
       'div',
