@@ -166,8 +166,9 @@ git commit -q -m "Release $tag (build $newBuild)"
 if ($LASTEXITCODE -ne 0) { Fail "git commit failed." }
 
 if (-not $Notes) {
-  $prevTag = (git describe --tags --abbrev=0 HEAD~1 2>$null)
-  if ($LASTEXITCODE -eq 0 -and $prevTag) {
+  # git describe fails when the repo has no tags yet; list tags reachable from the previous commit instead.
+  $prevTag = @(git tag --list --sort=-creatordate "HEAD~1" 2>$null | Where-Object { $_ })[0]
+  if ($prevTag) {
     $Notes = (git log --pretty=format:"- %s" "$prevTag..HEAD") -join "`n"
   } else {
     $Notes = (git log -20 --pretty=format:"- %s") -join "`n"
