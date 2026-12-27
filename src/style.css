@@ -2767,6 +2767,10 @@ button, a, input, select, textarea { touch-action: manipulation; }
 .page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 @media (max-width: 900px) {
+  /* Undo later desktop shell/menu declarations that had overridden the older mobile rules. */
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .content { padding: 20px 18px 56px; }
+  .main-col > .menu-btn { display: inline-flex; }
   /* iOS Safari zooms any focused control under 16px. Keep 16px on phones/tablets. */
   input:not([type='checkbox']):not([type='radio']),
   select,
