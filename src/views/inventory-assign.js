@@ -424,9 +424,10 @@ export async function assignPanel({ profile, onChanged }) {
       type: 'button',
       onclick: () => {
         const rows = [
-          ['Sales rep', 'Outlet', ...INVENTORY_METRICS.map((m) => m.label)],
+          ['Sales rep', 'Phone', 'Outlet', ...INVENTORY_METRICS.map((m) => m.label)],
           ...reps.map((r) => [
             r.full_name || r.username,
+            r.phone ?? '',
             r.outlet_name ?? '',
             ...INVENTORY_METRICS.map((m) => r[m.key] ?? 0),
           ]),
@@ -510,12 +511,8 @@ export async function assignPanel({ profile, onChanged }) {
               h(
                 'div',
                 {},
-                h(
-                  'div',
-                  { class: 'person-line' },
-                  h('span', { class: 'cell-strong' }, (r.full_name || r.username) + (r.user_id === profile.user_id ? ' (you)' : '')),
-                  r.phone ? h('span', { class: 'cell-phone' }, ' · ' + r.phone) : null,
-                ),
+                h('span', { class: 'cell-strong' }, (r.full_name || r.username) + (r.user_id === profile.user_id ? ' (you)' : '')),
+
                 h(
                   'div',
                   { class: 'cell-sub' },
@@ -523,6 +520,7 @@ export async function assignPanel({ profile, onChanged }) {
                 ),
               ),
           },
+          { label: 'Phone', value: (r) => h('span', { class: 'cell-phone num' }, r.phone || '—') },
           { label: 'Outlet', value: (r) => h('span', { class: 'cell-sub' }, r.outlet_name ?? '—') },
           ...INVENTORY_METRICS.map((metric) => ({
             label: metric.label,
