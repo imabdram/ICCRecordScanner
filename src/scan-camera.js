@@ -20,6 +20,8 @@ export async function openIccidScanner() {
     let closed = false;
     let busy = false;
     let facing = 'user';
+    let cameraList = [];
+    let cameraIndex = -1;
     let lastInvalidAt = 0;
     let detectTimer = null;
     let currentIccid = '';
@@ -284,13 +286,34 @@ export async function openIccidScanner() {
         startCamera();
       }
     });
+    function cameraDisplayName() {
+      const cam = cameraIndex >= 0 ? cameraList[cameraIndex] : null;
+      if (cam) return cam.label || ('Camera ' + (cameraIndex + 1));
+      return facing === 'user' ? 'Front camera' : 'Back camera';
+    }
+
+    function updateCameraUi() {
+      const n = cameraList.length;
+      if (n > 1) {
+        switchBtn.disabled = false;
+        switchBtn.textContent = 'Switch camera (' + (Math.max(0, cameraIndex) + 1) + '/' + n + ')';
+        switchBtn.title = 'Switch through every camera on this device';
+      } else if (n === 1) {
+        switchBtn.disabled = true;
+        switchBtn.textContent = '1 camera';
+        switchBtn.title = cameraDisplayName();
+      } else {
+        switchBtn.disabled = false;
+        switchBtn.textContent = 'Switch camera';
+        switchBtn.title = 'Switch camera';
+      }
+    }
     async function startCamera() {
       if (closed) return;
       helpSlot.replaceChildren();
-      setStatus(facing === 'user' ? 'Starting the front camera…' : 'Starting the back camera…');
-      hint.textContent =
-        (facing === 'user' ? 'Front camera' : 'Back camera') +
-        ' · hold the ICCID barcode inside the frame';
+      setStatus('Starting ' + cameraDisplayName() + '…');
+      hint.textContent = cameraDisplayName() + ' · hold the ICCID barcode inside the frame';
+      updateCameraUi();
       stopStream();
 
       const md = navigator.mediaDevices;
@@ -307,13 +330,23 @@ export async function openIccidScanner() {
       //    user's tap, before any lazy import/network wait. Try the requested
       //    camera, a relaxed constraint, then any camera.
       const wants = facing === 'user' ? 'user' : 'environment';
-      const attempts = [
+      const attempts = [];
+      // When Switch camera has chosen a specific physical camera, open exactly that one.
+      const picked = cameraIndex >= 0 ? cameraList[cameraIndex] : null;
+      if (picked && picked.deviceId) {
+        attempts.push(
+          { audio: false, video: { deviceId: { exact: picked.deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } } },
+          { audio: false, video: { deviceId: { exact: picked.deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } } },
+          { audio: false, video: { deviceId: { exact: picked.deviceId } } },
+        );
+      }
+      attempts.push(
         { audio: false, video: { facingMode: { ideal: wants }, width: { ideal: 1920 }, height: { ideal: 1080 } } },
         { audio: false, video: { facingMode: { ideal: wants }, width: { ideal: 1280 }, height: { ideal: 720 } } },
         { audio: false, video: { facingMode: wants } },
         { audio: false, video: { facingMode: { ideal: wants } } },
         { audio: false, video: true },
-      ];
+      );
       let stream = null;
       let lastErr = null;
       for (const constraints of attempts) {
@@ -344,6 +377,21 @@ export async function openIccidScanner() {
       // Torch for low light, zoom for wide-angle cameras, continuous focus.
       const track = stream.getVideoTracks()[0];
       currentTrack = track;
+      // Enumerate every video input now that permission is granted, so Switch
+      // camera can cycle through all of them (front, back, wide, USB, ...).
+      try {
+        const all = (await md.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+        if (all.length) {
+          cameraList = all;
+          const settings = (track.getSettings && track.getSettings()) || {};
+          const actual = settings.deviceId || '';
+          const found = cameraList.findIndex((c) => c.deviceId === actual);
+          if (found >= 0) cameraIndex = found;
+          else if (cameraIndex < 0 || cameraIndex >= cameraList.length) cameraIndex = 0;
+          hint.textContent = cameraDisplayName() + ' · hold the ICCID barcode inside the frame';
+          updateCameraUi();
+        }
+      } catch (_) { /* device list unavailable: keep normal facing controls */ }
       let caps = {};
       try { caps = (track.getCapabilities && track.getCapabilities()) || {}; } catch (_) {}
       if (caps.torch) {
@@ -592,7 +640,11 @@ export async function openIccidScanner() {
     zoomOut.onclick = () => zoomBy(-1);
     switchBtn.onclick = async () => {
       if (busy || closed) return;
-      facing = facing === 'user' ? 'environment' : 'user';
+      if (cameraList.length > 1) {
+        cameraIndex = (Math.max(0, cameraIndex) + 1) % cameraList.length;
+      } else {
+        facing = facing === 'user' ? 'environment' : 'user';
+      }
       stopStream();
       await startCamera();
     };
