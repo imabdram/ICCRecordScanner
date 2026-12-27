@@ -1,10 +1,9 @@
-import { banner, card, errorText, fmtDate, fmtTime, h, icon, mount, roleName, skeletonPanel, table } from '../ui.js';
+import { banner, card, errorText, h, icon, mount, roleName, skeletonPanel, table } from '../ui.js';
 import {
   fetchOutletPool,
   fetchPendingCardRequests,
   fetchRepCounts,
   fetchRepStockStats,
-  fetchScans,
   fetchStockUnassigned,
   fetchTree,
 } from '../data.js';
@@ -23,11 +22,6 @@ const n = (value) => Number(value ?? 0);
 const sum = (rows, pick) => rows.reduce((total, row) => total + n(pick(row)), 0);
 const personName = (r) => r.full_name || r.username || 'Unnamed';
 const joinMeta = (r) => [r.outlet_name, r.region_name].filter(Boolean).join(' · ');
-
-function whenText(iso) {
-  if (!iso) return '—';
-  return `${fmtDate(iso)} · ${fmtTime(iso)}`;
-}
 
 /** Attention row: what, how many, and the page that fixes it. */
 function attentionRow(text, count, view, go, tone = '') {
@@ -56,56 +50,11 @@ function attentionPanel(items, go) {
   );
 }
 
-function latestScansPanel(scans, { title = 'Latest scans', showRep = true, go } = {}) {
-  return h(
-    'section',
-    { class: 'panel' },
-    h(
-      'div',
-      { class: 'panel-head' },
-      h('h2', {}, title),
-      h(
-        'button',
-        { class: 'btn ghost sm', type: 'button', onclick: () => go?.('records') },
-        'All records ›',
-      ),
-    ),
-    table(
-      [
-        {
-          label: 'Customer',
-          value: (s) =>
-            h(
-              'div',
-              {},
-              h('div', { class: 'cell-strong' }, s.customer_name ?? '—'),
-              h('div', { class: 'cell-sub mono' }, s.iccid ?? '—'),
-            ),
-        },
-        { label: 'When', value: (s) => h('span', { class: 'cell-sub' }, whenText(s.created_at)) },
-        ...(showRep
-          ? [
-              { label: 'Sales rep', value: (s) => s.sales_rep_name ?? '—' },
-              { label: 'Outlet', value: (s) => h('span', { class: 'cell-sub' }, s.outlet_name ?? '—') },
-            ]
-          : []),
-        {
-          label: '',
-          value: (s) => (s.card_damaged ? h('span', { class: 'pill off' }, 'damaged') : null),
-        },
-      ],
-      scans.slice(0, 6),
-      'No scans recorded yet.',
-    ),
-  );
-}
-
 // --------------------------------------------------------------- sales rep --
-function renderRep(root, profile, { counts, stats, scans, go }) {
+function renderRep(root, profile, { counts, stats, go }) {
   const mine = counts.find((r) => r.user_id === profile.user_id) ?? { scans_today: 0, scans_total: 0 };
   const myStats = stats.find((r) => r.user_id === profile.user_id) ?? {};
   const inv = inventorySummaryFromRow(myStats);
-  const myScans = scans.filter((s) => s.sales_rep_id === profile.user_id);
 
   const items = [];
   if (inv.returned > 0) {
@@ -156,23 +105,18 @@ function renderRep(root, profile, { counts, stats, scans, go }) {
         card('Assigned', inv.totalGiven, { foot: 'Cards with you now' }),
         card('Remain', inv.available, { foot: 'Ready to scan' }),
       ),
-      h(
-        'div',
-        { class: 'dash-grid2' },
-        latestScansPanel(myScans, { title: 'My latest scans', showRep: false, go }),
-        attentionPanel(
-          items.length
-            ? items
-            : [h('p', { class: 'cell-sub attention-none' }, 'No returned cards waiting.')],
-          go,
-        ),
+      attentionPanel(
+        items.length
+          ? items
+          : [h('p', { class: 'cell-sub attention-none' }, 'No returned cards waiting.')],
+        go,
       ),
     ),
   );
 }
 
 // ------------------------------------------------------------ counter manager --
-function renderLeader(root, profile, { counts, stats, pendingRequests, unassigned, pool, scans, go }) {
+function renderLeader(root, profile, { counts, stats, pendingRequests, unassigned, pool, go }) {
   const countsById = new Map(counts.map((c) => [c.user_id, c]));
   const people = stats
     .map((s) => ({
@@ -285,13 +229,12 @@ function renderLeader(root, profile, { counts, stats, pendingRequests, unassigne
         ),
         attentionPanel(items, go),
       ),
-      latestScansPanel(scans, { go }),
     ),
   );
 }
 
 // ---------------------------------------------------------------- supervisor / admin --
-function renderOverview(root, profile, { counts, stats, tree, pendingRequests, unassigned, pool, scans, go, isAdmin }) {
+function renderOverview(root, profile, { counts, stats, tree, pendingRequests, unassigned, pool, go, isAdmin }) {
   const isSupervisor = profile.role === 'supervisor';
   const reps = counts.filter((r) => r.role === 'sales_rep');
   const activeReps = reps.filter((r) => r.active !== false).length;
@@ -408,7 +351,6 @@ function renderOverview(root, profile, { counts, stats, tree, pendingRequests, u
         ),
         attentionPanel(items, go),
       ),
-      latestScansPanel(scans, { go }),
     ),
   );
 }
@@ -420,7 +362,7 @@ export async function renderDashboard(root, { profile, go }) {
   try {
     const role = profile.role;
     const needsPool = role === 'team_leader' || role === 'supervisor';
-    const [counts, stats, tree, pendingRequests, unassigned, pool, scans] = await Promise.all([
+    const [counts, stats, tree, pendingRequests, unassigned, pool] = await Promise.all([
       fetchRepCounts().catch(() => []),
       fetchRepStockStats().catch(() => []),
       role === 'admin' || role === 'supervisor'
@@ -431,16 +373,15 @@ export async function renderDashboard(root, { profile, go }) {
         : Promise.resolve(0),
       role === 'sales_rep' ? Promise.resolve([]) : fetchStockUnassigned().catch(() => []),
       needsPool ? fetchOutletPool().catch(() => 0) : Promise.resolve(0),
-      fetchScans(8).catch(() => []),
     ]);
 
     if (role === 'sales_rep') {
-      renderRep(root, profile, { counts, stats, scans, go });
+      renderRep(root, profile, { counts, stats, go });
     } else if (role === 'team_leader') {
-      renderLeader(root, profile, { counts, stats, pendingRequests: n(pendingRequests), unassigned, pool, scans, go });
+      renderLeader(root, profile, { counts, stats, pendingRequests: n(pendingRequests), unassigned, pool, go });
     } else {
       renderOverview(root, profile, {
-        counts, stats, tree, pendingRequests: n(pendingRequests), unassigned, pool, scans, go, isAdmin: role === 'admin',
+        counts, stats, tree, pendingRequests: n(pendingRequests), unassigned, pool, go, isAdmin: role === 'admin',
       });
     }
   } catch (error) {
