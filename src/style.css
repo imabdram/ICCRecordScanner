@@ -2555,3 +2555,13 @@ html[data-theme="dark"] a { color: #f0858c; }
 .list-head-action { margin-left: auto; }
 html[data-theme="dark"] .list-head .hint { color: var(--muted); }
 @media (max-width: 640px) { .list-head-action { margin-left: 0; } }
+
+/* Inventory people search */
+.list-head .list-search { position: relative; flex: 1 1 240px; max-width: 380px; margin-left: 8px; }
+.list-head .list-search input { width: 100%; height: 36px; padding-left: 34px; font-size: 13px; }
+.list-head .list-search .ico { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.list-head .list-head-action { margin-left: auto; }
+@media (max-width: 700px) {
+  .list-head .list-search { flex: 1 1 100%; margin-left: 0; max-width: none; }
+  .list-head .list-head-action { margin-left: 0; }
+}

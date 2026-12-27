@@ -404,6 +404,57 @@ export async function assignPanel({ profile, onChanged }) {
   const slot = h('div', {});
   const status = h('div', {});
   let reps = [];
+  let searchTerm = '';
+
+  const countSlot = h('span', { class: 'hint' });
+  const tableSlot = h('div', {});
+  const searchInput = h('input', {
+    type: 'search',
+    placeholder: 'Search name, username or outlet...',
+    'aria-label': 'Search people',
+    oninput: (event) => {
+      searchTerm = event.target.value.trim().toLowerCase();
+      paint();
+    },
+  });
+  const exportCsv = h(
+    'button',
+    {
+      class: 'btn ghost sm',
+      type: 'button',
+      onclick: () => {
+        const rows = [
+          ['Sales rep', 'Outlet', ...INVENTORY_METRICS.map((m) => m.label)],
+          ...reps.map((r) => [
+            r.full_name || r.username,
+            r.outlet_name ?? '',
+            ...INVENTORY_METRICS.map((m) => r[m.key] ?? 0),
+          ]),
+        ];
+        const csv = rows
+          .map((row) => row.map((cell) => '"' + String(cell).replace(/"/g, '""') + '"').join(','))
+          .join('\r\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const a = h('a', { href: url, download: 'inventory-team.csv' });
+        document.body.append(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      },
+    },
+    'Export CSV',
+  );
+
+  slot.append(
+    h(
+      'div',
+      { class: 'list-head' },
+      countSlot,
+      h('div', { class: 'list-search' }, icon('search', 16, 'ico', true), searchInput),
+      h('div', { class: 'list-head-action' }, exportCsv),
+    ),
+    tableSlot,
+  );
 
   const load = async () => {
     status.replaceChildren();
@@ -414,54 +465,38 @@ export async function assignPanel({ profile, onChanged }) {
       const stats = await fetchRepStockStats();
       reps = stats
         .filter((r) => r.active !== false)
-        .map((r) => ({ ...r, ...inventorySummaryFromRow(r) }));    } catch (error) {
+        .map((r) => ({ ...r, ...inventorySummaryFromRow(r) }));
+    } catch (error) {
       status.replaceChildren(banner('error', schemaHint(error, 'scripts/schema_v31_active_reps.sql')));
       reps = [];
     }
-    draw();
+    paint();
   };
 
-  const draw = () => {
-    const count = (value) =>
-      h('span', { class: 'num-cell' + (Number(value ?? 0) === 0 ? ' zero' : '') }, num(value));
-    const exportCsv = h(
-      'button',
-      {
-        class: 'btn ghost sm',
-        type: 'button',
-        onclick: () => {
-          const rows = [
-            ['Sales rep', 'Outlet', ...INVENTORY_METRICS.map((m) => m.label)],
-            ...reps.map((r) => [
-              r.full_name || r.username,
-              r.outlet_name ?? '',
-              ...INVENTORY_METRICS.map((m) => r[m.key] ?? 0),
-            ]),
-          ];
-          const csv = rows
-            .map((row) => row.map((cell) => '"' + String(cell).replace(/"/g, '""') + '"').join(','))
-            .join('\r\n');
-          const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-          const a = h('a', { href: url, download: 'inventory-team.csv' });
-          document.body.append(a);
-          a.click();
-          a.remove();
-          URL.revokeObjectURL(url);
-        },
-      },
-      'Export CSV',
-    );
-
+  const paint = () => {
     const scopeWords =
       profile.role === 'team_leader' ? 'in your outlet' : profile.role === 'supervisor' ? 'in your region' : 'in scope';
+    const q = searchTerm;
+    const visible = q
+      ? reps.filter((r) =>
+          [
+            r.full_name,
+            r.username,
+            r.outlet_name,
+            r.role === 'team_leader' ? 'counter manager' : 'sales rep',
+          ].some((value) => String(value ?? '').toLowerCase().includes(q)),
+        )
+      : reps;
 
-    slot.replaceChildren(
-      h(
-        'div',
-        { class: 'list-head' },
-        h('span', { class: 'hint' }, 'Everyone holding cards ' + scopeWords + ' · ' + num(reps.length) + (reps.length === 1 ? ' person' : ' people')),
-        h('div', { class: 'list-head-action' }, exportCsv),
-      ),
+    countSlot.textContent =
+      'Everyone holding cards ' + scopeWords + ' · ' + num(reps.length) + (reps.length === 1 ? ' person' : ' people') +
+      (q ? ' · ' + num(visible.length) + ' matching' : '');
+
+    const count = (value) =>
+      h('span', { class: 'num-cell' + (Number(value ?? 0) === 0 ? ' zero' : '') }, num(value));
+
+    mount(
+      tableSlot,
       table(
         [
           {
@@ -521,8 +556,10 @@ export async function assignPanel({ profile, onChanged }) {
               ),
           },
         ],
-        reps,
-        'No sales reps in your team yet. Ask an admin to add them under Users & Team.',
+        visible,
+        reps.length === 0
+          ? 'No cards held in your scope yet.'
+          : 'No one matches "' + searchInput.value.trim() + '". Clear the search to see everyone.',
       ),
     );
   };
