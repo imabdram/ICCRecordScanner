@@ -2212,3 +2212,109 @@ a { color: var(--brand); }
 @media (max-width: 360px) {
   .sidebar .brand img { width: 70px; }
 }
+
+/* --- Everyday comfort pass (2026-12-27) ----------------------------------
+   Less saturated red area, softer edges, calmer text contrast and roomier rows:
+   built for eight hours of use, not for a screenshot. */
+:root {
+  --bg: #f7f5f2;
+  --surface: #ffffff;
+  --surface-2: #f6f3f0;
+  --ink: #251f21;
+  --ink-2: #453b3f;
+  --muted: #6f666a;
+  --line: #e8e3df;
+  --line-strong: #d4cbc7;
+  --brand: #a80d17;
+  --brand-600: #8a0811;
+  --brand-700: #75060d;
+  --brand-soft: #fbecEC;
+  --red: #a80d17;
+  --red-600: #8a0811;
+  --red-soft: #fbecEC;
+  --ring: 0 0 0 3px rgba(168, 13, 23, 0.16);
+  --font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  font-size: 14.5px;
+}
+html { scroll-behavior: smooth; }
+body { background: var(--bg); color: var(--ink); line-height: 1.5; }
+::selection { background: #f6dfe0; }
+
+/* rail: warm off-white, active item is a soft blush tab with a red edge */
+.sidebar { background: #f3efec; border-right: 1px solid #e6dfda; }
+.sidebar nav .nav-title { color: #8f8388; font-size: 11px; letter-spacing: 0.05em; }
+.sidebar nav button { color: #40363a; font-weight: 500; padding: 10px 12px; min-height: 40px; }
+.sidebar nav button .ico { color: #6d5e64; opacity: 0.72; }
+.sidebar nav button:hover { background: #f9eeed; color: var(--brand-600); }
+.sidebar nav button.active {
+  background: var(--brand-soft); color: var(--brand-600); font-weight: 650;
+  box-shadow: inset 3px 0 0 var(--brand); border-radius: 9px;
+}
+.sidebar nav button.active .ico { color: var(--brand); opacity: 0.9; }
+.sidebar nav button.active .nav-badge { background: var(--brand); color: #fff; }
+.sidebar .brand-name { font-weight: 650; }
+
+/* header: thin red baseline, not a band of colour */
+.topbar { border-bottom: 2px solid #d9b6b8; background: #fffdfc; }
+.topbar-title strong { font-size: 19px; font-weight: 650; letter-spacing: -0.015em; color: var(--ink); }
+.topbar-date { color: var(--muted); font-size: 11.5px; }
+.topbar-user .name { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.topbar-user .meta { font-size: 11.5px; color: var(--muted); }
+.topbar-user .avatar { background: #f7e4e4; border: 1px solid #edcfd1; color: var(--brand-600); }
+.page-head h1, h1 { color: var(--ink); }
+.crumbs { color: var(--muted); }
+
+/* surfaces */
+.panel { border-color: var(--line); border-radius: 14px; }
+.card { border-color: var(--line); border-radius: 14px; }
+.cards .card { padding: 16px 18px; }
+.card-label { color: var(--muted); font-size: 12.5px; font-weight: 550; }
+.card-value, .records-facts .fact strong { color: var(--ink); font-weight: 600; letter-spacing: -0.03em; }
+.card-foot { color: var(--muted); font-size: 11.75px; line-height: 1.45; }
+
+/* controls */
+.btn { font-weight: 600; letter-spacing: 0; height: 38px; border-radius: 9px; }
+.btn:hover { background: var(--brand-600); border-color: var(--brand-600); }
+.btn.secondary, .sidebar .btn.secondary { background: #fff; border: 1px solid #d7cfca; color: var(--ink-2); }
+.btn.secondary:hover, .sidebar .btn.secondary:hover { background: #f8f4f1; border-color: #c9beba; color: var(--ink); }
+.btn.ghost:hover { background: #f4efec; }
+.btn:focus-visible, input:focus, select:focus, textarea:focus { outline: none; box-shadow: var(--ring); border-color: var(--brand); }
+input, select, textarea { border-color: #d9d0cc; border-radius: 9px; }
+input::placeholder, textarea::placeholder { color: #8d8286; }
+.quick-dates .chip { border-color: #ded6d2; color: var(--muted); }
+.quick-dates .chip:hover { background: #f8f1f0; border-color: #cdbdbc; color: var(--ink); }
+.quick-dates .chip.active { background: var(--brand-soft); border-color: #edc5c8; color: var(--brand-600); font-weight: 650; }
+
+/* tables: slightly taller rows, gentler hover, calm header */
+.table-wrap { border-color: var(--line); border-radius: 12px; }
+thead th { background: #f8f5f3; color: #6f666a; font-weight: 600; font-size: 11.75px; letter-spacing: 0.012em; padding: 10px 14px; }
+tbody td { padding: 12px 14px; border-bottom: 1px solid #f0ebe8; }
+tbody tr:hover { background: #fcf9f7; }
+tbody tr:last-child td { border-bottom: 0; }
+.cell-strong { font-weight: 600; }
+.row-actions .icon-btn { color: #7a6f74; }
+
+/* tabs & pills */
+.segment { background: #fff; border-color: var(--line); }
+.segment .seg { padding: 8px 15px; color: var(--muted); }
+.segment .seg:hover { background: #f9f3f2; color: var(--ink); }
+.segment .seg.active { background: var(--brand-soft); color: var(--brand-600); font-weight: 650; }
+.pill { font-weight: 600; }
+.pill.leader { background: #f9ebeb; color: var(--brand-600); }
+.pill.role { background: #f1eeed; color: #60555a; }
+.pill.neutral { background: #f2efed; color: #6f666a; }
+
+/* dialogs */
+.modal-overlay { background: rgba(25, 18, 20, 0.45); }
+.modal { box-shadow: 0 18px 50px -20px rgba(20, 10, 12, 0.32); border-radius: 16px; }
+.banner { border-radius: 10px; }
+
+@media (max-width: 900px) {
+  .sidebar { background: #f6f2ef; }
+  .content { padding: 20px 20px 56px; }
+}
+@media (max-width: 640px) {
+  :root { font-size: 14px; }
+  .content { padding: 16px 14px 48px; }
+  .btn { height: 40px; }
+}
