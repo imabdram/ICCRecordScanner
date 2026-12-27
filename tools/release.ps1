@@ -12,6 +12,10 @@
       .\tools\release.cmd -Notes "..."     # release notes (default: commits since last tag)
       .\tools\release.cmd -Plan            # only show what would happen, change nothing
       .\tools\release.cmd -SkipChecks      # skip flutter analyze/test (not recommended)
+      .\tools\release.cmd -AllAbis         # build the big universal APK (all CPU types)
+
+  By default the APK is built for arm64-v8a only (~25 MB instead of ~71 MB): every
+  modern phone is arm64. Use -AllAbis only when you must support old 32-bit phones.
 
   What it does, in order:
     1. checks you are on main; every pending change is included in the release commit;
@@ -19,7 +23,7 @@
     3. writes `version: X.Y.Z+N` in pubspec.yaml (the app reads it from the APK, so the
        app's "current version" is the same value — no second copy to forget);
     4. flutter analyze --no-pub and flutter test --no-pub;
-    5. flutter build apk --release -> copies the APK to releases\Amtel-scan-X.Y.Z.apk;
+    5. flutter build apk --release --target-platform android-arm64 -> copies the APK to releases\Amtel-scan-X.Y.Z.apk;
     6. commits ALL pending changes + the version bump as "Release vX.Y.Z (build N)", tags vX.Y.Z;
     7. pushes main and the tag to origin;
     8. creates the GitHub Release vX.Y.Z (non-draft, non-prerelease) and uploads the APK asset.
@@ -115,7 +119,8 @@ Step "Release plan"
 Write-Host "  version   $curVersion+$curBuild -> $newVersion+$newBuild"
 Write-Host "  tag       $tag"
 Write-Host "  APK       releases\$apkName"
-Write-Host "  repo      $repo"
+Write-Host "  repo      $repo
+  ABI       $(if ($AllAbis) { "all (universal, large APK)" } else { "arm64-v8a only (~25 MB)" })"
 Write-Host "  checks    $(if ($SkipChecks) { 'skipped' } else { 'flutter analyze + flutter test' })"
 if ($Plan) {
   if ($dirty.Count -gt 0) {
@@ -145,8 +150,13 @@ if (-not $SkipChecks) {
 }
 
 # ------------------------------------------------------------------ build ----
-Step "flutter build apk --release"
-& flutter build apk --release
+if ($AllAbis) {
+  Step "flutter build apk --release (all CPU types)"
+  & flutter build apk --release
+} else {
+  Step "flutter build apk --release (arm64-v8a only)"
+  & flutter build apk --release --target-platform android-arm64
+}
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path $builtApk)) { [System.IO.File]::WriteAllText($pubspecPath, $pubspecText, (New-Object System.Text.UTF8Encoding($false))); Fail "The release APK was not built; pubspec.yaml version restored." }
 New-Item -ItemType Directory -Force -Path $apkOutDir | Out-Null
 Copy-Item $builtApk $apkOut -Force
