@@ -2142,3 +2142,17 @@ a { color: var(--brand); }
   .topbar { min-height: 56px; }
   .main-col > .menu-btn { top: 66px; }
 }
+
+/* --- logo: use the tightly cropped Amtel mark so it is actually visible --- */
+.sidebar .brand { gap: 12px; padding: 2px 6px; align-items: center; }
+.sidebar .brand img {
+  width: 76px; height: auto; box-sizing: content-box; display: block;
+  background: #fff; padding: 7px 9px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.sidebar .brand-name { white-space: nowrap; font-size: 15.5px; letter-spacing: -0.01em; }
+.login-logo { width: 150px; }
+@media (max-width: 360px) {
+  .sidebar .brand img { width: 62px; }
+  .sidebar .brand-name { font-size: 14px; }
+}

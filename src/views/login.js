@@ -50,7 +50,7 @@ export function renderLogin(root, onSignedIn) {
     h(
       'div',
       { class: 'login-brand' },
-      h('img', { src: '/amtel-logo.png', alt: 'Amtel', class: 'login-logo' }),
+      h('img', { src: '/amtel-logo-mark.png', alt: 'Amtel', class: 'login-logo' }),
       h('span', { class: 'tagline' }, 'Always closer you'),
     ),
     h('h1', { class: 'login-title' }, 'SIM Management System'),

@@ -239,7 +239,7 @@ async function boot() {
     h(
       'div',
       { class: 'brand' },
-      h('img', { src: '/amtel-logo.png', alt: 'Amtel' }),
+      h('img', { src: '/amtel-logo-mark.png', alt: 'Amtel' }),
       h('span', { class: 'brand-name' }, 'SIM Registry'),
     ),
     h(
