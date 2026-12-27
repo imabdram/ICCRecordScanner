@@ -2615,3 +2615,21 @@ td .cell-phone, .cell-phone { color: var(--muted); font-size: 13px; font-weight:
   .list-head .outlet-picker { flex: 1 1 100%; }
   .list-head .outlet-picker select { flex: 1; max-width: none; width: 100%; }
 }
+
+/* Inventory people toolbar: one tidy row — count left, search + outlet + export right */
+.list-head { align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.list-head > .hint:first-child { margin-right: auto; }
+.list-head .list-search { margin-left: 0; flex: 1 1 260px; max-width: 380px; }
+.list-head .outlet-picker {
+  display: flex; flex-direction: row; align-items: center; gap: 7px;
+  margin: 0; flex: 0 1 auto; padding: 0; min-width: 0;
+}
+.list-head .outlet-picker > span { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; margin: 0; }
+.list-head .outlet-picker .outlet-select { height: 36px; min-width: 180px; max-width: 230px; margin: 0; font-size: 13px; font-weight: 550; }
+.list-head .list-head-action { margin-left: 0; flex: none; }
+@media (max-width: 760px) {
+  .list-head > .hint:first-child { flex: 1 1 100%; margin-right: 0; }
+  .list-head .list-search { flex: 1 1 100%; max-width: none; }
+  .list-head .outlet-picker { flex: 1 1 100%; }
+  .list-head .outlet-picker .outlet-select { flex: 1; max-width: none; width: 100%; }
+}
