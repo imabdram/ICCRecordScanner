@@ -32,6 +32,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -1688,6 +1689,18 @@ class StockService {
   }
 }
 
+/// Asks Android for the camera permission before the scanner starts.
+/// Returns null when granted, 'blocked' when the user must allow it in Settings,
+/// or 'denied' for a plain refusal (we may ask again).
+Future<String?> cameraPermissionIssue() async {
+  var status = await Permission.camera.status;
+  if (status.isDenied) {
+    status = await Permission.camera.request();
+  }
+  if (status.isGranted || status.isLimited) return null;
+  if (status.isPermanentlyDenied || status.isRestricted) return 'blocked';
+  return 'denied';
+}
 class ScannerTab extends StatefulWidget {
   const ScannerTab({
     super.key,
@@ -1706,21 +1719,119 @@ class ScannerTab extends StatefulWidget {
   State<ScannerTab> createState() => _ScannerTabState();
 }
 
-class _ScannerTabState extends State<ScannerTab> {
+class _ScannerTabState extends State<ScannerTab> with WidgetsBindingObserver {
   final MobileScannerController _camera = MobileScannerController(
+    autoStart: false,
     detectionSpeed: DetectionSpeed.noDuplicates,
     formats: const [BarcodeFormat.qrCode, BarcodeFormat.code128, BarcodeFormat.code39],
   );
 
   bool _torch = false;
   bool _busy = false;
+  bool _startingCamera = false;
+  String? _cameraProblem;
   DateTime _lastHit = DateTime.fromMillisecondsSinceEpoch(0);
   StockSummary _summary = StockSummary.empty;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startCamera());
     _refreshSummary();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _cameraProblem != null) {
+      _startCamera();
+    }
+  }
+
+  Future<void> _startCamera() async {
+    if (_startingCamera) return;
+    _startingCamera = true;
+    try {
+      final problem = await cameraPermissionIssue();
+      if (!mounted) return;
+      if (problem != null) {
+        setState(() => _cameraProblem = problem);
+        return;
+      }
+      if (_cameraProblem != null) setState(() => _cameraProblem = null);
+      try {
+        await _camera.start();
+      } catch (_) {
+        // The widget may attach a frame later; one retry is enough.
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        try {
+          await _camera.start();
+        } catch (_) {
+          if (mounted) setState(() => _cameraProblem = 'error');
+        }
+      }
+    } catch (_) {
+      if (mounted) setState(() => _cameraProblem = 'error');
+    } finally {
+      _startingCamera = false;
+    }
+  }
+
+  Widget _cameraProblemPanel() {
+    final blocked = _cameraProblem == 'blocked';
+    final denied = _cameraProblem == 'denied';
+    final title = blocked || denied ? 'Camera permission needed' : 'Camera could not start';
+    final body = blocked
+        ? 'Allow Camera for SIM Registry in Android Settings -> Apps -> SIM Registry -> Permissions -> Camera, then come back and tap Try again.'
+        : denied
+            ? 'SIM Registry needs the camera to scan the ICCID barcode.'
+            : 'Close any other camera app, or restart the phone, then tap Try again. You can still type the ICCID with Enter manually.';
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 320),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+      decoration: BoxDecoration(
+        color: const Color(0xEE1B1518),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(blocked ? Icons.lock_outline : Icons.no_photography_outlined,
+              color: Colors.white, size: 34),
+          const SizedBox(height: 10),
+          Text(title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text(body,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.4)),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              if (blocked)
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+                  onPressed: () => openAppSettings(),
+                  child: const Text('Open Settings'),
+                ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: AppConfig.ink),
+                onPressed: () {
+                  setState(() => _cameraProblem = null);
+                  _startCamera();
+                },
+                child: Text(blocked ? 'Try again' : denied ? 'Allow camera' : 'Try again'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _refreshSummary() async {
@@ -1730,6 +1841,7 @@ class _ScannerTabState extends State<ScannerTab> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _camera.dispose();
     super.dispose();
   }
@@ -1890,8 +2002,21 @@ class _ScannerTabState extends State<ScannerTab> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          MobileScanner(controller: _camera, onDetect: _onDetect),
+          MobileScanner(
+            controller: _camera,
+            onDetect: _onDetect,
+            errorBuilder: (context, error) => const SizedBox.expand(),
+          ),
           const _ScanFrame(),
+          if (_cameraProblem != null)
+            Positioned.fill(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: _cameraProblemPanel(),
+                ),
+              ),
+            ),
           SafeArea(
             child: Column(
               children: [
@@ -2335,14 +2460,58 @@ class _RescanPage extends StatefulWidget {
   State<_RescanPage> createState() => _RescanPageState();
 }
 
-class _RescanPageState extends State<_RescanPage> {
+class _RescanPageState extends State<_RescanPage> with WidgetsBindingObserver {
   final MobileScannerController _c = MobileScannerController(
+    autoStart: false,
     detectionSpeed: DetectionSpeed.noDuplicates,
   );
   bool _done = false;
+  bool _starting = false;
+  String? _problem;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _problem != null) _start();
+  }
+
+  Future<void> _start() async {
+    if (_starting) return;
+    _starting = true;
+    try {
+      final issue = await cameraPermissionIssue();
+      if (!mounted) return;
+      if (issue != null) {
+        setState(() => _problem = issue);
+        return;
+      }
+      if (_problem != null) setState(() => _problem = null);
+      try {
+        await _c.start();
+      } catch (_) {
+        await Future<void>.delayed(const Duration(milliseconds: 350));
+        try {
+          await _c.start();
+        } catch (_) {
+          if (mounted) setState(() => _problem = 'error');
+        }
+      }
+    } catch (_) {
+      if (mounted) setState(() => _problem = 'error');
+    } finally {
+      _starting = false;
+    }
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _c.dispose();
     super.dispose();
   }
@@ -2362,23 +2531,87 @@ class _RescanPageState extends State<_RescanPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) {
+    final blocked = _problem == 'blocked';
+    final denied = _problem == 'denied';
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
         backgroundColor: Colors.black,
-        appBar: AppBar(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-          title: const Text('Scan again'),
-        ),
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            MobileScanner(controller: _c, onDetect: _onDetect),
-            const _ScanFrame(),
-          ],
-        ),
-      );
+        foregroundColor: Colors.white,
+        title: const Text('Scan again'),
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          MobileScanner(
+            controller: _c,
+            onDetect: _onDetect,
+            errorBuilder: (context, error) => const SizedBox.expand(),
+          ),
+          const _ScanFrame(),
+          if (_problem != null)
+            Positioned.fill(
+              child: Container(
+                color: const Color(0xCC000000),
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(blocked ? Icons.lock_outline : Icons.no_photography_outlined,
+                            color: Colors.white, size: 36),
+                        const SizedBox(height: 10),
+                        Text(
+                          blocked || denied ? 'Camera permission needed' : 'Camera could not start',
+                          style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          blocked
+                              ? 'Allow Camera for SIM Registry in Android Settings -> Apps -> SIM Registry -> Permissions -> Camera, then tap Try again.'
+                              : denied
+                                  ? 'SIM Registry needs the camera to scan the ICCID barcode.'
+                                  : 'Close other camera apps, then tap Try again.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.4),
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            if (blocked)
+                              OutlinedButton(
+                                style: OutlinedButton.styleFrom(
+                                    foregroundColor: Colors.white,
+                                    side: const BorderSide(color: Colors.white38)),
+                                onPressed: () => openAppSettings(),
+                                child: const Text('Open Settings'),
+                              ),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                  backgroundColor: Colors.white, foregroundColor: AppConfig.ink),
+                              onPressed: () {
+                                setState(() => _problem = null);
+                                _start();
+                              },
+                              child: Text(blocked ? 'Try again' : denied ? 'Allow camera' : 'Try again'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
-
 class _LabeledField extends StatelessWidget {
   const _LabeledField({
     required this.label,
