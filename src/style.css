@@ -3085,3 +3085,17 @@ html:not([data-theme="dark"]) .sidebar nav button { color: #f5e8e9; }
 html:not([data-theme="dark"]) .sidebar nav .nav-title { color: #e2bdc1; }
 html:not([data-theme="dark"]) .sidebar nav button .ico { color: #f1c9cd; }
 html:not([data-theme="dark"]) .sidebar .btn.secondary { color: #ffffff; border-color: rgba(255, 255, 255, 0.42); }
+
+/* Fix: light-theme white secondary button rule leaked into the crimson sidebar,
+   leaving Install app / Sign out as white text on a white background. */
+html:not([data-theme="dark"]) .sidebar .btn.secondary {
+  background: transparent;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.42);
+}
+html:not([data-theme="dark"]) .sidebar .btn.secondary:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.62);
+}
+html:not([data-theme="dark"]) .sidebar .btn.secondary .ico { color: inherit; }
