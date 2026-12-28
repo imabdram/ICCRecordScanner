@@ -190,6 +190,8 @@ export async function renderInventory(root, { profile }) {
     reps = r;
     unassigned = u;
     assignments = a;
+    // Keep the sidebar Reconciliation badge in sync after resolving a scan.
+    try { window.dispatchEvent(new CustomEvent('sim-recon-changed')); } catch (_) {}
     writtenOff = w;
     stockStats = s;
     // Refresh cache so realtime subscribers also get the new values

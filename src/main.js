@@ -254,6 +254,9 @@ async function boot() {
     }
   }
 
+  // Inventory dispatches this after Add to stock / Not our card / bulk resolve.
+  window.addEventListener('sim-recon-changed', () => { refreshReconciliationBadge(); });
+
   const viewFromHash = () => (window.location.hash || '#dashboard').slice(1);
   const normalise = (view) => (visibleNav.some((n) => n.id === view) ? view : 'dashboard');
 
