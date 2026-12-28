@@ -2973,3 +2973,17 @@ button, a, input, select, textarea { touch-action: manipulation; }
 @media (max-width: 640px) {
   .install-help .modal-actions .btn { flex: 1 1 100%; }
 }
+
+/* Fix checkboxes: the global input rule gave them a 40px height, making the
+   Reconciliation "Select all" control a giant square with its label below. */
+input[type='checkbox'] {
+  width: 18px; height: 18px; min-height: 0; padding: 0; flex: none;
+  accent-color: var(--brand); vertical-align: middle; cursor: pointer;
+}
+input[type='checkbox']:disabled { opacity: 0.5; cursor: not-allowed; }
+.toolbar.recon-toolbar { justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.toolbar .check-label {
+  display: flex; flex-direction: row; align-items: center; gap: 8px;
+  margin: 0; padding: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer;
+}
+.toolbar .check-label input[type='checkbox'] { width: 18px; height: 18px; }

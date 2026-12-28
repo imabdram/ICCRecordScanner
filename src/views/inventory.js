@@ -674,8 +674,8 @@ export async function renderInventory(root, { profile }) {
     const selected = new Set();
     const selectAll = h('input', { type: 'checkbox', 'aria-label': 'Select all cards' });
     const bulk = h('button', { class: 'btn primary sm', type: 'button', disabled: true }, 'Add selected to stock');
-    const toolbar = h('div', { class: 'toolbar', style: { justifyContent: 'space-between', marginBottom: '10px' } },
-      h('label', { class: 'filter' }, selectAll, h('span', {}, 'Select all')),
+    const toolbar = h('div', { class: 'toolbar recon-toolbar' },
+      h('label', { class: 'check-label' }, selectAll, h('span', {}, 'Select all')),
       bulk,
     );
     const update = () => { bulk.disabled = selected.size === 0; };
