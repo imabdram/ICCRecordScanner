@@ -2987,3 +2987,101 @@ input[type='checkbox']:disabled { opacity: 0.5; cursor: not-allowed; }
   margin: 0; padding: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer;
 }
 .toolbar .check-label input[type='checkbox'] { width: 18px; height: 18px; }
+
+/* ==========================================================================
+   Light theme polish: pure white page + stronger, readable contrast.
+   Scoped to light mode so the dark theme keeps its own tokens.
+   ========================================================================== */
+html:not([data-theme="dark"]) {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f8f6f6;
+  --ink: #120c0e;
+  --ink-2: #2a2225;
+  --muted: #4a4145;
+  --line: #d6cfcb;
+  --line-strong: #afa39e;
+  --brand: #b30009;
+  --brand-600: #870006;
+  --brand-soft: #fde8ea;
+  --red: #b30009;
+  --red-600: #8c0007;
+  --red-soft: #fde8ea;
+}
+
+html:not([data-theme="dark"]) body { background: #ffffff; color: var(--ink); }
+
+/* White surfaces need an edge to read as cards on a white page. */
+html:not([data-theme="dark"]) .panel,
+html:not([data-theme="dark"]) .card {
+  border-color: var(--line);
+  box-shadow: 0 1px 2px rgba(18, 12, 14, 0.05), 0 10px 26px -24px rgba(18, 12, 14, 0.22);
+}
+html:not([data-theme="dark"]) .panel.flat { box-shadow: none; }
+html:not([data-theme="dark"]) .dashboard-page .cards .card,
+html:not([data-theme="dark"]) .dashboard-hero .card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgba(18, 12, 14, 0.05), 0 10px 26px -24px rgba(18, 12, 14, 0.22);
+}
+html:not([data-theme="dark"]) .dashboard-page .panel { border-color: var(--line); }
+html:not([data-theme="dark"]) .panel .panel,
+html:not([data-theme="dark"]) .card .card { box-shadow: none; }
+html:not([data-theme="dark"]) .login-card {
+  background: #ffffff;
+  border-color: #ddd5d1;
+  box-shadow: 0 24px 60px -30px rgba(18, 12, 14, 0.30), 0 2px 6px rgba(18, 12, 14, 0.05);
+}
+html:not([data-theme="dark"]) .login-notice { background: #fdf9f9; border-color: #e9d6d8; }
+html:not([data-theme="dark"]) .login-notice p { color: #4b3a3e; }
+html:not([data-theme="dark"]) .notice-title { color: #7d1f29; }
+html:not([data-theme="dark"]) .auth-wrap { background: #ffffff; }
+
+/* Muted labels: darker so small text stays comfortable on pure white. */
+html:not([data-theme="dark"]) .page-head .sub,
+html:not([data-theme="dark"]) .sub,
+html:not([data-theme="dark"]) .hint,
+html:not([data-theme="dark"]) .cell-sub,
+html:not([data-theme="dark"]) .crumbs,
+html:not([data-theme="dark"]) .card-label,
+html:not([data-theme="dark"]) .card-foot,
+html:not([data-theme="dark"]) .topbar-date,
+html:not([data-theme="dark"]) .topbar-user .meta,
+html:not([data-theme="dark"]) .panel-head .hint,
+html:not([data-theme="dark"]) .records-facts .fact > span,
+html:not([data-theme="dark"]) .records-facts .fact small,
+html:not([data-theme="dark"]) .login-sub,
+html:not([data-theme="dark"]) .tagline,
+html:not([data-theme="dark"]) .login-footer,
+html:not([data-theme="dark"]) label.field,
+html:not([data-theme="dark"]) .field > span,
+html:not([data-theme="dark"]) .muted,
+html:not([data-theme="dark"]) .dead,
+html:not([data-theme="dark"]) .cell-phone,
+html:not([data-theme="dark"]) .install-note,
+html:not([data-theme="dark"]) .install-intro { color: var(--muted); }
+
+/* Tables, inputs, chips: stronger edges and cleaner header bands. */
+html:not([data-theme="dark"]) .table-wrap { border-color: var(--line); background: var(--surface); }
+html:not([data-theme="dark"]) thead th { background: #f5f2f1; color: #40373b; }
+html:not([data-theme="dark"]) tbody td { border-bottom-color: #e8e2df; color: var(--ink); }
+html:not([data-theme="dark"]) tbody tr:hover { background: #fbf6f5; }
+html:not([data-theme="dark"]) input:not([type='checkbox']):not([type='radio']),
+html:not([data-theme="dark"]) select,
+html:not([data-theme="dark"]) textarea {
+  background: #ffffff; color: var(--ink); border-color: #a99d98;
+}
+html:not([data-theme="dark"]) input::placeholder,
+html:not([data-theme="dark"]) textarea::placeholder { color: #6b6165; }
+html:not([data-theme="dark"]) .btn.secondary { background: #ffffff; border-color: #a99d98; color: var(--ink-2); }
+html:not([data-theme="dark"]) .btn.secondary:hover { background: #f8f5f4; border-color: #8f817b; }
+html:not([data-theme="dark"]) .btn.ghost { color: var(--ink-2); }
+html:not([data-theme="dark"]) .quick-dates .chip { border-color: #a99d98; color: var(--muted); }
+html:not([data-theme="dark"]) .segment { background: #ffffff; border-color: var(--line); }
+html:not([data-theme="dark"]) .segment .seg { color: #443a3e; }
+html:not([data-theme="dark"]) .modal { background: #ffffff; border-color: var(--line); }
+html:not([data-theme="dark"]) .row-actions .icon-btn { color: #443a3e; border-color: #c9bfba; }
+html:not([data-theme="dark"]) .sidebar nav button { color: #f5e8e9; }
+html:not([data-theme="dark"]) .sidebar nav .nav-title { color: #e2bdc1; }
+html:not([data-theme="dark"]) .sidebar nav button .ico { color: #f1c9cd; }
+html:not([data-theme="dark"]) .sidebar .btn.secondary { color: #ffffff; border-color: rgba(255, 255, 255, 0.42); }
