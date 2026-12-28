@@ -197,6 +197,7 @@ export async function renderInventory(root, { profile }) {
     // Refresh cache so realtime subscribers also get the new values
     setCached('inventory_reps', reps);
     setCached('inventory_stock_stats', stockStats);
+    renderTabs();
     drawCards();
     await loadOutletPool();
     await draw();
@@ -1450,7 +1451,12 @@ export async function renderInventory(root, { profile }) {
   const stripSlot = h('div', {});
   const renderTabs = () => {
     stripSlot.replaceChildren(
-      tabs(entries.map(([k, label]) => [k, label]), tab, (value) => {
+      tabs(entries.map(([k, label]) => {
+        let count = 0;
+        if (k === 'unassigned') count = unassigned.length;
+        if (k === 'damaged') count = stockStats.reduce((sum, row) => sum + Number(row.damaged ?? 0), 0);
+        return [k, count > 0 ? `${label} (${count})` : label];
+      }), tab, (value) => {
         if (tab === value) return;
         tab = value;
         renderTabs();
