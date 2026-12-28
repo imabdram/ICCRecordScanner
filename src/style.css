@@ -3194,3 +3194,11 @@ html:not([data-theme="dark"]) .signin {
   box-shadow: 0 10px 22px -12px rgba(179, 0, 9, 0.65);
 }
 html:not([data-theme="dark"]) .login-card { background: linear-gradient(180deg, #ffffff 0%, #fff9f6 100%); }
+
+/* Page title underline: red gradient between the heading and its subtitle. */
+html:not([data-theme="dark"]) .page-head h1::after {
+  width: 116px;
+  height: 4px;
+  background: linear-gradient(90deg, #7c0006 0%, #b30009 28%, #df3f49 58%, #ff9da3 82%, #ffd0d3 100%);
+  box-shadow: 0 1px 4px rgba(179, 0, 9, 0.18);
+}
