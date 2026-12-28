@@ -3122,3 +3122,75 @@ html[data-theme="dark"] .segment .seg.active:hover {
   background: linear-gradient(180deg, #c51f2d 0%, #a3000b 55%, #780006 100%);
   color: #ffffff !important;
 }
+
+/* ==========================================================================
+   Colour pass: livelier pages without hurting readability.
+   KPI cards get a pale tint, a strong accent number and coloured edge; status
+   pills, records facts, section bars and sidebar icons pick up the palette.
+   ========================================================================== */
+.cards > .card { --accent: #b30009; --tint: #fff1f2; --edge: #e8bfc3; }
+.cards > .card:nth-child(6n+1) { --accent: #b30009; --tint: #fff1f2; --edge: #e8bfc3; }
+.cards > .card:nth-child(6n+2) { --accent: #a85a00; --tint: #fff7e8; --edge: #efd6ac; }
+.cards > .card:nth-child(6n+3) { --accent: #155eef; --tint: #eef4ff; --edge: #c3d6fb; }
+.cards > .card:nth-child(6n+4) { --accent: #0f766e; --tint: #eafaf6; --edge: #b6e3d7; }
+.cards > .card:nth-child(6n+5) { --accent: #0b7a4b; --tint: #edf9f2; --edge: #bfe3d0; }
+.cards > .card:nth-child(6n+6) { --accent: #6d28d9; --tint: #f5f0ff; --edge: #d9c9f6; }
+
+html:not([data-theme="dark"]) .cards > .card {
+  background: linear-gradient(180deg, var(--tint) 0%, #ffffff 70%);
+  border-color: var(--edge);
+  box-shadow: 0 1px 2px rgba(18, 12, 14, 0.04), 0 12px 24px -22px rgba(32, 20, 24, 0.35);
+}
+html:not([data-theme="dark"]) .cards > .card::after {
+  display: block; content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(180deg, var(--accent), var(--tint)); opacity: 1;
+  border-radius: 14px 0 0 14px;
+}
+.cards > .card .card-value { color: var(--accent); }
+.cards > .card .card-label { color: #3d3438; font-weight: 650; }
+.cards > .card .card-foot { color: var(--muted); }
+
+/* Records facts: three friendly coloured facts instead of one grey block. */
+html:not([data-theme="dark"]) .records-facts {
+  background: linear-gradient(90deg, #fff4f5 0%, #fffaf0 50%, #eefaf5 100%);
+  border-color: #e8d2d0;
+}
+.records-facts .fact:nth-child(1) strong { color: #b30009; }
+.records-facts .fact:nth-child(2) strong { color: #a85a00; }
+.records-facts .fact:nth-child(3) strong { color: #0b7a4b; }
+
+/* Status / role pills get distinct, readable colours. */
+html:not([data-theme="dark"]) .pill.ok { background: #e1f7ec; color: #056943; }
+html:not([data-theme="dark"]) .pill.off { background: #ffe6e9; color: #a3000b; }
+html:not([data-theme="dark"]) .pill.role { background: #f1e9ff; color: #5b21b6; border-color: transparent; }
+html:not([data-theme="dark"]) .pill.neutral { background: #e8f1ff; color: #1d4ed8; border-color: transparent; }
+html:not([data-theme="dark"]) .pill.leader { background: #fff0df; color: #914d00; border-color: transparent; }
+
+/* Page heading: small red → amber → teal bar underneath. */
+html:not([data-theme="dark"]) .page-head h1 { position: relative; padding-bottom: 11px; }
+html:not([data-theme="dark"]) .page-head h1::after {
+  content: ''; position: absolute; left: 0; bottom: 0; width: 54px; height: 4px; border-radius: 4px;
+  background: linear-gradient(90deg, #b30009 0%, #e07a18 48%, #0fa694 100%);
+}
+/* Panel headings get a matching multicolour tick. */
+html:not([data-theme="dark"]) .panel-head h2 { position: relative; padding-left: 11px; }
+html:not([data-theme="dark"]) .panel-head h2::before {
+  content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
+  width: 4px; height: 1.05em; border-radius: 4px;
+  background: linear-gradient(180deg, #b30009 0%, #e07a18 52%, #0fa694 100%);
+}
+
+/* Sidebar: keep the crimson rail, give each nav icon a friendly pastel. */
+.sidebar nav button:not(.active):nth-of-type(5n+1) .ico { color: #ff9ca5; opacity: 0.95; }
+.sidebar nav button:not(.active):nth-of-type(5n+2) .ico { color: #ffd18a; opacity: 0.95; }
+.sidebar nav button:not(.active):nth-of-type(5n+3) .ico { color: #8fe1c0; opacity: 0.95; }
+.sidebar nav button:not(.active):nth-of-type(5n+4) .ico { color: #9bd4ff; opacity: 0.95; }
+.sidebar nav button:not(.active):nth-of-type(5n+5) .ico { color: #d7b8ff; opacity: 0.95; }
+
+/* Softer colourful touches on primary actions + inputs focus. */
+html:not([data-theme="dark"]) .signin {
+  background: linear-gradient(135deg, #b30009 0%, #8a0007 100%);
+  border-color: transparent;
+  box-shadow: 0 10px 22px -12px rgba(179, 0, 9, 0.65);
+}
+html:not([data-theme="dark"]) .login-card { background: linear-gradient(180deg, #ffffff 0%, #fff9f6 100%); }
