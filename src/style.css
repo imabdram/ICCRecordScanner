@@ -3099,3 +3099,26 @@ html:not([data-theme="dark"]) .sidebar .btn.secondary:hover {
   border-color: rgba(255, 255, 255, 0.62);
 }
 html:not([data-theme="dark"]) .sidebar .btn.secondary .ico { color: inherit; }
+
+/* Tab strips (Inventory, Scan Records, Reports, ...): red gradient active pill
+   on a soft red-tinted tray, with white active text for contrast. */
+.segment {
+  background: linear-gradient(135deg, #ffffff 0%, #fff4f5 100%);
+  border-color: #e2c1c5;
+}
+.segment .seg { color: #3d3337; border-radius: 8px; transition: background .14s ease, color .14s ease, box-shadow .14s ease; }
+.segment .seg:hover { background: linear-gradient(180deg, #fff0f1 0%, #fbdfe2 100%); color: #6f0006; }
+.segment .seg.active,
+.segment .seg.active:hover {
+  background: linear-gradient(180deg, #bd0010 0%, #a4000b 52%, #7c0006 100%);
+  color: #ffffff !important;
+  font-weight: 700;
+  box-shadow: 0 4px 12px -5px rgba(150, 0, 10, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.segment .seg.active::after { display: none !important; }
+.segment .seg:focus-visible { outline: none; box-shadow: var(--ring); }
+html[data-theme="dark"] .segment .seg.active,
+html[data-theme="dark"] .segment .seg.active:hover {
+  background: linear-gradient(180deg, #c51f2d 0%, #a3000b 55%, #780006 100%);
+  color: #ffffff !important;
+}
