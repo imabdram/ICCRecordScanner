@@ -1,4 +1,4 @@
-﻿// v105: partial orders stay pending; stock_issues written; outlet stock count.
+// v105: partial orders stay pending; stock_issues written; outlet stock count.
 import { PGlite } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 
@@ -46,7 +46,7 @@ const files = [
   'fix_return_types', 'schema_v99_metrics_add_up', 'schema_v100_scan_claims_and_scope',
   'schema_v101_metrics_current', 'schema_v102_return_instant_damage_list',
   'schema_v103_scan_records_damaged', 'schema_v104_damaged_record_forever',
-  'schema_v105_request_order_fulfilment', 'schema_v110_imsi_from_iccid_load', 'schema_v112_admin_add_record',
+  'schema_v105_request_order_fulfilment', 'schema_v110_imsi_from_iccid_load', 'schema_v112_admin_add_record', 'schema_v113_add_record_role_scope',
 ];
 
 
@@ -93,6 +93,25 @@ ok('a team leader can still record for a rep in his own outlet', !!leadMade && l
 let outErr = '';
 try { await as(authOut, () => insertScan(rep, iccid('0001090004'))); } catch (e) { outErr = e.message; }
 ok('an outsider cannot record for that rep', /only record scans/i.test(outErr), outErr.split('\n')[0]);
+
+// supervisor without an outlet: scope is his region
+const authSup = (await db.query("insert into auth.users (email) values ('supx@sim.local') returning id")).rows[0].id;
+const sup = (await db.query('insert into public.users (auth_user_id, username, full_name, role, region_id) values ($1,$2,$3,$4,$5) returning id', [authSup,'supx','Sup X','supervisor',out.region_id])).rows[0].id;
+let supMade = null;
+try { supMade = (await as(authSup, () => insertScan(rep, iccid('0001090005')))).rows[0]; } catch (e) { console.log('sup failed:', e.message.split('\n')[0]); }
+ok('a supervisor without an outlet can record for a rep in his region', !!supMade && supMade.outlet_id === out.id, JSON.stringify(supMade));
+
+const otherReg = (await db.query('select id from public.regions where id <> $1 limit 1', [out.region_id])).rows[0];
+if (otherReg) {
+  const o2 = await db.query('insert into public.outlets (name, region_id) values ($1,$2) returning id', ['Other Region Outlet', otherReg.id]);
+  const authR2 = (await db.query("insert into auth.users (email) values ('repz@sim.local') returning id")).rows[0].id;
+  const rep2 = (await db.query('insert into public.users (auth_user_id, username, full_name, role, outlet_id, region_id) values ($1,$2,$3,$4,$5,$6) returning id', [authR2,'repz','Rep Z','team_leader',o2.rows[0].id,otherReg.id])).rows[0].id;
+  let err = '';
+  try { await as(authSup, () => insertScan(rep2, iccid('0001090006'))); } catch (e) { err = e.message; }
+  ok('a supervisor cannot record for another region', /own region/i.test(err), err.split('\n')[0]);
+} else {
+  ok('a supervisor cannot record for another region (no second region in seed — skipped)', true);
+}
 
 console.log('');
 let pass = 0;

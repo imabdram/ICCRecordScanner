@@ -576,9 +576,17 @@ async function openAddRecord({ profile, onSaved, initialIccid = '', scanFlow = f
   }
   const self = { id: profile.user_id, full_name: profile.full_name || profile.username, username: profile.username, outlet_id: profile.outlet_id };
   // Only people who have an outlet can be recorded: the card belongs to their outlet.
-  // An admin usually has no outlet of his own, so he is not offered as 'me' (v112).
+  // The list also follows the caller's scope (v113): counter manager = his outlet,
+  // supervisor = his region, admin = everyone. Someone without an outlet (admin,
+  // supervisor) is not offered as 'me'.
   const choices = (profile.role === 'sales_rep' ? [self] : [self, ...users.filter((u) => u.id !== self.id && u.active)])
-    .filter((u) => !!u.outlet_id);
+    .filter((u) => {
+      if (!u.outlet_id) return false;                       // the record belongs to the person's outlet
+      if (u.id === self.id) return true;
+      if (profile.role === 'team_leader') return u.outlet_id === profile.outlet_id;  // own outlet
+      if (profile.role === 'supervisor') return u.region_id === profile.region_id;   // own region
+      return profile.role === 'admin';                                            // admin: everyone
+    });
   who.replaceChildren(
     ...choices.map((u) => h('option', { value: u.id, selected: u.id === self.id },
       u.id === self.id ? `${u.full_name} (me)` : (u.full_name || u.username))),

@@ -64,7 +64,7 @@ export async function fetchUsers() {
     unwrap(
       await supabase()
         .from('users')
-        .select('id,username,full_name,phone,role,outlet_id,team_leader_id,active')
+        .select('id,username,full_name,phone,role,outlet_id,region_id,team_leader_id,active')
         .order('full_name', { ascending: true }),
     ) ?? []
   );
