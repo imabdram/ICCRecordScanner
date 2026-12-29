@@ -29,6 +29,11 @@ export function mount(root, node) {
 /* ------------------------------------------------------------------ icons */
 const ns = 'http://www.w3.org/2000/svg';
 const PATHS = {
+  box: '<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+  clipboard: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4h6v3H9z"/><path d="M9 12h6M9 16h4"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>',
+
   dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   records: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H14l6 6v8.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z"/><path d="M14 4v6h6"/><path d="M8 14h8M8 17h5"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
@@ -183,11 +188,16 @@ export function switchToggle({ checked, onChange, onLabel = 'Active', offLabel =
   return { el: label, input };
 }
 
-export function card(label, value, { accent = '', foot = '' } = {}) {
+export function card(label, value, { accent = '', foot = '', iconName = '' } = {}) {
   return h(
     'div',
     { class: `card ${accent}`.trim() },
-    h('div', { class: 'card-label' }, label),
+    h(
+      'div',
+      { class: 'card-head' },
+      h('div', { class: 'card-label' }, label),
+      iconName ? h('span', { class: 'card-ic', 'aria-hidden': 'true' }, icon(iconName, 18, 'ico', true)) : null,
+    ),
     h('div', { class: 'card-value' }, String(value)),
     foot ? h('div', { class: 'card-foot' }, foot) : null,
   );

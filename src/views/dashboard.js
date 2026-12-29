@@ -111,11 +111,12 @@ function renderRep(root, profile, { counts, stats, go }) {
         'div',
         { class: 'cards dash-facts' },
         card('Scanned today', n(mine.scans_today), {
+          iconName: 'calendar',
           foot: n(mine.scans_today) ? 'Keep it going' : 'No scans yet today',
         }),
-        card('My scans', n(mine.scans_total), { foot: 'All time' }),
-        card('Assigned', inv.totalGiven, { foot: 'Cards with you now' }),
-        card('Remain', inv.available, { foot: 'Ready to scan' }),
+        card('My scans', n(mine.scans_total), { iconName: 'check', foot: 'All time' }),
+        card('Assigned', inv.totalGiven, { iconName: 'clipboard', foot: 'Cards with you now' }),
+        card('Remain', inv.available, { iconName: 'layers', foot: 'Ready to scan' }),
       ),
       attentionPanel(
         items.length
@@ -198,12 +199,12 @@ function renderLeader(root, profile, { counts, stats, pendingRequests, unassigne
       h(
         'div',
         { class: 'cards dash-facts' },
-        card('Outlet stock', n(pool), { foot: 'Ready to assign' }),
-        card('Active sales reps', activeReps, { foot: 'in your outlet' }),
-        card('Assigned', totalGiven, { foot: 'With you and your reps' }),
-        card('Remain', totalRemain, { foot: 'Unscanned with reps' }),
-        card('Scanned', totalScanned, { foot: 'Registered to customers' }),
-        card('Scans today', scansToday, { foot: scansTotal ? `${scansTotal} all time by your reps` : 'No scans yet' }),
+        card('Outlet stock', n(pool), { iconName: 'box', foot: 'Ready to assign' }),
+        card('Active sales reps', activeReps, { iconName: 'users', foot: 'in your outlet' }),
+        card('Assigned', totalGiven, { iconName: 'clipboard', foot: 'With you and your reps' }),
+        card('Remain', totalRemain, { iconName: 'layers', foot: 'Unscanned with reps' }),
+        card('Scanned', totalScanned, { iconName: 'check', foot: 'Registered to customers' }),
+        card('Scans today', scansToday, { iconName: 'calendar', foot: scansTotal ? `${scansTotal} all time by your reps` : 'No scans yet' }),
       ),
       h(
         'div',
@@ -296,12 +297,12 @@ function renderOverview(root, profile, { counts, stats, tree, pendingRequests, u
   const title = isAdmin ? 'Network overview' : 'Region overview';
 
   const topCards = [
-    card('Scans today', scansToday, { foot: `Across ${isAdmin ? 'all outlets' : 'your region'}` }),
-    card('Scans total', scansTotal, { foot: 'All time by sales reps' }),
-    card('Active sales reps', activeReps, { foot: `${reps.length} in ${isAdmin ? 'network' : 'region'}` }),
-    card('Outlets', scopeRows.length || outletRows.length, { foot: isAdmin ? 'All outlets' : 'In your region' }),
+    card('Scans today', scansToday, { iconName: 'calendar', foot: `Across ${isAdmin ? 'all outlets' : 'your region'}` }),
+    card('Scans total', scansTotal, { iconName: 'check', foot: 'All time by sales reps' }),
+    card('Active sales reps', activeReps, { iconName: 'users', foot: `${reps.length} in ${isAdmin ? 'network' : 'region'}` }),
+    card('Outlets', scopeRows.length || outletRows.length, { iconName: 'dashboard', foot: isAdmin ? 'All outlets' : 'In your region' }),
   ];
-  if (!isAdmin) topCards.push(card('Outlet stock', n(pool), { foot: 'Ready to assign in region' }));
+  if (!isAdmin) topCards.push(card('Outlet stock', n(pool), { iconName: 'box', foot: 'Ready to assign in region' }));
 
   mount(
     root,

@@ -302,6 +302,7 @@ export async function renderInventory(root, { profile }) {
     const tiles = INVENTORY_METRICS.map((metric) =>
       card(metric.label, summary[metric.key], {
         accent: metric.history ? 'history' : '',
+        iconName: metric.icon ?? '',
         foot: summary[metric.key] ? metric.foot : metric.empty,
       }),
     );
@@ -310,7 +311,7 @@ export async function renderInventory(root, { profile }) {
     if (canIssue) {
       const where =
         profile.role === 'admin' ? 'all outlets' : profile.role === 'supervisor' ? 'your region' : 'your outlet';
-      tiles.unshift(card('Outlet stock', outletPool, { foot: `Ready to assign · ${where}` }));
+      tiles.unshift(card('Outlet stock', outletPool, { iconName: 'box', foot: `Ready to assign · ${where}` }));
     }
     cardsSlot.replaceChildren(...tiles);
   }
