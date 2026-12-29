@@ -573,12 +573,20 @@ async function openAddRecord({ profile, onSaved, initialIccid = '', scanFlow = f
       users = [];
       status.replaceChildren(banner('error', `Could not load the people list: ${error.message}`));
     }
-  }  const self = { id: profile.user_id, full_name: profile.full_name || profile.username, username: profile.username };
-  const choices = profile.role === 'sales_rep' ? [self] : [self, ...users.filter((u) => u.id !== self.id && u.active)];
+  }
+  const self = { id: profile.user_id, full_name: profile.full_name || profile.username, username: profile.username, outlet_id: profile.outlet_id };
+  // Only people who have an outlet can be recorded: the card belongs to their outlet.
+  // An admin usually has no outlet of his own, so he is not offered as 'me' (v112).
+  const choices = (profile.role === 'sales_rep' ? [self] : [self, ...users.filter((u) => u.id !== self.id && u.active)])
+    .filter((u) => !!u.outlet_id);
   who.replaceChildren(
     ...choices.map((u) => h('option', { value: u.id, selected: u.id === self.id },
       u.id === self.id ? `${u.full_name} (me)` : (u.full_name || u.username))),
   );
+  if (!choices.length) {
+    status.replaceChildren(banner('error', 'No one with an outlet is available for you to record for. Ask an admin to give the person an outlet first.'));
+    submit.disabled = true;
+  }
 
   const dialog = h(
     'div',
