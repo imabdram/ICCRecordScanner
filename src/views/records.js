@@ -316,7 +316,7 @@ export async function renderRecords(root, { profile, go }) {
           countSlot,
           h(
             'button',
-            { class: 'btn ghost sm', type: 'button', onclick: resetFilters },
+            { class: 'btn secondary sm', type: 'button', onclick: resetFilters },
             'Reset filters',
           ),
         ),

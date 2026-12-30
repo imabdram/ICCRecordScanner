@@ -3396,3 +3396,71 @@ html[data-theme="dark"] a { color: #ff9aa3; }
 /* Standard dialogs (including Add record) use a compact 500px width; .modal.wide
    keeps its larger width for long tables / bulk dialogs. */
 .modal { width: min(500px, 100%); }
+
+/* ==========================================================================
+   Scan records consistency pass
+   - the three facts become separate coloured KPI cards, matching Dashboard /
+     Inventory summary cards (tint, border, coloured edge, accent number).
+   - active quick-date chips use the same red-gradient active style as tabs.
+   ========================================================================== */
+.records-facts {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px;
+  padding: 0; margin-bottom: 18px; background: transparent; border: 0; border-radius: 0;
+}
+.records-facts .fact {
+  --pa: #b30009; --pt: #fff1f2; --pe: #e8bfc3;
+  position: relative; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px;
+  min-height: 96px; padding: 14px 16px 15px 18px; overflow: hidden;
+  border: 1px solid var(--pe); border-radius: 14px;
+  background: linear-gradient(180deg, var(--pt) 0%, #ffffff 70%);
+  box-shadow: 0 1px 2px rgba(18, 12, 14, 0.04), 0 12px 24px -22px rgba(32, 20, 24, 0.35);
+}
+.records-facts .fact:nth-child(1) { --pa: #b30009; --pt: #fff1f2; --pe: #e8bfc3; }
+.records-facts .fact:nth-child(2) { --pa: #a85a00; --pt: #fff7e8; --pe: #efd6ac; }
+.records-facts .fact:nth-child(3) { --pa: #0b7a4b; --pt: #edf9f2; --pe: #bfe3d0; }
+.records-facts .fact::after {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(180deg, var(--pa), var(--pt));
+}
+.records-facts .fact > span { flex: 0 0 100%; font-size: 12.5px; font-weight: 650; color: #3d3438; }
+.records-facts .fact strong { color: var(--pa) !important; font-size: 28px; font-weight: 650; line-height: 1.1; letter-spacing: -0.03em; }
+.records-facts .fact small { flex: 1 1 100%; margin: 0; color: var(--muted); font-size: 11.75px; white-space: normal; overflow: visible; text-overflow: clip; }
+
+/* Active quick-date chip: red gradient + white text, matching the active tab. */
+html:not([data-theme="dark"]) .quick-dates .chip.active {
+  background: linear-gradient(180deg, #bd0010 0%, #a4000b 52%, #7c0006 100%);
+  border-color: #8c0007; color: #ffffff; font-weight: 650;
+  box-shadow: 0 3px 9px -4px rgba(150, 0, 10, 0.48);
+}
+html:not([data-theme="dark"]) .quick-dates .chip.active:hover { background: linear-gradient(180deg, #c81020 0%, #a8000c 52%, #7c0006 100%); color: #ffffff; }
+
+/* Dark-mode versions of the facts cards. */
+html[data-theme="dark"] .records-facts { background: transparent; border: 0; }
+html[data-theme="dark"] .records-facts .fact {
+  --pa: #ff7a84; --pt: #2c1a22; --pe: #5c303b;
+  background: linear-gradient(180deg, var(--pt) 0%, var(--surface) 76%);
+  border-color: var(--pe);
+  box-shadow: 0 10px 24px -20px rgba(0, 0, 0, 0.8);
+}
+html[data-theme="dark"] .records-facts .fact:nth-child(2) { --pa: #ffc56e; --pt: #2e2618; --pe: #5c4727; }
+html[data-theme="dark"] .records-facts .fact:nth-child(3) { --pa: #7de2a8; --pt: #1a3327; --pe: #2e5841; }
+html[data-theme="dark"] .records-facts .fact::after { display: block; content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, var(--pa), var(--pt)); }
+html[data-theme="dark"] .records-facts .fact > span { color: var(--ink-2); }
+html[data-theme="dark"] .records-facts .fact strong { color: var(--pa) !important; }
+html[data-theme="dark"] .records-facts .fact small { color: var(--muted); }
+html[data-theme="dark"] .quick-dates .chip.active {
+  background: linear-gradient(180deg, #ef4654 0%, #cc1e2b 55%, #96000b 100%);
+  border-color: #cc1e2b; color: #ffffff; font-weight: 650;
+  box-shadow: 0 4px 12px -5px rgba(255, 92, 104, 0.55);
+}
+html[data-theme="dark"] .quick-dates .chip.active:hover { color: #ffffff; background: linear-gradient(180deg, #f65a67 0%, #d82431 55%, #9b000c 100%); }
+
+@media (max-width: 760px) {
+  .records-facts { grid-template-columns: 1fr; gap: 8px; padding: 0; }
+  .records-facts .fact { min-height: 78px; padding: 11px 12px 12px 16px; border: 1px solid var(--pe); }
+  .records-facts .fact strong { font-size: 24px; }
+  .records-facts .fact small { white-space: normal; overflow: visible; }
+}
+
+/* Keep the first facts card's top border when the older mobile rule would remove it. */
+.records-facts .fact:first-child { border-top: 1px solid var(--pe); }
