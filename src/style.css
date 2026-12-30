@@ -3390,3 +3390,5 @@ html[data-theme="dark"] a { color: #ff9aa3; }
 .card.accent-green .card-ic { background: rgba(22, 163, 74, .12); color: #15803d; }
 .card.accent-red .card-ic, .card-ic.alert { background: rgba(225, 25, 41, .10); color: var(--red, #e11929); }
 .card.accent-amber .card-ic { background: rgba(217, 119, 6, .13); color: #b45309; }
+/* Add record: every field on its own line in one column. */
+.form-grid.single-col { grid-template-columns: minmax(0, 1fr); gap: 12px; }

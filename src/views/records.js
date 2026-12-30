@@ -660,7 +660,7 @@ async function openAddRecord({ profile, onSaved, initialIccid = '', scanFlow = f
       status,
       h(
         'div',
-        { class: 'form-grid' },
+        { class: 'form-grid single-col' },
         field('ICCID', iccid, 'Printed on the SIM. Cannot be changed later.'),
         field('Customer name', customer),
         field('Primary number', primary),
