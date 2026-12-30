@@ -3464,3 +3464,122 @@ html[data-theme="dark"] .quick-dates .chip.active:hover { color: #ffffff; backgr
 
 /* Keep the first facts card's top border when the older mobile rule would remove it. */
 .records-facts .fact:first-child { border-top: 1px solid var(--pe); }
+
+/* ==========================================================================
+   Red-gradient direction (reference: rich red panel with a soft radial glow).
+   Almost every gradient now uses the red family: KPI cards, records facts,
+   active tabs/chips, primary buttons and the sidebar. White text on deep red
+   keeps contrast comfortable; non-gradient panels stay white for readability.
+   ========================================================================== */
+.cards > .card { --cg1: #8f0007; --cg2: #b30d19; --cg3: #cf2c39; }
+.cards > .card:nth-child(6n+1) { --cg1: #8f0007; --cg2: #b30d19; --cg3: #cf2c39; }
+.cards > .card:nth-child(6n+2) { --cg1: #830007; --cg2: #a70b16; --cg3: #c42633; }
+.cards > .card:nth-child(6n+3) { --cg1: #970b17; --cg2: #ba1523; --cg3: #d33441; }
+.cards > .card:nth-child(6n+4) { --cg1: #880008; --cg2: #ac0c17; --cg3: #c92936; }
+.cards > .card:nth-child(6n+5) { --cg1: #92000e; --cg2: #b5101d; --cg3: #d02d3a; }
+.cards > .card:nth-child(6n+6) { --cg1: #7d0006; --cg2: #a10914; --cg3: #c32431; }
+
+html:not([data-theme="dark"]) .cards > .card,
+html[data-theme="dark"] .cards > .card {
+  background:
+    radial-gradient(circle at 86% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 44%),
+    linear-gradient(135deg, var(--cg1) 0%, var(--cg2) 52%, var(--cg3) 100%);
+  border-color: rgba(255, 255, 255, 0.20);
+  box-shadow: 0 14px 30px -20px rgba(100, 0, 8, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+html:not([data-theme="dark"]) .cards > .card::after,
+html[data-theme="dark"] .cards > .card::after {
+  display: block; content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 78%);
+  opacity: 0.8; border-radius: 14px 0 0 14px;
+}
+html:not([data-theme="dark"]) .cards > .card .card-label,
+html[data-theme="dark"] .cards > .card .card-label { color: rgba(255, 255, 255, 0.92); font-weight: 650; }
+html:not([data-theme="dark"]) .cards > .card .card-value,
+html[data-theme="dark"] .cards > .card .card-value { color: #ffffff; text-shadow: 0 1px 2px rgba(70, 0, 5, 0.25); }
+html:not([data-theme="dark"]) .cards > .card .card-foot,
+html[data-theme="dark"] .cards > .card .card-foot { color: rgba(255, 255, 255, 0.86); }
+
+/* Scan records facts: the same red-gradient cards. */
+html:not([data-theme="dark"]) .records-facts .fact,
+html[data-theme="dark"] .records-facts .fact {
+  background:
+    radial-gradient(circle at 86% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 44%),
+    linear-gradient(135deg, #8f0007 0%, #b30d19 52%, #cf2c39 100%);
+  border-color: rgba(255, 255, 255, 0.20);
+  box-shadow: 0 14px 30px -20px rgba(100, 0, 8, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+html:not([data-theme="dark"]) .records-facts .fact:nth-child(2),
+html[data-theme="dark"] .records-facts .fact:nth-child(2) {
+  background: radial-gradient(circle at 86% 0%, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 44%), linear-gradient(135deg, #830007 0%, #a70b16 52%, #c42633 100%);
+}
+html:not([data-theme="dark"]) .records-facts .fact:nth-child(3),
+html[data-theme="dark"] .records-facts .fact:nth-child(3) {
+  background: radial-gradient(circle at 86% 0%, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0) 44%), linear-gradient(135deg, #970b17 0%, #ba1523 52%, #d33441 100%);
+}
+html:not([data-theme="dark"]) .records-facts .fact::after,
+html[data-theme="dark"] .records-facts .fact::after {
+  display: block; content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 78%);
+  border-radius: 14px 0 0 14px;
+}
+html:not([data-theme="dark"]) .records-facts .fact > span,
+html[data-theme="dark"] .records-facts .fact > span { color: rgba(255, 255, 255, 0.92); }
+html:not([data-theme="dark"]) .records-facts .fact strong,
+html[data-theme="dark"] .records-facts .fact strong { color: #ffffff !important; text-shadow: 0 1px 2px rgba(70, 0, 5, 0.25); }
+html:not([data-theme="dark"]) .records-facts .fact small,
+html[data-theme="dark"] .records-facts .fact small { color: rgba(255, 255, 255, 0.84); }
+
+/* Active pills and primary actions: red gradient + soft radial highlight. */
+html:not([data-theme="dark"]) .segment .seg.active,
+html:not([data-theme="dark"]) .segment .seg.active:hover,
+html[data-theme="dark"] .segment .seg.active,
+html[data-theme="dark"] .segment .seg.active:hover {
+  background:
+    radial-gradient(circle at 82% 0%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 48%),
+    linear-gradient(135deg, #8f0007 0%, #b30d19 50%, #d33340 100%);
+  border-color: transparent;
+  color: #ffffff !important;
+  box-shadow: 0 5px 14px -5px rgba(150, 0, 10, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+html:not([data-theme="dark"]) .quick-dates .chip.active,
+html:not([data-theme="dark"]) .quick-dates .chip.active:hover,
+html[data-theme="dark"] .quick-dates .chip.active,
+html[data-theme="dark"] .quick-dates .chip.active:hover {
+  background:
+    radial-gradient(circle at 82% 0%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0) 48%),
+    linear-gradient(135deg, #8f0007 0%, #b30d19 50%, #d33340 100%);
+  border-color: transparent;
+  color: #ffffff;
+  font-weight: 650;
+  box-shadow: 0 4px 10px -5px rgba(150, 0, 10, 0.55);
+}
+html:not([data-theme="dark"]) .btn:not(.secondary):not(.ghost),
+html[data-theme="dark"] .btn:not(.secondary):not(.ghost) {
+  background:
+    radial-gradient(circle at 82% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 48%),
+    linear-gradient(135deg, #900008 0%, #b80f1b 52%, #d53542 100%);
+  border-color: transparent;
+  box-shadow: 0 7px 16px -10px rgba(140, 0, 8, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+html:not([data-theme="dark"]) .btn:not(.secondary):not(.ghost):hover,
+html[data-theme="dark"] .btn:not(.secondary):not(.ghost):hover {
+  background: radial-gradient(circle at 82% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 48%), linear-gradient(135deg, #9f0009 0%, #c41421 52%, #df3d4a 100%);
+  border-color: transparent;
+}
+html:not([data-theme="dark"]) .signin,
+html[data-theme="dark"] .signin {
+  background:
+    radial-gradient(circle at 82% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 48%),
+    linear-gradient(135deg, #900008 0%, #b80f1b 52%, #d53542 100%);
+  border-color: transparent;
+  box-shadow: 0 10px 24px -12px rgba(150, 0, 10, 0.65);
+}
+
+/* Sidebar: deep red gradient with a warm top glow, like the reference panel. */
+html:not([data-theme="dark"]) .sidebar,
+html[data-theme="dark"] .sidebar {
+  background:
+    radial-gradient(circle at 18% 0%, rgba(255, 135, 140, 0.28) 0%, rgba(255, 135, 140, 0) 44%),
+    linear-gradient(180deg, #610b13 0%, #43070d 50%, #2a0408 100%);
+}
