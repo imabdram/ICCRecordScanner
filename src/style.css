@@ -3392,3 +3392,7 @@ html[data-theme="dark"] a { color: #ff9aa3; }
 .card.accent-amber .card-ic { background: rgba(217, 119, 6, .13); color: #b45309; }
 /* Add record: every field on its own line in one column. */
 .form-grid.single-col { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+
+/* Standard dialogs (including Add record) use a compact 500px width; .modal.wide
+   keeps its larger width for long tables / bulk dialogs. */
+.modal { width: min(500px, 100%); }
