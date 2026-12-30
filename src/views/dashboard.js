@@ -281,7 +281,6 @@ function renderOverview(root, profile, { counts, stats, tree, pendingRequests, u
     .filter((r) => r.reps > 0 || r.assigned > 0 || r.total > 0 || r.today > 0)
     .sort((a, b) => b.today - a.today || b.total - a.total || a.name.localeCompare(b.name));
 
-  const scopeRows = tree.outlets ?? [];
   const items = [];
   if (pendingRequests) {
     items.push(attentionRow('card request(s) waiting for review', pendingRequests, 'requests', go, 'hot'));
@@ -300,7 +299,6 @@ function renderOverview(root, profile, { counts, stats, tree, pendingRequests, u
     card('Scans today', scansToday, { iconName: 'calendar', foot: `Across ${isAdmin ? 'all outlets' : 'your region'}` }),
     card('Scans total', scansTotal, { iconName: 'check', foot: 'All time by sales reps' }),
     card('Active sales reps', activeReps, { iconName: 'users', foot: `${reps.length} in ${isAdmin ? 'network' : 'region'}` }),
-    card('Outlets', scopeRows.length || outletRows.length, { iconName: 'dashboard', foot: isAdmin ? 'All outlets' : 'In your region' }),
   ];
   if (!isAdmin) topCards.push(card('Outlet stock', n(pool), { iconName: 'box', foot: 'Ready to assign in region' }));
 
