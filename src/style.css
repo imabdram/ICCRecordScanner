@@ -3583,3 +3583,61 @@ html[data-theme="dark"] .sidebar {
     radial-gradient(circle at 18% 0%, rgba(255, 135, 140, 0.28) 0%, rgba(255, 135, 140, 0) 44%),
     linear-gradient(180deg, #610b13 0%, #43070d 50%, #2a0408 100%);
 }
+
+/* ==========================================================================
+   Restore the multi-colour KPI cards (Dashboard / Inventory / records facts).
+   Active tabs, quick chips, primary buttons and the sidebar keep the red
+   gradients; only the summary cards go back to their colourful accents.
+   ========================================================================== */
+html:not([data-theme="dark"]) .cards > .card {
+  background: linear-gradient(180deg, var(--tint) 0%, #ffffff 70%);
+  border-color: var(--edge);
+  box-shadow: 0 1px 2px rgba(18, 12, 14, 0.04), 0 12px 24px -22px rgba(32, 20, 24, 0.35);
+}
+html:not([data-theme="dark"]) .cards > .card::after {
+  display: block; content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(180deg, var(--accent), var(--tint)); opacity: 1;
+  border-radius: 14px 0 0 14px;
+}
+html:not([data-theme="dark"]) .cards > .card .card-label { color: #3d3438; font-weight: 650; }
+html:not([data-theme="dark"]) .cards > .card .card-value { color: var(--accent); text-shadow: none; }
+html:not([data-theme="dark"]) .cards > .card .card-foot { color: var(--muted); }
+
+html[data-theme="dark"] .cards > .card {
+  background: linear-gradient(180deg, var(--tint) 0%, var(--surface) 76%);
+  border-color: var(--edge);
+  box-shadow: 0 10px 24px -20px rgba(0, 0, 0, 0.8);
+}
+html[data-theme="dark"] .cards > .card::after {
+  display: block; content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(180deg, var(--accent), var(--tint)); opacity: 1;
+  border-radius: 14px 0 0 14px;
+}
+html[data-theme="dark"] .cards > .card .card-label { color: var(--ink-2); font-weight: 650; }
+html[data-theme="dark"] .cards > .card .card-value { color: var(--accent); text-shadow: none; }
+html[data-theme="dark"] .cards > .card .card-foot { color: var(--muted); }
+
+/* Records facts: back to red / amber / green tinted cards. */
+html:not([data-theme="dark"]) .records-facts .fact:nth-child(1),
+html:not([data-theme="dark"]) .records-facts .fact:nth-child(2),
+html:not([data-theme="dark"]) .records-facts .fact:nth-child(3) {
+  background: linear-gradient(180deg, var(--pt) 0%, #ffffff 70%);
+  border-color: var(--pe);
+  box-shadow: 0 1px 2px rgba(18, 12, 14, 0.04), 0 12px 24px -22px rgba(32, 20, 24, 0.35);
+}
+html:not([data-theme="dark"]) .records-facts .fact::after { background: linear-gradient(180deg, var(--pa), var(--pt)); opacity: 1; width: 4px; border-radius: 14px 0 0 14px; }
+html:not([data-theme="dark"]) .records-facts .fact > span { color: #3d3438; }
+html:not([data-theme="dark"]) .records-facts .fact strong { color: var(--pa) !important; text-shadow: none; }
+html:not([data-theme="dark"]) .records-facts .fact small { color: var(--muted); }
+
+html[data-theme="dark"] .records-facts .fact:nth-child(1),
+html[data-theme="dark"] .records-facts .fact:nth-child(2),
+html[data-theme="dark"] .records-facts .fact:nth-child(3) {
+  background: linear-gradient(180deg, var(--pt) 0%, var(--surface) 76%);
+  border-color: var(--pe);
+  box-shadow: 0 10px 24px -20px rgba(0, 0, 0, 0.8);
+}
+html[data-theme="dark"] .records-facts .fact::after { background: linear-gradient(180deg, var(--pa), var(--pt)); opacity: 1; width: 4px; border-radius: 14px 0 0 14px; }
+html[data-theme="dark"] .records-facts .fact > span { color: var(--ink-2); }
+html[data-theme="dark"] .records-facts .fact strong { color: var(--pa) !important; text-shadow: none; }
+html[data-theme="dark"] .records-facts .fact small { color: var(--muted); }
