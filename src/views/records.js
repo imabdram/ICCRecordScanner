@@ -554,8 +554,8 @@ function checkNumbers(primary, secondary) {
 async function openAddRecord({ profile, onSaved, initialIccid = '', scanFlow = false, onScanAnother = null }) {
   const iccid = h('input', { type: 'text', required: true, value: initialIccid || '', placeholder: '8925... (20 digits, starts 89)', autocomplete: 'off' });
   const customer = h('input', { type: 'text', required: true, placeholder: 'Customer name', autocomplete: 'off' });
-  const primary = h('input', { type: 'text', required: true, placeholder: 'Primary number', autocomplete: 'off' });
-  const secondary = h('input', { type: 'text', required: true, placeholder: 'Backup number', autocomplete: 'off' });
+  const primary = h('input', { type: 'text', required: true, placeholder: 'Primary number (Amtel)', autocomplete: 'off' });
+  const secondary = h('input', { type: 'text', required: true, placeholder: 'Backup number (Golis/Hormuud/Telesom)', autocomplete: 'off' });
   const status = h('div', {});
   const submit = h('button', { class: 'btn', type: 'submit' }, 'Save record');
   let saveAgain = false;
@@ -663,8 +663,8 @@ async function openAddRecord({ profile, onSaved, initialIccid = '', scanFlow = f
         { class: 'form-grid single-col' },
         field('ICCID', iccid, 'Printed on the SIM. Cannot be changed later.'),
         field('Customer name', customer),
-        field('Primary number', primary),
-        field('Backup number', secondary),
+        field('Primary number (Amtel)', primary),
+        field('Backup number (Golis/Hormuud/Telesom)', secondary),
         field('Recorded by', who, "Counts towards this person's records"),
       ),
       h(
@@ -836,8 +836,8 @@ function openEditScan(scan, { onSaved }) {
         { class: 'form-grid' },
         field('ICCID', h('input', { type: 'text', value: scan.iccid, disabled: true }), 'Identifies the SIM and cannot be changed'),
         field('Customer name', customer),
-        field('Primary number', primary),
-        field('Backup number', secondary),
+        field('Primary number (Amtel)', primary),
+        field('Backup number (Golis/Hormuud/Telesom)', secondary),
         field('Recorded by', h('input', { type: 'text', value: scan.sales_rep_name ?? '—', disabled: true }), 'Fixed when the scan was filed'),
         field('Outlet', h('input', { type: 'text', value: scan.outlet_name ?? '—', disabled: true }), 'Fixed when the scan was filed'),
       ),
