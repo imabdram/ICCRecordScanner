@@ -382,18 +382,18 @@ Future<bool> showUpdateCheckDialog(BuildContext context) async {
             if (model.result == UpdateCheckResult.upToDate) ...[
               const Text(
                 'You have the latest version.',
-                style: TextStyle(fontSize: 14, color: Color(0xFF34A853)),
+                style: TextStyle(fontSize: 14, color: Color(0xFF0B7A4B)),
               ),
               const SizedBox(height: 6),
               Text(
                 'Current: ${model.installedVersion} · Latest on GitHub: ${model.githubTag}',
                 style:
-                    const TextStyle(fontSize: 12, color: Color(0xFF6E7A8A)),
+                    const TextStyle(fontSize: 12, color: Color(0xFF655A60)),
               ),
             ] else if (model.result == UpdateCheckResult.updateAvailable) ...[
               const Text(
                 'Update available',
-                style: TextStyle(fontSize: 14, color: Color(0xFFE11929)),
+                style: TextStyle(fontSize: 14, color: Color(0xFFB30009)),
               ),
               const SizedBox(height: 6),
               Text(
@@ -405,7 +405,7 @@ Future<bool> showUpdateCheckDialog(BuildContext context) async {
                 Text(
                   'Published: ${model.releaseDate}',
                   style:
-                      const TextStyle(fontSize: 11, color: Color(0xFF6E7A8A)),
+                      const TextStyle(fontSize: 11, color: Color(0xFF655A60)),
                 ),
               ],
               if (model.apkSize != null) ...[
@@ -413,7 +413,7 @@ Future<bool> showUpdateCheckDialog(BuildContext context) async {
                 Text(
                   'APK size: ${model.apkSize}',
                   style:
-                      const TextStyle(fontSize: 11, color: Color(0xFF6E7A8A)),
+                      const TextStyle(fontSize: 11, color: Color(0xFF655A60)),
                 ),
               ],
               const SizedBox(height: 8),
@@ -438,28 +438,28 @@ Future<bool> showUpdateCheckDialog(BuildContext context) async {
             ] else if (model.result == UpdateCheckResult.versionUnknown) ...[
               const Text(
                 'Version unknown',
-                style: TextStyle(fontSize: 14, color: Color(0xFFF0AD4E)),
+                style: TextStyle(fontSize: 14, color: Color(0xFFB45309)),
               ),
               const SizedBox(height: 6),
               const Text(
                 'Could not read the installed version.',
                 style:
-                    TextStyle(fontSize: 12, color: Color(0xFF6E7A8A)),
+                    TextStyle(fontSize: 12, color: Color(0xFF655A60)),
               ),
             ] else if (model.result == UpdateCheckResult.errorNetwork) ...[
               const Text(
                 'Could not reach GitHub. Check your connection.',
-                style: TextStyle(fontSize: 14, color: Color(0xFFD93025)),
+                style: TextStyle(fontSize: 14, color: Color(0xFFB00010)),
               ),
             ] else if (model.result == UpdateCheckResult.errorRateLimit) ...[
               const Text(
                 'GitHub is limiting requests. Try again in a few minutes.',
-                style: TextStyle(fontSize: 14, color: Color(0xFFD93025)),
+                style: TextStyle(fontSize: 14, color: Color(0xFFB00010)),
               ),
             ] else if (model.result == UpdateCheckResult.errorOther) ...[
               const Text(
                 'GitHub answered an error.',
-                style: TextStyle(fontSize: 14, color: Color(0xFFD93025)),
+                style: TextStyle(fontSize: 14, color: Color(0xFFB00010)),
               ),
             ],
           ],
@@ -642,7 +642,7 @@ class _UpdateDownloadDialogState extends State<_UpdateDownloadDialog> {
             Text(_status, style: const TextStyle(fontSize: 12.5)),
             if (_error != null) ...[
               const SizedBox(height: 10),
-              Text(_error!, style: const TextStyle(color: Color(0xFFD93025), fontSize: 12.5)),
+              Text(_error!, style: const TextStyle(color: Color(0xFFB00010), fontSize: 12.5)),
             ],
             if (_done) ...[
               const SizedBox(height: 10),

@@ -2664,7 +2664,7 @@ class _NewRecordPageState extends State<NewRecordPage> {
               helper: _iccidHelper ?? 'Edit it, or tap the icon to scan again',
             ),
             _LabeledField(
-              label: 'CUSTOMER NAME',
+              label: 'Customer name',
               controller: _name,
               hint: 'Customer name',
               textCapitalization: TextCapitalization.words,
@@ -2672,14 +2672,14 @@ class _NewRecordPageState extends State<NewRecordPage> {
                   (v ?? '').trim().isEmpty ? 'Enter the customer name' : null,
             ),
             _LabeledField(
-              label: 'PRIMARY NUMBER',
+              label: 'Primary number (Amtel)',
               controller: _primary,
               keyboard: TextInputType.phone,
               hint: '071xxxxxxx',
               validator: (v) => Validators.primary(v ?? ''),
             ),
             _LabeledField(
-              label: 'BACKUP NUMBER',
+              label: 'Backup number (Golis/Hormuud/Telesom)',
               controller: _secondary,
               keyboard: TextInputType.phone,
               hint: 'Start with 090, 061 or 063',
@@ -2894,6 +2894,15 @@ class _RescanPageState extends State<_RescanPage> with WidgetsBindingObserver {
     );
   }
 }
+IconData? _fieldIcon(String label) {
+  final l = label.toLowerCase();
+  if (l == 'iccid') return Icons.sim_card_outlined;
+  if (l.contains('customer')) return Icons.person_outline;
+  if (l.contains('primary')) return Icons.call_outlined;
+  if (l.contains('backup')) return Icons.phone_android_outlined;
+  if (l.contains('password')) return Icons.lock_outline;
+  return null;
+}
 class _LabeledField extends StatelessWidget {
   const _LabeledField({
     required this.label,
@@ -2940,6 +2949,9 @@ class _LabeledField extends StatelessWidget {
               style: const TextStyle(fontSize: 15),
               decoration: InputDecoration(
                 hintText: hint,
+                prefixIcon: _fieldIcon(label) == null
+                    ? null
+                    : Icon(_fieldIcon(label), size: 20),
                 hintStyle:
                     const TextStyle(color: AppConfig.muted, fontSize: 14),
                 filled: true,
@@ -5423,7 +5435,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               validator: (v) => Validators.iccid(v ?? ''),
             ),
             _LabeledField(
-              label: 'CUSTOMER NAME',
+              label: 'Customer name',
               controller: _name,
               enabled: canEdit,
               trailing: _copyField('Name', () => _name.text.trim()),
@@ -5431,7 +5443,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                   (v ?? '').trim().isEmpty ? 'Enter the customer name' : null,
             ),
             _LabeledField(
-              label: 'PRIMARY NUMBER',
+              label: 'Primary number (Amtel)',
               controller: _primary,
               keyboard: TextInputType.phone,
               enabled: canEdit,
@@ -5445,7 +5457,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
               validator: (v) => Validators.primary(v ?? ''),
             ),
             _LabeledField(
-              label: 'BACKUP NUMBER',
+              label: 'Backup number (Golis/Hormuud/Telesom)',
               controller: _secondary,
               keyboard: TextInputType.phone,
               enabled: canEdit,
@@ -5876,7 +5888,9 @@ class _SettingsPageState extends State<SettingsPage> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-                color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppConfig.line)),
             child: Column(children: [
               _MetaLine(label: 'Name', value: p.display),
               _MetaLine(label: 'Username', value: p.username),
@@ -5888,17 +5902,18 @@ class _SettingsPageState extends State<SettingsPage> {
             ]),
           ),
           const SizedBox(height: 18),
-          const Text('CHANGE PASSWORD',
+          const Text('Change password',
               style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: .6,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppConfig.muted)),
+                  color: AppConfig.ink)),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-                color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppConfig.line)),
             child: Column(children: [
               if (_message != null) ...[
                 _Banner(
@@ -5950,8 +5965,9 @@ class _SettingsPageState extends State<SettingsPage> {
           const SizedBox(height: 18),
           ListTile(
             tileColor: Colors.white,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: AppConfig.line)),
             leading: const Icon(Icons.sync),
             title: const Text('Sync now'),
             subtitle: const Text('Upload pending scans and download new ones'),
@@ -5964,17 +5980,18 @@ class _SettingsPageState extends State<SettingsPage> {
             },
           ),
           const SizedBox(height: 18),
-          const Text('APP UPDATE',
+          const Text('App update',
               style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: .6,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppConfig.muted)),
+                  color: AppConfig.ink)),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-                color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppConfig.line)),
             child: ListTile(
               leading: const Icon(Icons.system_update_alt),
               title: const Text('Check for updates'),
@@ -5984,17 +6001,18 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           const SizedBox(height: 18),
-          const Text('APP LOCK',
+          const Text('App lock',
               style: TextStyle(
-                  fontSize: 11,
-                  letterSpacing: .6,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: AppConfig.muted)),
+                  color: AppConfig.ink)),
           const SizedBox(height: 8),
           Container(
             padding: const EdgeInsets.symmetric(vertical: 4),
             decoration: BoxDecoration(
-                color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppConfig.line)),
             child: Column(children: [
               SwitchListTile(
                 secondary: const Icon(Icons.lock_outline),

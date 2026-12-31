@@ -378,8 +378,14 @@ class _LockScreenState extends State<_LockScreen> {
   Widget build(BuildContext context) {
     final left = appLock.remainingLockoutSeconds;
     final lockedOut = left > 0;
-    return Material(
-      color: const Color(0xFF151B26),
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF4A0A11), Color(0xFF250A10), Color(0xFF120A0D)],
+        ),
+      ),
       child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -389,7 +395,16 @@ class _LockScreenState extends State<_LockScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.lock_outline, color: Colors.white, size: 54),
+                  Container(
+                    width: 76,
+                    height: 76,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .10),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: const Icon(Icons.lock_outline, color: Colors.white, size: 36),
+                  ),
                   const SizedBox(height: 12),
                   const Text('SIM Registry is locked',
                       style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700)),
@@ -410,16 +425,16 @@ class _LockScreenState extends State<_LockScreen> {
                     decoration: InputDecoration(
                       counterText: '',
                       hintText: '••••',
-                      hintStyle: const TextStyle(color: Color(0xFF5A6575)),
+                      hintStyle: const TextStyle(color: Color(0xFFA68A91)),
                       filled: true,
-                      fillColor: const Color(0xFF222B3A),
+                      fillColor: const Color(0xFF2A1A21),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     ),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 10),
                     Text(_error!, textAlign: TextAlign.center,
-                        style: const TextStyle(color: Color(0xFFFF8A80), fontSize: 12.5)),
+                        style: const TextStyle(color: Color(0xFFFFB4B9), fontSize: 12.5)),
                   ],
                   const SizedBox(height: 16),
                   SizedBox(
@@ -427,7 +442,7 @@ class _LockScreenState extends State<_LockScreen> {
                     height: 48,
                     child: FilledButton(
                       style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFE11929),
+                          backgroundColor: const Color(0xFFB30009),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                       onPressed: lockedOut || _checking ? null : _submit,
                       child: _checking
