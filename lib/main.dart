@@ -57,20 +57,228 @@ class AppConfig {
   /// mail. Users only ever type their username.
   static const usernameDomain = 'sim.local';
 
-  static const brandRed = Color(0xFFE11929);
-  static const ink = Color(0xFF101C2B);
-  static const muted = Color(0xFF6E7A8A);
-  static const rail = Color(0xFFD6DCE4);
-  static const pageBg = Color(0xFFF4F6F8);
+  // Amtel red, refined for small screens: deep enough for white text,
+  // with quiet warm neutrals so data stays the hero.
+  static const brandRed = Color(0xFFB30009);
+  static const brandDark = Color(0xFF7C0006);
+  static const brandSoft = Color(0xFFFDEBED);
+  static const ink = Color(0xFF1C1418);
+  static const ink2 = Color(0xFF3D3137);
+  static const muted = Color(0xFF655A60);
+  static const rail = Color(0xFFE0D5D2);
+  static const line = Color(0xFFE8DDDA);
+  static const pageBg = Color(0xFFFAF7F5);
 
-  static const okGreen = Color(0xFF34A853);
-  static const warnAmber = Color(0xFFF0AD4E);
-  static const badRed = Color(0xFFD93025);
+  static const okGreen = Color(0xFF0B7A4B);
+  static const warnAmber = Color(0xFFB45309);
+  static const badRed = Color(0xFFB00010);
+  static const blueAccent = Color(0xFF155EEF);
+  static const tealAccent = Color(0xFF0F766E);
+  static const violetAccent = Color(0xFF6D28D9);
 
   static String emailFor(String username) =>
       '${username.trim().toLowerCase()}@$usernameDomain';
 }
 
+/// One Material 3 theme for every screen: crisp white cards on a warm paper
+/// background, a quiet red accent, consistent 12–16px radii and readable form
+/// controls. The app deliberately uses the native Android typeface.
+class AppTheme {
+  static ThemeData get light {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: AppConfig.brandRed,
+      brightness: Brightness.light,
+    ).copyWith(
+      primary: AppConfig.brandRed,
+      onPrimary: Colors.white,
+      primaryContainer: AppConfig.brandSoft,
+      onPrimaryContainer: AppConfig.brandDark,
+      secondary: AppConfig.tealAccent,
+      onSecondary: Colors.white,
+      tertiary: AppConfig.violetAccent,
+      onTertiary: Colors.white,
+      surface: Colors.white,
+      onSurface: AppConfig.ink,
+      onSurfaceVariant: AppConfig.ink2,
+      error: AppConfig.badRed,
+      onError: Colors.white,
+      outline: AppConfig.line,
+      outlineVariant: Color(0xFFF1E9E6),
+      surfaceContainerLowest: Colors.white,
+      surfaceContainerLow: Color(0xFFFFFCFB),
+      surfaceContainer: AppConfig.pageBg,
+      surfaceContainerHigh: Color(0xFFF6EFED),
+    );
+
+    final base = ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: AppConfig.pageBg,
+      visualDensity: VisualDensity.adaptivePlatformDensity,
+    );
+
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(13),
+      borderSide: const BorderSide(color: AppConfig.line),
+    );
+    const labelStyle = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppConfig.ink2);
+    final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+
+    return base.copyWith(
+      textTheme: base.textTheme.apply(bodyColor: AppConfig.ink, displayColor: AppConfig.ink).copyWith(
+        titleLarge: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppConfig.ink, letterSpacing: -0.4),
+        titleMedium: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppConfig.ink, letterSpacing: -0.15),
+        titleSmall: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: AppConfig.ink),
+        bodyLarge: const TextStyle(fontSize: 15, color: AppConfig.ink, height: 1.35),
+        bodyMedium: const TextStyle(fontSize: 14, color: AppConfig.ink, height: 1.35),
+        bodySmall: const TextStyle(fontSize: 12.5, color: AppConfig.muted, height: 1.35),
+        labelLarge: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      appBarTheme: const AppBarThemeData(
+        backgroundColor: Colors.white,
+        foregroundColor: AppConfig.ink,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleTextStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppConfig.ink, letterSpacing: -0.2),
+        iconTheme: IconThemeData(color: AppConfig.ink, size: 22),
+        actionsIconTheme: IconThemeData(color: AppConfig.ink2, size: 22),
+        shape: Border(bottom: BorderSide(color: Color(0xFFF0E6E3))),
+      ),
+      cardTheme: CardThemeData(
+        color: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: AppConfig.line)),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppConfig.brandRed,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: const Color(0xFFE9DADB),
+          disabledForegroundColor: Colors.white70,
+          minimumSize: const Size(64, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          elevation: 0,
+          shape: buttonShape,
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppConfig.ink2,
+          minimumSize: const Size(64, 46),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          side: const BorderSide(color: Color(0xFFCFC1BD)),
+          shape: buttonShape,
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppConfig.brandRed,
+          textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: WidgetStateProperty.resolveWith((states) =>
+              states.contains(WidgetState.disabled) ? AppConfig.muted.withValues(alpha: .5) : AppConfig.ink2),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        hintStyle: const TextStyle(fontSize: 14, color: AppConfig.muted),
+        labelStyle: labelStyle,
+        floatingLabelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppConfig.brandRed),
+        prefixIconColor: AppConfig.muted,
+        suffixIconColor: AppConfig.muted,
+        border: border,
+        enabledBorder: border,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(13),
+          borderSide: const BorderSide(color: AppConfig.brandRed, width: 1.6),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(13),
+          borderSide: const BorderSide(color: AppConfig.badRed),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(13),
+          borderSide: const BorderSide(color: AppConfig.badRed, width: 1.6),
+        ),
+        errorStyle: const TextStyle(fontSize: 12, color: AppConfig.badRed),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        titleTextStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppConfig.ink),
+        contentTextStyle: const TextStyle(fontSize: 14, color: AppConfig.ink2, height: 1.4),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        height: 68,
+        indicatorColor: AppConfig.brandSoft,
+        indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+              fontSize: 11.5,
+              fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+              color: states.contains(WidgetState.selected) ? AppConfig.brandRed : AppConfig.muted,
+            )),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+              size: 23,
+              color: states.contains(WidgetState.selected) ? AppConfig.brandRed : AppConfig.muted,
+            )),
+      ),
+      drawerTheme: const DrawerThemeData(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: Radius.circular(24))),
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: AppConfig.brandRed,
+        textColor: AppConfig.ink,
+        titleTextStyle: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppConfig.ink),
+        subtitleTextStyle: TextStyle(fontSize: 12, color: AppConfig.muted),
+        contentPadding: EdgeInsets.symmetric(horizontal: 20),
+        minLeadingWidth: 24,
+        horizontalTitleGap: 14,
+      ),
+      dividerTheme: const DividerThemeData(color: AppConfig.line, thickness: 1, space: 1),
+      checkboxTheme: CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith((states) =>
+            states.contains(WidgetState.selected) ? AppConfig.brandRed : null),
+        checkColor: WidgetStateProperty.all(Colors.white),
+        side: const BorderSide(color: Color(0xFFB9ADA9), width: 1.3),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppConfig.ink,
+        contentTextStyle: const TextStyle(color: Colors.white, fontSize: 13.5),
+        actionTextColor: const Color(0xFFFFB3B8),
+        elevation: 2,
+        insetPadding: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+    );
+  }
+}
 class Validators {
   /// 89 + 18 digits = 20 digits. The last digit must also pass Luhn.
   static final iccidRe = RegExp(r'^89[0-9]{18}$');
@@ -700,20 +908,10 @@ class IccScannerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: AppConfig.brandRed,
-      primary: AppConfig.brandRed,
-      brightness: Brightness.light,
-    );
     return MaterialApp(
       title: 'SIM Registry',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: scheme,
-        scaffoldBackgroundColor: AppConfig.pageBg,
-        visualDensity: VisualDensity.adaptivePlatformDensity,
-      ),
+      theme: AppTheme.light,
       home: const _AuthGate(),
       builder: (context, child) => AppLockGate(child: child ?? const SizedBox.shrink()),
     );
@@ -854,103 +1052,166 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(24, 40, 24, 24),
-          children: [
-            Center(
-              child: Container(
-                width: 68,
-                height: 68,
-                decoration: BoxDecoration(
-                  color: AppConfig.brandRed,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: const Icon(Icons.list_alt, color: Colors.white, size: 32),
+      backgroundColor: AppConfig.pageBg,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFCEBEC), AppConfig.pageBg, Colors.white],
+            stops: [0, .42, 1],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 430),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(22, 34, 22, 28),
+                children: [
+                  Center(
+                    child: Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [AppConfig.brandRed, AppConfig.brandDark],
+                        ),
+                        borderRadius: BorderRadius.circular(22),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x38B30009), blurRadius: 22, offset: Offset(0, 10)),
+                        ],
+                      ),
+                      child: const Icon(Icons.sim_card_outlined, color: Colors.white, size: 34),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  const Center(
+                    child: Text('SIM Registry',
+                        style: TextStyle(fontSize: 25, fontWeight: FontWeight.w700, letterSpacing: -.4)),
+                  ),
+                  const SizedBox(height: 6),
+                  const Center(
+                    child: Text('Scan cards. Keep every customer record in one place.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppConfig.muted, fontSize: 13.5, height: 1.35)),
+                  ),
+                  const SizedBox(height: 26),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: AppConfig.line),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x1C6B0A10), blurRadius: 30, offset: Offset(0, 14)),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text('Sign in',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -.15)),
+                        const SizedBox(height: 4),
+                        const Text('Use the username your counter manager gave you.',
+                            style: TextStyle(fontSize: 12.5, color: AppConfig.muted)),
+                        const SizedBox(height: 18),
+                        if (_error != null) ...[
+                          _Banner(text: _error!, tone: _BannerTone.error),
+                          const SizedBox(height: 14),
+                        ],
+                        const _FieldLabel('Username'),
+                        TextField(
+                          controller: _username,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          textInputAction: TextInputAction.next,
+                          decoration: _inputDecoration('your.username', icon: Icons.person_outline),
+                        ),
+                        const SizedBox(height: 14),
+                        const _FieldLabel('Password'),
+                        TextField(
+                          controller: _password,
+                          obscureText: true,
+                          onSubmitted: (_) => _submit(),
+                          decoration: _inputDecoration('Your password', icon: Icons.lock_outline),
+                        ),
+                        const SizedBox(height: 20),
+                        Container(
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [Color(0xFFBE0A16), AppConfig.brandRed, AppConfig.brandDark],
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: const [
+                              BoxShadow(color: Color(0x36B30009), blurRadius: 16, offset: Offset(0, 7)),
+                            ],
+                          ),
+                          child: SizedBox(
+                            height: 52,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                foregroundColor: Colors.white,
+                                disabledBackgroundColor: Colors.transparent,
+                                disabledForegroundColor: Colors.white70,
+                                shadowColor: Colors.transparent,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                              onPressed: _busy ? null : _submit,
+                              child: _busy
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                    )
+                                  : const Text('Sign in',
+                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.lock_outline, size: 14, color: AppConfig.muted),
+                            SizedBox(width: 6),
+                            Flexible(
+                              child: Text('Accounts are created by your counter manager.',
+                                  style: TextStyle(color: AppConfig.muted, fontSize: 12)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  const Center(
+                    child: Text('Amtel · Bari Region',
+                        style: TextStyle(fontSize: 11.5, color: AppConfig.muted)),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 22),
-            const Center(
-              child: Text('SIM Registry',
-                  style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700)),
-            ),
-            const SizedBox(height: 6),
-            const Center(
-              child: Text('Sign in to start recording',
-                  style: TextStyle(color: AppConfig.muted, fontSize: 13)),
-            ),
-            const SizedBox(height: 30),
-            if (_error != null) ...[
-              _Banner(text: _error!, tone: _BannerTone.error),
-              const SizedBox(height: 16),
-            ],
-            _FieldLabel('USERNAME'),
-            TextField(
-              controller: _username,
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.next,
-              decoration: _inputDecoration('your.username'),
-            ),
-            const SizedBox(height: 16),
-            _FieldLabel('PASSWORD'),
-            TextField(
-              controller: _password,
-              obscureText: true,
-              onSubmitted: (_) => _submit(),
-              decoration: _inputDecoration('Your password'),
-            ),
-            const SizedBox(height: 22),
-            SizedBox(
-              height: 52,
-              child: FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppConfig.brandRed,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                ),
-                onPressed: _busy ? null : _submit,
-                child: _busy
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('Sign in',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.w600)),
-              ),
-            ),
-            const SizedBox(height: 18),
-            const Center(
-              child: Text('Accounts are created by your counter manager.',
-                  style: TextStyle(color: AppConfig.muted, fontSize: 12)),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  InputDecoration _inputDecoration(String hint) => InputDecoration(
+  InputDecoration _inputDecoration(String hint, {IconData? icon}) => InputDecoration(
         hintText: hint,
-        hintStyle: const TextStyle(color: AppConfig.muted, fontSize: 15),
-        filled: true,
-        fillColor: const Color(0xFFF8F9FB),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        prefixIcon: icon == null ? null : Icon(icon, size: 20),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE3E8EE)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE3E8EE)),
+          borderRadius: BorderRadius.circular(13),
+          borderSide: const BorderSide(color: AppConfig.line),
         ),
       );
 }
-
 class _FieldLabel extends StatelessWidget {
   const _FieldLabel(this.text);
   final String text;
@@ -959,10 +1220,9 @@ class _FieldLabel extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: 6, left: 2),
         child: Text(text,
             style: const TextStyle(
-                fontSize: 11,
-                letterSpacing: .6,
-                fontWeight: FontWeight.w700,
-                color: AppConfig.muted)),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: AppConfig.ink2)),
       );
 }
 
@@ -1142,7 +1402,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               onMenu: () => _scaffoldKey.currentState?.openDrawer(),
               pending: _pending,
             ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: AppConfig.line)),
+        ),
+        child: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) {
           setState(() => _index = i);
@@ -1165,6 +1429,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             label: 'Me',
           ),
         ],
+        ),
       ),
     );
   }
@@ -1228,39 +1493,54 @@ class _AppDrawer extends StatelessWidget {
           padding: EdgeInsets.zero,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
-              child: Row(children: [
-                CircleAvatar(
-                  radius: 26,
-                  backgroundColor: AppConfig.brandRed,
-                  child: Text(initials,
-                      style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w700)),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(profile.display,
-                          style: const TextStyle(
-                              fontSize: 17, fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 2),
-                      Text('${profile.roleLabel} | ${profile.username}',
-                          style: const TextStyle(
-                              fontSize: 11.5, color: AppConfig.muted)),
-                    ],
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+              child: Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFFC21A26), AppConfig.brandRed, AppConfig.brandDark],
                   ),
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x30B30009), blurRadius: 20, offset: Offset(0, 9)),
+                  ],
                 ),
-              ]),
+                child: Row(children: [
+                  CircleAvatar(
+                    radius: 26,
+                    backgroundColor: Colors.white.withValues(alpha: .16),
+                    child: Text(initials,
+                        style: const TextStyle(
+                            color: Colors.white, fontWeight: FontWeight.w700)),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(profile.display,
+                            style: const TextStyle(
+                                fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white)),
+                        const SizedBox(height: 3),
+                        Text('${profile.roleLabel} · ${profile.username}',
+                            style: const TextStyle(
+                                fontSize: 11.5, color: Color(0xFFF7CCD0))),
+                      ],
+                    ),
+                  ),
+                ]),
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
               child: Container(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF8F9FB),
-                  borderRadius: BorderRadius.circular(12),
+                  color: const Color(0xFFFFFCFB),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppConfig.line),
                 ),
                 child: Column(children: [
                   row('Zone', profile.zoneName),
@@ -1298,7 +1578,7 @@ class _AppDrawer extends StatelessWidget {
               trailing: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF3F6F9),
+                  color: const Color(0xFFF7F1EF),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text('$pending pending',
@@ -2431,7 +2711,7 @@ class _NewRecordPageState extends State<NewRecordPage> {
               height: 54,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: Color(0xFFE3E8EE)),
+                  side: const BorderSide(color: Color(0xFFE8DDDA)),
                   backgroundColor: Colors.white,
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
@@ -2647,10 +2927,9 @@ class _LabeledField extends StatelessWidget {
               padding: const EdgeInsets.only(left: 2, bottom: 6),
               child: Text(label,
                   style: const TextStyle(
-                      fontSize: 11,
-                      letterSpacing: .6,
-                      fontWeight: FontWeight.w700,
-                      color: AppConfig.muted)),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppConfig.ink2)),
             ),
             TextFormField(
               controller: controller,
@@ -2670,11 +2949,11 @@ class _LabeledField extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFFE3E8EE)),
+                  borderSide: const BorderSide(color: Color(0xFFE8DDDA)),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFFE3E8EE)),
+                  borderSide: const BorderSide(color: Color(0xFFE8DDDA)),
                 ),
               ),
             ),
@@ -2862,16 +3141,16 @@ class _MeTabState extends State<MeTab> {
                                 isDense: true,
                                 contentPadding: EdgeInsets.zero,
                                 filled: true,
-                                fillColor: const Color(0xFFF6F7F9),
+                                fillColor: const Color(0xFFFAF6F4),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(10),
                                   borderSide: const BorderSide(
-                                      color: Color(0xFFE3E8EE)),
+                                      color: Color(0xFFE8DDDA)),
                                 ),
                                 enabledBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(10),
                                   borderSide: const BorderSide(
-                                      color: Color(0xFFE3E8EE)),
+                                      color: Color(0xFFE8DDDA)),
                                 ),
                               ),
                               onChanged: (_) => setDialogState(() {}),
@@ -2953,7 +3232,7 @@ class _MeTabState extends State<MeTab> {
                                   decoration: const BoxDecoration(
                                     border: Border(
                                       bottom: BorderSide(
-                                          color: Color(0xFFF1F4F7)),
+                                          color: Color(0xFFF0E8E5)),
                                     ),
                                   ),
                                   child: Row(
@@ -3024,8 +3303,8 @@ class _MeTabState extends State<MeTab> {
                                               horizontal: 8, vertical: 3),
                                           decoration: BoxDecoration(
                                             color: holder.isEmpty && !mine
-                                                ? const Color(0xFFFFF3F3)
-                                                : const Color(0xFFF6F7F9),
+                                                ? const Color(0xFFFFF0F1)
+                                                : const Color(0xFFFAF6F4),
                                             borderRadius:
                                                 BorderRadius.circular(20),
                                           ),
@@ -3235,7 +3514,7 @@ class _MeTabState extends State<MeTab> {
                       padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                       decoration: const BoxDecoration(
                         border: Border(
-                            bottom: BorderSide(color: Color(0xFFF1F4F7))),
+                            bottom: BorderSide(color: Color(0xFFF0E8E5))),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3352,7 +3631,7 @@ class _MeTabState extends State<MeTab> {
                           padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
                           decoration: const BoxDecoration(
                             border: Border(
-                                bottom: BorderSide(color: Color(0xFFF1F4F7))),
+                                bottom: BorderSide(color: Color(0xFFF0E8E5))),
                           ),
                           child: Row(
                             children: [
@@ -3831,40 +4110,72 @@ class _MeTabState extends State<MeTab> {
   @override
   Widget build(BuildContext context) {
     final p = widget.profile;
+    final initials = p.display
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w[0].toUpperCase())
+        .join();
 
-    Widget stat(String label, int value, {VoidCallback? onTap}) => Expanded(
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-            margin: const EdgeInsets.all(4),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE3E8EE)),
-            ),
-            child: Column(
-              children: [
-                Text('$value',
-                    style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w700)),
-                Text(label,
-                    style: const TextStyle(
-                        fontSize: 11, color: AppConfig.muted)),
-                if (onTap != null)
-                  const Text('tap to see',
-                      style: TextStyle(fontSize: 9, color: AppConfig.brandRed)),
-              ],
-            ),
+    Widget stat(
+      String label,
+      int value, {
+      VoidCallback? onTap,
+      Color accent = AppConfig.brandRed,
+      Color tint = const Color(0xFFFFF1F2),
+    }) =>
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(16),
+                child: Ink(
+                  padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 10),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [tint, Colors.white],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: accent.withValues(alpha: .20)),
+                  ),
+                  child: Column(
+                    children: [
+                      Text('$value',
+                          style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700, color: accent, height: 1.1)),
+                      const SizedBox(height: 4),
+                      Text(label,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: AppConfig.ink2)),
+                      if (onTap != null)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Text('Tap to view', style: TextStyle(fontSize: 10, color: AppConfig.muted)),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         );
-
     Widget action(IconData icon, String label, VoidCallback onTap) => ListTile(
-          leading: Icon(icon, color: AppConfig.brandRed),
-          title: Text(label),
-          trailing: const Icon(Icons.chevron_right),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 1),
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppConfig.brandSoft,
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: AppConfig.brandRed, size: 19),
+          ),
+          title: Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          trailing: const Icon(Icons.chevron_right, color: AppConfig.muted, size: 20),
           onTap: _busy ? null : onTap,
         );
 
@@ -3884,26 +4195,63 @@ class _MeTabState extends State<MeTab> {
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
         children: [
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE3E8EE)),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFC21A26), AppConfig.brandRed, AppConfig.brandDark],
+              ),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: const [
+                BoxShadow(color: Color(0x36B30009), blurRadius: 24, offset: Offset(0, 12)),
+              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(p.display,
-                    style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.w700)),
-                Text('${p.roleLabel} | ${p.username}',
-                    style: const TextStyle(
-                        fontSize: 12, color: AppConfig.muted)),
-                const SizedBox(height: 10),
-                _MetaLine(label: 'Zone', value: p.zoneName ?? '-'),
-                _MetaLine(label: 'Region', value: p.regionName ?? '-'),
-                _MetaLine(label: 'Outlet', value: p.outletName ?? '-'),
-                _MetaLine(label: 'Counter Manager', value: p.teamLeaderName ?? '-'),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: Colors.white.withValues(alpha: .16),
+                      child: Text(initials,
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(p.display,
+                              style: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                  letterSpacing: -.2)),
+                          const SizedBox(height: 2),
+                          Text('${p.roleLabel} · ${p.username}',
+                              style: const TextStyle(fontSize: 12, color: Color(0xFFF7CCD0))),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .10),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Column(children: [
+                    _MetaLine(label: 'Zone', value: p.zoneName ?? '-', onDark: true),
+                    _MetaLine(label: 'Region', value: p.regionName ?? '-', onDark: true),
+                    _MetaLine(label: 'Outlet', value: p.outletName ?? '-', onDark: true),
+                    _MetaLine(label: 'Counter Manager', value: p.teamLeaderName ?? '-', onDark: true),
+                  ]),
+                ),
               ],
             ),
           ),
@@ -3941,7 +4289,7 @@ class _MeTabState extends State<MeTab> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE3E8EE)),
+                  border: Border.all(color: const Color(0xFFE8DDDA)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -3970,7 +4318,7 @@ class _MeTabState extends State<MeTab> {
                         Container(
                           width: 1,
                           height: 34,
-                          color: const Color(0xFFE3E8EE),
+                          color: const Color(0xFFE8DDDA),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -4027,7 +4375,7 @@ class _MeTabState extends State<MeTab> {
               child: Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3F3),
+                  color: const Color(0xFFFFF0F1),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: const Color(0xFFFFD7D7)),
                 ),
@@ -4071,18 +4419,19 @@ class _MeTabState extends State<MeTab> {
             ),
           ),
           Row(children: [
-            stat('Assigned', _summary.assigned),
+            stat('Assigned', _summary.assigned, accent: AppConfig.brandRed, tint: const Color(0xFFFFF1F2)),
             stat('Remain', _summary.remaining,
+                accent: AppConfig.blueAccent, tint: const Color(0xFFEEF4FF),
                 onTap: () => _showCardList('Cards in your hand', 'held')),
           ]),
           Row(children: [
-            stat('Scanned', _summary.registered),
-            stat('Returned', _summary.returned),
+            stat('Scanned', _summary.registered, accent: AppConfig.okGreen, tint: const Color(0xFFEDF9F2)),
+            stat('Returned', _summary.returned, accent: AppConfig.violetAccent, tint: const Color(0xFFF5F0FF)),
           ]),
           Row(children: [
-            stat('Damaged', _summary.damaged),
+            stat('Damaged', _summary.damaged, accent: AppConfig.warnAmber, tint: const Color(0xFFFFF7E8)),
             if (_summary.notMine > 0)
-              stat('Not mine', _summary.notMine)
+              stat('Not mine', _summary.notMine, accent: AppConfig.badRed, tint: const Color(0xFFFFF0F1))
             else
               const Spacer(),
           ]),
@@ -4091,7 +4440,7 @@ class _MeTabState extends State<MeTab> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE3E8EE)),
+              border: Border.all(color: const Color(0xFFE8DDDA)),
             ),
             child: Column(
               children: [
@@ -4121,7 +4470,7 @@ class _MeTabState extends State<MeTab> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE3E8EE)),
+                  border: Border.all(color: const Color(0xFFE8DDDA)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -4186,7 +4535,7 @@ class _MeTabState extends State<MeTab> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE3E8EE)),
+                    border: Border.all(color: const Color(0xFFE8DDDA)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -4249,7 +4598,7 @@ class _MeTabState extends State<MeTab> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE3E8EE)),
+                  border: Border.all(color: const Color(0xFFE8DDDA)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -4554,11 +4903,11 @@ class _RecordsTabState extends State<RecordsTab> {
                       contentPadding: const EdgeInsets.symmetric(vertical: 4),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFFE3E8EE)),
+                        borderSide: const BorderSide(color: Color(0xFFE8DDDA)),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(color: Color(0xFFE3E8EE)),
+                        borderSide: const BorderSide(color: Color(0xFFE8DDDA)),
                       ),
                     ),
                   ),
@@ -4625,7 +4974,7 @@ class _DayGroup extends StatelessWidget {
             ],
           ),
         ),
-        const Divider(height: 1, color: Color(0xFFE3E8EE)),
+        const Divider(height: 1, color: Color(0xFFE8DDDA)),
         const SizedBox(height: 10),
         for (var i = 0; i < records.length; i++)
           _TimelineEntry(
@@ -4688,9 +5037,13 @@ class _TimelineEntry extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 12),
               child: Material(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: AppConfig.line),
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
                   onTap: onTap,
                   onLongPress: onLongPress,
                   child: Padding(
@@ -4715,7 +5068,7 @@ class _TimelineEntry extends StatelessWidget {
                               Text('${record.primary}  |  ${record.secondary}',
                                   style: const TextStyle(
                                       fontSize: 11.5,
-                                      color: Color(0xFF9AA3AF))),
+                                      color: Color(0xFF655A60))),
                             ],
                           ),
                         ),
@@ -5117,7 +5470,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppConfig.brandRed,
-                    side: const BorderSide(color: Color(0xFFE3E8EE)),
+                    side: const BorderSide(color: Color(0xFFE8DDDA)),
                   ),
                   icon: const Icon(Icons.delete_outline, size: 18),
                   label: const Text('Request delete (24h, needs approval)'),
@@ -5231,38 +5584,53 @@ class _StatusStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (title, sub, colour) = switch (state) {
+    final (title, sub, colour, bg, icon) = switch (state) {
       SyncState.synced => (
           'Uploaded',
           'Saved by the office; edit it there',
-          AppConfig.okGreen
+          AppConfig.okGreen,
+          const Color(0xFFEDF9F2),
+          Icons.cloud_done_outlined
         ),
       SyncState.duplicate => (
           'Duplicate',
           'This SIM is already registered in the system',
-          AppConfig.badRed
+          AppConfig.badRed,
+          const Color(0xFFFFF0F1),
+          Icons.content_copy_outlined
         ),
       SyncState.failed => (
           'Waiting to upload',
           'Last attempt failed; will retry when online',
-          AppConfig.warnAmber
+          AppConfig.warnAmber,
+          const Color(0xFFFFF7E8),
+          Icons.sync_problem_outlined
         ),
       SyncState.pending => (
           'Waiting to upload',
           'Will send automatically when online',
-          AppConfig.warnAmber
+          AppConfig.warnAmber,
+          const Color(0xFFFFF7E8),
+          Icons.schedule_outlined
         ),
     };
 
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration:
-          BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: colour.withValues(alpha: .20)),
+      ),
       child: Row(children: [
         Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: colour.withValues(alpha: .12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 19, color: colour),
         ),
         const SizedBox(width: 12),
         Expanded(
@@ -5285,9 +5653,10 @@ class _StatusStrip extends StatelessWidget {
 }
 
 class _MetaLine extends StatelessWidget {
-  const _MetaLine({required this.label, required this.value});
+  const _MetaLine({required this.label, required this.value, this.onDark = false});
   final String label;
   final String value;
+  final bool onDark;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -5298,12 +5667,16 @@ class _MetaLine extends StatelessWidget {
             SizedBox(
               width: 92,
               child: Text(label,
-                  style:
-                      const TextStyle(fontSize: 11.5, color: AppConfig.muted)),
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      color: onDark ? const Color(0xFFF1C4C8) : AppConfig.muted)),
             ),
             Expanded(
               child: Text(value,
-                  style: const TextStyle(fontSize: 13, color: AppConfig.ink)),
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: onDark ? FontWeight.w600 : FontWeight.w500,
+                      color: onDark ? Colors.white : AppConfig.ink)),
             ),
           ],
         ),
