@@ -252,8 +252,7 @@ DateTime? parseStoredDate(Object? raw) {
 /// ICCID and customer details may only be edited for this long after saving.
 const recordEditWindow = Duration(hours: 24);
 
-const recordLockedMessage =
-    'ICCID and customer details are locked 24 hours after this record was saved.';
+const recordLockedMessage = 'Locked after 24 hours';
 
 /// Why this record can no longer be edited, or null while the window is open.
 ///
@@ -993,14 +992,14 @@ class _Banner extends StatelessWidget {
         ),
     };
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
       child: Row(children: [
-        Icon(icon, size: 18, color: fg),
-        const SizedBox(width: 8),
+        Icon(icon, size: 16, color: fg),
+        const SizedBox(width: 7),
         Expanded(
-          child: Text(text, style: TextStyle(color: fg, fontSize: 13)),
+          child: Text(text, style: TextStyle(color: fg, fontSize: 12.5)),
         ),
       ]),
     );
@@ -5232,50 +5231,35 @@ class _StatusStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, sub, colour) = switch (state) {
-      SyncState.synced => (
-          'Uploaded',
-          'Saved by the office; edit it there',
-          AppConfig.okGreen
-        ),
-      SyncState.duplicate => (
-          'Duplicate',
-          'This SIM is already registered in the system',
-          AppConfig.badRed
-        ),
-      SyncState.failed => (
-          'Waiting to upload',
-          'Last attempt failed; will retry when online',
-          AppConfig.warnAmber
-        ),
-      SyncState.pending => (
-          'Waiting to upload',
-          'Will send automatically when online',
-          AppConfig.warnAmber
-        ),
+      SyncState.synced => ('Uploaded', null, AppConfig.okGreen),
+      SyncState.duplicate => ('Duplicate', 'Already registered', AppConfig.badRed),
+      SyncState.failed => ('Not uploaded', 'Will retry online', AppConfig.warnAmber),
+      SyncState.pending => ('Waiting to upload', null, AppConfig.warnAmber),
     };
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration:
-          BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+          BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
       child: Row(children: [
         Container(
-          width: 30,
-          height: 30,
+          width: 8,
+          height: 8,
           decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(title,
                   style: const TextStyle(
-                      fontSize: 14.5, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 2),
-              Text(sub,
-                  style:
-                      const TextStyle(fontSize: 11.5, color: AppConfig.muted)),
+                      fontSize: 13.5, fontWeight: FontWeight.w600)),
+              if (sub != null)
+                Text(sub,
+                    style: const TextStyle(
+                        fontSize: 11, color: AppConfig.muted)),
             ],
           ),
         ),
@@ -5283,7 +5267,6 @@ class _StatusStrip extends StatelessWidget {
     );
   }
 }
-
 class _MetaLine extends StatelessWidget {
   const _MetaLine({required this.label, required this.value});
   final String label;
