@@ -1557,6 +1557,24 @@ class StockService {
     };
     try {
       final rows = await client.rpc(fn);
+      final list = (rows as List).cast<Map<String, dynamic>>();
+      // v102: only an unscanned card can be returned.
+      if (mode == 'return') {
+        return list.where((r) => (r['status'] ?? '') == 'issued').toList();
+      }
+      return list;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The exact cards behind a metric tile, for the caller's scope
+  /// (assigned / remain / scanned / returned / damaged). v114.
+  Future<List<Map<String, dynamic>>> statCards(String kind) async {
+    final client = Supabase.instance.client;
+    if (client.auth.currentSession == null) return const [];
+    try {
+      final rows = await client.rpc('stat_cards', params: {'p_kind': kind});
       return (rows as List).cast<Map<String, dynamic>>();
     } catch (_) {
       return const [];
@@ -3172,15 +3190,19 @@ class _MeTabState extends State<MeTab> {
   Future<void> _showCardList(String title, String mode) async {
     final rows = mode == 'last'
         ? await StockService.instance.lastIssueCards()
-        : await StockService.instance.cardsFor('return');
+        : await StockService.instance.statCards(mode);
     if (!mounted) return;
     if (rows.isEmpty) {
+      const empty = {
+        'last': 'No assignment recorded yet',
+        'assigned': 'No cards assigned in your scope',
+        'remain': 'No unscanned cards in your scope',
+        'scanned': 'No scanned cards in your scope',
+        'returned': 'No returned cards still in outlet stock',
+        'damaged': 'No damaged cards waiting for a fix',
+      };
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(mode == 'last'
-              ? 'No assignment recorded yet'
-              : 'You are not holding an unscanned card'),
-        ),
+        SnackBar(content: Text(empty[mode] ?? 'No cards')),
       );
       return;
     }
@@ -3250,6 +3272,19 @@ class _MeTabState extends State<MeTab> {
                                     fontFamily: 'monospace',
                                     fontSize: 11,
                                     color: AppConfig.muted)),
+                          if (((row['holder_name'] ?? '') as String).isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
+                              child: Text(
+                                '${row['holder_name']}${row['outlet_name'] != null ? ' · ${row['outlet_name']}' : ''}',
+                                style: const TextStyle(
+                                    fontSize: 12, color: AppConfig.muted),
+                              ),
+                            ),
+                          if (((row['reason'] ?? '') as String).isNotEmpty)
+                            Text('${row['reason']}',
+                                style: const TextStyle(
+                                    fontSize: 11, color: AppConfig.muted)),
                         ],
                       ),
                     );
@@ -4070,16 +4105,20 @@ class _MeTabState extends State<MeTab> {
             ),
           ),
           Row(children: [
-            stat('Assigned', _summary.assigned),
+            stat('Assigned', _summary.assigned,
+                onTap: () => _showCardList('Assigned cards', 'assigned')),
             stat('Remain', _summary.remaining,
-                onTap: () => _showCardList('Cards in your hand', 'held')),
+                onTap: () => _showCardList('Remain cards', 'remain')),
           ]),
           Row(children: [
-            stat('Scanned', _summary.registered),
-            stat('Returned', _summary.returned),
+            stat('Scanned', _summary.registered,
+                onTap: () => _showCardList('Scanned cards', 'scanned')),
+            stat('Returned', _summary.returned,
+                onTap: () => _showCardList('Returned cards', 'returned')),
           ]),
           Row(children: [
-            stat('Damaged', _summary.damaged),
+            stat('Damaged', _summary.damaged,
+                onTap: () => _showCardList('Damaged cards', 'damaged')),
             if (_summary.notMine > 0)
               stat('Not mine', _summary.notMine)
             else

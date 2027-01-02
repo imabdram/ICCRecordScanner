@@ -33,12 +33,13 @@ From the repo root (`C:\Users\HCF\Desktop\icc_id_scanner\ICCRecordScanner`):
    (`package_info_plus`). Nothing else needs editing.
 4. Runs `flutter analyze --no-pub` then `flutter test --no-pub`. A failure restores only the version line in
    `pubspec.yaml` (other edits are kept) and stops; the pending changes are left uncommitted for you to fix.
-5. Runs `flutter build apk --release --target-platform android-arm64` (signed with `android/key.properties` + the
+5. Runs `flutter build apk --release` for **all CPU types** by default (signed with `android/key.properties` + the
    keystore it points to) and copies the result to `releases\Amtel-scan-X.Y.Z.apk`
-   (`releases/` is git-ignored). The APK is **arm64-v8a only**, about 25 MB
-   instead of the old ~71 MB universal APK. Every modern phone is arm64. A single
-   APK asset is uploaded, so the in-app updater works unchanged. Use `-AllAbis` to
-   build the universal APK (all CPU types) when old 32-bit phones must be supported.
+   (`releases/` is git-ignored). A single APK asset is uploaded, so the in-app updater
+   works unchanged. The universal APK is ~71 MB. `-Arm64Only` builds a ~36 MB APK for
+   arm64-v8a only — use it only when every phone in use is 64-bit; 32-bit phones show
+   'App not installed' with that APK. (v2.3.3–2.3.8 were arm64-only, which is why a
+   32-bit phone said 'App not installed'.)
 6. Commits **all** pending changes plus the version bump with `Release vX.Y.Z (build N)`, creates tag `vX.Y.Z`.
    Notes default to the commits since the previous tag.
 7. Pushes `main` and the tag to `origin`.

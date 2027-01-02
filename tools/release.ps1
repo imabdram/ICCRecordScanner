@@ -24,7 +24,7 @@
     3. writes `version: X.Y.Z+N` in pubspec.yaml (the app reads it from the APK, so the
        app's "current version" is the same value — no second copy to forget);
     4. flutter analyze --no-pub and flutter test --no-pub;
-    5. flutter build apk --release --target-platform android-arm64 -> copies the APK to releases\Amtel-scan-X.Y.Z.apk;
+    5. flutter build apk --release (all CPU types; -Arm64Only for arm64-v8a only) -> copies the APK to releases\Amtel-scan-X.Y.Z.apk;
     6. commits ALL pending changes + the version bump as "Release vX.Y.Z (build N)", tags vX.Y.Z;
     7. pushes main and the tag to origin;
     8. creates the GitHub Release vX.Y.Z (non-draft, non-prerelease) and uploads the APK asset.
