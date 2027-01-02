@@ -17,7 +17,7 @@ From the repo root (`C:\Users\HCF\Desktop\icc_id_scanner\ICCRecordScanner`):
 .\tools\release.cmd -Notes "What changed in this release"
 .\tools\release.cmd -Plan           # shows version, tag, APK name; changes nothing
 .\tools\release.cmd -SkipChecks     # skip flutter analyze/test (not recommended)
-.\tools\release.cmd -AllAbis        # big universal APK (all CPU types; needed only for old 32-bit phones)
+.\tools\release.cmd -Arm64Only      # small arm64-only APK (skip on mixed/older phones)
 ```
 
 `release.cmd` only runs `release.ps1` with `-ExecutionPolicy Bypass` for this one script.

@@ -12,10 +12,11 @@
       .\tools\release.cmd -Notes "..."     # release notes (default: commits since last tag)
       .\tools\release.cmd -Plan            # only show what would happen, change nothing
       .\tools\release.cmd -SkipChecks      # skip flutter analyze/test (not recommended)
-      .\tools\release.cmd -AllAbis         # build the big universal APK (all CPU types)
+      .\tools\release.cmd -Arm64Only       # small arm64-only APK (not universal)
 
-  By default the APK is built for arm64-v8a only (~25 MB instead of ~71 MB): every
-  modern phone is arm64. Use -AllAbis only when you must support old 32-bit phones.
+  By default the APK is UNIVERSAL (all CPU types, ~75 MB) so it installs on both
+  32-bit and 64-bit Android phones. Use -Arm64Only only when every phone on the
+  rollout is known to be 64-bit and you want a smaller download.
 
   What it does, in order:
     1. checks you are on main; every pending change is included in the release commit;
@@ -50,7 +51,9 @@ param(
   [switch]$Plan,
   [switch]$SkipChecks,
   [switch]$Draft,
-  [switch]$Prerelease
+  [switch]$Prerelease,
+  [switch]$Arm64Only,
+  [switch]$AllAbis
 )
 
 try { Add-Type -AssemblyName System.Net.Http } catch { }
@@ -58,6 +61,9 @@ $ErrorActionPreference = 'Stop'
 $repo = 'imabdram/ICCRecordScanner'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
+# Universal APK is the default: an arm64-only build fails with 'App not installed'
+# on 32-bit Android phones. -AllAbis is accepted as a legacy no-op.
+$universal = -not $Arm64Only
 
 function Fail([string]$message) {
   Write-Host ""
@@ -120,7 +126,7 @@ Write-Host "  version   $curVersion+$curBuild -> $newVersion+$newBuild"
 Write-Host "  tag       $tag"
 Write-Host "  APK       releases\$apkName"
 Write-Host "  repo      $repo
-  ABI       $(if ($AllAbis) { "all (universal, large APK)" } else { "arm64-v8a only (~25 MB)" })"
+  ABI       $(if ($universal) { "all (universal APK, installs on 32/64-bit phones)" } else { "arm64-v8a only" })"
 Write-Host "  checks    $(if ($SkipChecks) { 'skipped' } else { 'flutter analyze + flutter test' })"
 if ($Plan) {
   if ($dirty.Count -gt 0) {
@@ -150,8 +156,8 @@ if (-not $SkipChecks) {
 }
 
 # ------------------------------------------------------------------ build ----
-if ($AllAbis) {
-  Step "flutter build apk --release (all CPU types)"
+if ($universal) {
+  Step "flutter build apk --release (universal: all CPU types)"
   & flutter build apk --release
 } else {
   Step "flutter build apk --release (arm64-v8a only)"
